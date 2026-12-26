@@ -25,13 +25,14 @@ namespace GitWrapper.Parsers
                 return results;
             }
 
-            ParseInto(rawOutput, requestedKeys, results, strict: false);
+            ParseInto(rawOutput, requestedKeys, results, expectedSpecs: null);
             return results;
         }
 
         internal static void ParseInto(byte[] rawOutput, IReadOnlyList<string> requestedKeys,
-            Dictionary<string, byte[]?> results, bool strict)
+            Dictionary<string, byte[]?> results, IReadOnlyList<string>? expectedSpecs)
         {
+            bool strict = expectedSpecs != null;
             var offset = 0;
             for (var i = 0; i < requestedKeys.Count; i++)
             {
@@ -48,13 +49,17 @@ namespace GitWrapper.Parsers
 
                 if (!TryParseObjectSize(headerLine, out var size))
                 {
-                    if (strict && !headerLine.EndsWith(" missing", StringComparison.Ordinal) &&
-                        !headerLine.EndsWith(" ambiguous", StringComparison.Ordinal))
+                    if (strict && headerLine != expectedSpecs![i] + " missing" && headerLine != expectedSpecs[i] + " ambiguous")
                     {
                         throw new InvalidDataException("Malformed git cat-file header.");
                     }
                     results[key] = null;
                     continue;
+                }
+
+                if (strict && !IsBlobHeader(headerLine))
+                {
+                    throw new InvalidDataException("Expected a blob in git cat-file output.");
                 }
 
                 if (!TryReadPayload(rawOutput, ref offset, size, out var payload))
@@ -74,6 +79,12 @@ namespace GitWrapper.Parsers
             {
                 throw new InvalidDataException("Unexpected extra git cat-file output.");
             }
+        }
+
+        private static bool IsBlobHeader(string header)
+        {
+            int delimiter = header.IndexOf(" blob ", StringComparison.Ordinal);
+            return delimiter > 0 && Models.ObjectId.TryParse(header.Substring(0, delimiter), out _);
         }
 
         private static bool TryReadHeaderLine(byte[] buffer, ref int offset, out string headerLine)

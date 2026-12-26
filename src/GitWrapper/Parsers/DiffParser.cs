@@ -152,6 +152,57 @@ namespace GitWrapper.Parsers
             return merged;
         }
 
+        /// <summary>Parses NUL-delimited raw diffs with unabbreviated object IDs.</summary>
+        public static IReadOnlyList<DiffEntry> ParseRawZ(string output)
+        {
+            var entries = new List<DiffEntry>();
+            int offset = 0;
+            while (ParserPrimitives.TryReadField(output, ref offset, out var header) &&
+                   ParserPrimitives.TryReadField(output, ref offset, out var path))
+            {
+                // Two six-digit modes precede two equal-width IDs and the status token.
+                int separator = header.IndexOf(' ', Math.Min(15, header.Length));
+                int width = separator - 15;
+                int statusOffset = separator + width + 2;
+                if ((width != 40 && width != 64) || header.Length <= statusOffset ||
+                    header[0] != ':' || header[7] != ' ' || header[14] != ' ' || header[statusOffset - 1] != ' ')
+                {
+                    break;
+                }
+
+                var status = MapChangeKind(header[statusOffset]);
+                string? oldPath = null;
+                int? score = null;
+                if (status == ChangeKind.Renamed || status == ChangeKind.Copied)
+                {
+                    oldPath = path;
+                    if (!ParserPrimitives.TryReadField(output, ref offset, out path))
+                    {
+                        break;
+                    }
+                    score = ParseInt(header.Substring(statusOffset + 1));
+                }
+
+                if (ObjectId.TryParse(header.Substring(15, width), out var source) && ObjectId.TryParse(header.Substring(separator + 1, width), out var destination))
+                {
+                    entries.Add(new DiffEntry(path, status, oldPath, score, NonZero(source!), NonZero(destination!)));
+                }
+            }
+            return entries;
+        }
+
+        private static ObjectId? NonZero(ObjectId id)
+        {
+            foreach (char digit in id.Sha)
+            {
+                if (digit != '0')
+                {
+                    return id;
+                }
+            }
+            return null;
+        }
+
         private static ChangeKind MapChangeKind(char code)
         {
             switch (code)

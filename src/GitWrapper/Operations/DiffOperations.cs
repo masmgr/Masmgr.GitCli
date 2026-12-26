@@ -53,6 +53,20 @@ namespace GitWrapper.Operations
             DiffOptions? options = null) =>
             SyncRunner.Run(() => CompareAsync(fromCommittish, toCommittish, options));
 
+        /// <summary>Returns raw changes with full object IDs, without line counts or binary detection.</summary>
+        public async Task<IReadOnlyList<DiffEntry>> CompareRawAsync(
+            string? fromCommittish = null, string? toCommittish = null, DiffOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--raw", "--no-abbrev", "-z");
+            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return DiffParser.ParseRawZ(result.StandardOutput);
+        }
+
+        /// <summary>Synchronous wrapper for <see cref="CompareRawAsync"/>.</summary>
+        public IReadOnlyList<DiffEntry> CompareRaw(string? fromCommittish = null, string? toCommittish = null, DiffOptions? options = null) =>
+            SyncRunner.Run(() => CompareRawAsync(fromCommittish, toCommittish, options));
+
         /// <summary>
         /// Returns changed files and their <see cref="ChangeKind"/> using a single lightweight `git diff --name-status -z` call.
         /// Does not compute line statistics.
@@ -135,7 +149,7 @@ namespace GitWrapper.Operations
                 args.Add("--cached");
             }
 
-            if (options.ContextLines.HasValue)
+            if (options.ContextLines.HasValue && formatFlags[0] == "--patch")
             {
                 args.Add("-U" + options.ContextLines.Value.ToString(CultureInfo.InvariantCulture));
             }

@@ -79,7 +79,20 @@ namespace GitWrapper.Operations
             LogOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            var args = BuildLogArgs(options ?? new LogOptions());
+            return LogParser.ParseWire(await ReadLogAsync(options, LogParser.WireFormat, cancellationToken).ConfigureAwait(false));
+        }
+
+        /// <summary>Queries commit IDs, subjects and author information without loading bodies.</summary>
+        public async Task<IReadOnlyList<CommitSummary>> QuerySummariesAsync(LogOptions? options = null, CancellationToken cancellationToken = default) =>
+            LogParser.ParseSummaries(await ReadLogAsync(options, LogParser.SummaryFormat, cancellationToken).ConfigureAwait(false));
+
+        /// <summary>Synchronous wrapper for <see cref="QuerySummariesAsync"/>.</summary>
+        public IReadOnlyList<CommitSummary> QuerySummaries(LogOptions? options = null) =>
+            SyncRunner.Run(() => QuerySummariesAsync(options));
+
+        private async Task<string> ReadLogAsync(LogOptions? options, string format, CancellationToken cancellationToken)
+        {
+            var args = BuildLogArgs(options ?? new LogOptions(), format);
 
             var result = await _context.RunAsync(
                 args,
@@ -91,13 +104,13 @@ namespace GitWrapper.Operations
             {
                 if (result.StandardError.IndexOf("does not have any commits yet", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    return Array.Empty<Commit>();
+                    return string.Empty;
                 }
 
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
-            return LogParser.ParseWire(result.StandardOutput);
+            return result.StandardOutput;
         }
 
         private static List<string> BuildLogArgs(

@@ -22,6 +22,27 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
+        public async Task ThousandsOfRenames_UseTwoCommandsAndPreserveEveryPayload()
+        {
+            using var temp = new TempDirectory();
+            int commands = 0;
+            var repo = await GitRepository.InitAsync(temp.Path, new InitOptions { InitialBranchName = "main" },
+                new GitRepositoryOptions { CommandTracer = _ => commands++ });
+            await BatchFixture.ImportAsync(temp.Path, 2000, 2);
+            commands = 0;
+            var changes = await repo.Diff.CompareRawAsync("HEAD~", "HEAD", new DiffOptions { RenameDetection = RenameDetectionMode.Renames });
+            Assert.Equal(2000, changes.Count);
+            var results = await repo.Objects.ReadBlobsBatchAsync(changes.Select(c => c.NewObjectId!));
+            Assert.Equal(2, commands);
+            foreach (var change in changes)
+            {
+                Assert.Equal(Models.ChangeKind.Renamed, change.Status);
+                Assert.Equal(change.OldObjectId, change.NewObjectId);
+                Assert.Equal(change.Path.Substring(3), Encoding.ASCII.GetString(results[change.NewObjectId!]!));
+            }
+        }
+
+        [Fact]
         public async Task LargeDiff_300Files_NoRenamesAndBatchRead_MatchesAllFileContents()
         {
             using var temp = new TempDirectory();

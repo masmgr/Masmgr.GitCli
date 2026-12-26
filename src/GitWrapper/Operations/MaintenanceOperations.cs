@@ -14,6 +14,10 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class MaintenanceOperations
     {
+        private static readonly string[] VersionArgs = { "--version" };
+        private static readonly string[] AutoArgs = { "maintenance", "run", "--auto" };
+        private static readonly string[] IndexArgs = { "multi-pack-index", "write" };
+
         private static readonly string[] CountObjectsArgs = { "count-objects", "-v" };
         private static readonly string[] CommitGraphWriteArgs = { "commit-graph", "write", "--reachable", "--changed-paths" };
 
@@ -23,6 +27,55 @@ namespace GitWrapper.Operations
         {
             _context = context;
         }
+
+        /// <summary>Gets the installed Git version without vendor suffixes.</summary>
+        public async Task<Version> GetGitVersionAsync(CancellationToken cancellationToken = default)
+        {
+            var result = await _context.RunAsync(VersionArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return ParseVersion(result.StandardOutput) ?? throw new FormatException("Unrecognized Git version.");
+        }
+
+        internal static Version? ParseVersion(string output)
+        {
+            const string prefix = "git version ";
+            if (!output.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            int end = prefix.Length;
+            int dots = 0;
+            while (end < output.Length)
+            {
+                char c = output[end];
+                if (c == '.' && dots < 2)
+                {
+                    dots++;
+                }
+                else if (c < '0' || c > '9')
+                {
+                    break;
+                }
+                end++;
+            }
+            return Version.TryParse(output.Substring(prefix.Length, end - prefix.Length), out var version) ? version : null;
+        }
+
+        /// <summary>Gets the installed Git version.</summary>
+        public Version GetGitVersion() => SyncRunner.Run(() => GetGitVersionAsync());
+
+        /// <summary>Runs maintenance tasks selected by Git's automatic thresholds.</summary>
+        public Task RunAutoAsync(CancellationToken cancellationToken = default) =>
+            _context.RunAsync(AutoArgs, cancellationToken: cancellationToken);
+
+        /// <summary>Runs automatic maintenance.</summary>
+        public void RunAuto() => SyncRunner.Run(() => RunAutoAsync());
+
+        /// <summary>Writes a multi-pack index for the repository.</summary>
+        public Task WriteMultiPackIndexAsync(CancellationToken cancellationToken = default) =>
+            _context.RunAsync(IndexArgs, cancellationToken: cancellationToken);
+
+        /// <summary>Writes a multi-pack index.</summary>
+        public void WriteMultiPackIndex() => SyncRunner.Run(() => WriteMultiPackIndexAsync());
 
         /// <summary>Collects object database storage statistics (<c>git count-objects -v</c>).</summary>
         public async Task<ObjectStorageStats> CountObjectsAsync(CancellationToken cancellationToken = default)

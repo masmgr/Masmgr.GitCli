@@ -16,9 +16,9 @@ namespace GitWrapper.Operations
     /// Operations for reading file contents (blobs) and tree listings at specific commits or tags.
     /// Supports both single-file reads and high-throughput single-process batch reads via `git cat-file --batch`.
     /// </summary>
-    public sealed class ObjectOperations
+    public sealed partial class ObjectOperations
     {
-        private static readonly string[] CatFileBatchArgs = { "cat-file", "--batch" };
+        private static readonly string[] CatFileBatchArgs = { "cat-file", "--batch", "--buffer" };
         private static readonly Encoding DefaultUtf8 = new UTF8Encoding(false);
 
         private readonly GitRepositoryContext _context;
@@ -154,6 +154,7 @@ namespace GitWrapper.Operations
 
             var results = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
             var batch = new List<string>();
+            var specs = new List<string>();
             var stdinBuilder = new StringBuilder(uniquePaths.Count * 64);
             foreach (var path in uniquePaths)
             {
@@ -169,7 +170,9 @@ namespace GitWrapper.Operations
                 }
 
                 batch.Add(path);
-                stdinBuilder.Append(BuildObjectSpec(revisionSpec, path));
+                var spec = BuildObjectSpec(revisionSpec, path);
+                specs.Add(spec);
+                stdinBuilder.Append(spec);
                 stdinBuilder.Append('\n');
             }
 
@@ -183,7 +186,7 @@ namespace GitWrapper.Operations
                 standardInput: stdinBuilder.ToString(),
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            CatFileBatchParser.ParseInto(result.StandardOutput, batch, results, strict: true);
+            CatFileBatchParser.ParseInto(result.StandardOutput, batch, results, specs);
             return results;
         }
 

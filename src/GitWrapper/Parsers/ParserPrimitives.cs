@@ -16,6 +16,14 @@ namespace GitWrapper.Parsers
         public static readonly char[] RecordSeparator = { '\x1e' };
         public static readonly char[] CommaSeparator = { ',' };
 
+        public static bool TryReadField(string text, ref int offset, out string field)
+        {
+            int end = text.IndexOf('\0', offset);
+            field = end < 0 ? string.Empty : text.Substring(offset, end - offset);
+            offset = end < 0 ? text.Length : end + 1;
+            return end >= 0;
+        }
+
         public static DateTimeOffset ParseIsoDateOrDefault(string value)
         {
             return DateTimeOffset.TryParse(

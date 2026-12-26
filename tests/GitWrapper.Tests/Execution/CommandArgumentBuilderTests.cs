@@ -468,6 +468,29 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new[] { "fsck", "--full", "--strict", "--connectivity-only", "--no-dangling" }, Assert.Single(recorder.Requests).Arguments);
         }
 
+        [Fact]
+        public async Task RawBatchAndMaintenance_BuildExpectedRequests()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: "git version 2.56.1.windows.1");
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            await repo.Diff.CompareRawAsync("a", "b", new DiffOptions { RenameDetection = RenameDetectionMode.Disabled, ContextLines = 2 });
+            Assert.Equal(new[] { "diff", "--raw", "--no-abbrev", "-z", "--no-renames", "a", "b", "--" }, recorder.Requests[0].Arguments);
+            var id = new Models.ObjectId(new string('a', 40));
+            Assert.Empty(await repo.Objects.ReadBlobsBatchAsync(Array.Empty<Models.ObjectId>()));
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Objects.ReadBlobsBatchAsync(new[] { id, id }));
+            Assert.Equal(new[] { "cat-file", "--batch", "--buffer" }, recorder.Requests[1].Arguments);
+            Assert.Equal(id.Sha + "\n", recorder.Requests[1].StandardInput);
+            await repo.Commits.QuerySummariesAsync(new LogOptions { MaxCount = 2 });
+            Assert.Equal(new[] { "log", "--format=%H%x00%s%x00%an%x00%aI", "-z", "--max-count=2", "--" }, recorder.Requests[2].Arguments);
+            Assert.Equal(new Version(2, 56, 1), await repo.Maintenance.GetGitVersionAsync());
+            await repo.Maintenance.RunAutoAsync();
+            await repo.Maintenance.WriteMultiPackIndexAsync();
+            Assert.Equal(new[] { "--version" }, recorder.Requests[3].Arguments);
+            Assert.Equal(new[] { "maintenance", "run", "--auto" }, recorder.Requests[4].Arguments);
+            Assert.Equal(new[] { "multi-pack-index", "write" }, recorder.Requests[5].Arguments);
+        }
+
         private sealed class RecordingGitCommandExecutor : IGitCommandExecutor
         {
             private readonly int _exitCode;

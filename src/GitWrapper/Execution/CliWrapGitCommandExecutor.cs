@@ -131,20 +131,25 @@ namespace GitWrapper.Execution
         }
 
         /// <inheritdoc />
-        public async Task<GitCommandResult> ExecuteToStreamAsync(
+        public Task<GitCommandResult> ExecuteToStreamAsync(
             GitCommandRequest request,
             Stream standardOutputDestination,
             CancellationToken cancellationToken = default)
         {
             Guard.NotNull(request, nameof(request));
             Guard.NotNull(standardOutputDestination, nameof(standardOutputDestination));
+            return ExecutePipeAsync(request, PipeTarget.ToStream(standardOutputDestination), cancellationToken);
+        }
 
+        internal async Task<GitCommandResult> ExecutePipeAsync(
+            GitCommandRequest request, PipeTarget target, CancellationToken cancellationToken)
+        {
             var env = BuildEnvironment(request);
             using var credentialScope = request.Credentials?.ApplyToEnvironment(env);
 
             var stderrBuilder = new StringBuilder();
             var command = BuildCommand(request, env)
-                .WithStandardOutputPipe(PipeTarget.ToStream(standardOutputDestination))
+                .WithStandardOutputPipe(target)
                 .WithStandardErrorPipe(BuildStderrPipe(stderrBuilder, request.Progress));
 
             return await RunWithTimeoutAsync(

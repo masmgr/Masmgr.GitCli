@@ -57,6 +57,19 @@ namespace GitWrapper.Models
         /// <summary>Gets the kind of change detected for this file.</summary>
         public ChangeKind Status { get; }
 
+        /// <summary>Gets the source ID from a raw diff, or null if unavailable.</summary>
+        public ObjectId? OldObjectId { get; }
+
+        /// <summary>Gets the destination ID from a raw diff, or null if unavailable.</summary>
+        public ObjectId? NewObjectId { get; }
+
+        internal DiffEntry(string path, ChangeKind status, string? oldPath, int? score, ObjectId? source, ObjectId? destination)
+            : this(path, status, oldPath, score)
+        {
+            OldObjectId = source;
+            NewObjectId = destination;
+        }
+
         /// <summary>Gets the similarity percentage (0-100) for renames or copies, if available.</summary>
         public int? SimilarityPercentage { get; }
 
