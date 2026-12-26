@@ -65,6 +65,46 @@ namespace GitWrapper.Operations
             SyncRunner.Run(() => ReadFileBytesAsync(revisionSpec, filePath));
 
         /// <summary>
+        /// Streams raw bytes of a file at the specified revision directly into <paramref name="destination"/>
+        /// without buffering the entire file in memory.
+        /// Returns <see langword="true"/> if the file existed and was copied; <see langword="false"/> if not found.
+        /// </summary>
+        public async Task<bool> CopyFileToStreamAsync(
+            string revisionSpec,
+            string filePath,
+            Stream destination,
+            CancellationToken cancellationToken = default)
+        {
+            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.NotNullOrWhiteSpace(filePath, nameof(filePath), "File path cannot be empty.");
+            Guard.NotNull(destination, nameof(destination));
+
+            var spec = BuildObjectSpec(revisionSpec, filePath);
+            var args = new[] { "cat-file", "blob", spec };
+            var result = await _context.RunToStreamAsync(
+                args,
+                destination,
+                throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            if (!result.IsSuccess)
+            {
+                if (IsMissingObjectError(result.StandardError))
+                {
+                    return false;
+                }
+
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
+            }
+
+            return true;
+        }
+
+        /// <summary>Synchronous wrapper for <see cref="CopyFileToStreamAsync"/>.</summary>
+        public bool CopyFileToStream(string revisionSpec, string filePath, Stream destination) =>
+            SyncRunner.Run(() => CopyFileToStreamAsync(revisionSpec, filePath, destination));
+
+        /// <summary>
         /// Reads text content of a file at the specified revision using UTF-8 (or the supplied encoding).
         /// Byte order marks (BOM) are automatically detected and stripped.
         /// Returns <see langword="null"/> if the path does not exist at that revision.

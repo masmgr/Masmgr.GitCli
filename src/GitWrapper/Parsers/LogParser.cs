@@ -25,45 +25,60 @@ namespace GitWrapper.Parsers
 
             foreach (var record in records)
             {
-                var trimmedRecord = record.TrimStart('\r', '\n');
-                if (string.IsNullOrEmpty(trimmedRecord))
+                var commit = ParseRecord(record);
+                if (commit != null)
                 {
-                    continue;
+                    commits.Add(commit);
                 }
-
-                var fields = trimmedRecord.Split(ParserPrimitives.FieldSeparator, StringSplitOptions.None);
-                if (fields.Length < 10)
-                {
-                    continue;
-                }
-
-                if (!ObjectId.TryParse(fields[0], out var id) || id == null)
-                {
-                    continue;
-                }
-
-                var parents = new List<ObjectId>();
-                if (!string.IsNullOrWhiteSpace(fields[1]))
-                {
-                    var parentShas = fields[1].Split(ParserPrimitives.SpaceSeparator, StringSplitOptions.RemoveEmptyEntries);
-                    foreach (var sha in parentShas)
-                    {
-                        if (ObjectId.TryParse(sha, out var parentId) && parentId != null)
-                        {
-                            parents.Add(parentId);
-                        }
-                    }
-                }
-
-                var author = new Signature(fields[2], fields[3], ParserPrimitives.ParseIsoDateOrDefault(fields[4]));
-                var committer = new Signature(fields[5], fields[6], ParserPrimitives.ParseIsoDateOrDefault(fields[7]));
-                var subject = fields[8];
-                var fullMessage = fields[9].TrimEnd('\r', '\n');
-
-                commits.Add(new Commit(id, parents, author, committer, subject, fullMessage));
             }
 
             return commits;
+        }
+
+        /// <summary>Parses a single unit-separator delimited commit record formatted with <see cref="FormatString"/>.</summary>
+        public static Commit? ParseRecord(string record)
+        {
+            if (string.IsNullOrEmpty(record))
+            {
+                return null;
+            }
+
+            var trimmedRecord = record.TrimStart('\r', '\n');
+            if (string.IsNullOrEmpty(trimmedRecord))
+            {
+                return null;
+            }
+
+            var fields = trimmedRecord.Split(ParserPrimitives.FieldSeparator, StringSplitOptions.None);
+            if (fields.Length < 10)
+            {
+                return null;
+            }
+
+            if (!ObjectId.TryParse(fields[0], out var id) || id == null)
+            {
+                return null;
+            }
+
+            var parents = new List<ObjectId>();
+            if (!string.IsNullOrWhiteSpace(fields[1]))
+            {
+                var parentShas = fields[1].Split(ParserPrimitives.SpaceSeparator, StringSplitOptions.RemoveEmptyEntries);
+                foreach (var sha in parentShas)
+                {
+                    if (ObjectId.TryParse(sha, out var parentId) && parentId != null)
+                    {
+                        parents.Add(parentId);
+                    }
+                }
+            }
+
+            var author = new Signature(fields[2], fields[3], ParserPrimitives.ParseIsoDateOrDefault(fields[4]));
+            var committer = new Signature(fields[5], fields[6], ParserPrimitives.ParseIsoDateOrDefault(fields[7]));
+            var subject = fields[8];
+            var fullMessage = fields[9].TrimEnd('\r', '\n');
+
+            return new Commit(id, parents, author, committer, subject, fullMessage);
         }
     }
 }

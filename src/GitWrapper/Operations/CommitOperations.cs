@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -16,6 +18,8 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class CommitOperations
     {
+        private const string StreamRecordEndMarker = "<<<GITWRAPPER_COMMIT_END>>>";
+
         private readonly GitRepositoryContext _context;
 
         internal CommitOperations(GitRepositoryContext context)
@@ -97,14 +101,21 @@ namespace GitWrapper.Operations
             return LogParser.Parse(result.StandardOutput);
         }
 
-        private static List<string> BuildLogArgs(LogOptions options)
+        private static List<string> BuildLogArgs(
+            LogOptions options,
+            string? formatString = null,
+            bool useNullDelimiter = true)
         {
             var args = new List<string>
             {
                 "log",
-                "--format=" + LogParser.FormatString,
-                "-z"
+                "--format=" + (formatString ?? LogParser.FormatString)
             };
+
+            if (useNullDelimiter)
+            {
+                args.Add("-z");
+            }
 
             if (options.MaxCount.HasValue)
             {
@@ -168,6 +179,43 @@ namespace GitWrapper.Operations
         /// <summary>Synchronous wrapper for <see cref="QueryByAsync"/>.</summary>
         public IReadOnlyList<Commit> QueryBy(LogOptions? options = null) =>
             SyncRunner.Run(() => QueryByAsync(options));
+
+        /// <summary>
+        /// Streams commits lazily one by one using <see cref="IAsyncEnumerable{T}"/> without buffering the entire history in memory.
+        /// Disposing the enumerator or cancelling <paramref name="cancellationToken"/> terminates the underlying <c>git log</c> process.
+        /// </summary>
+        public async IAsyncEnumerable<Commit> StreamAsync(
+            LogOptions? options = null,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            var args = BuildLogArgs(
+                options ?? new LogOptions(),
+                formatString: LogParser.FormatString + "%n" + StreamRecordEndMarker,
+                useNullDelimiter: false);
+
+            var recordBuilder = new StringBuilder();
+            await foreach (var line in _context.StreamLinesAsync(args, throwOnNonZeroExitCode: false, cancellationToken).ConfigureAwait(false))
+            {
+                if (string.Equals(line, StreamRecordEndMarker, StringComparison.Ordinal))
+                {
+                    var commit = LogParser.ParseRecord(recordBuilder.ToString());
+                    recordBuilder.Clear();
+                    if (commit != null)
+                    {
+                        yield return commit;
+                    }
+                }
+                else
+                {
+                    if (recordBuilder.Length > 0)
+                    {
+                        recordBuilder.Append('\n');
+                    }
+
+                    recordBuilder.Append(line);
+                }
+            }
+        }
 
         /// <summary>Looks up a single commit by revision spec (SHA, branch, tag), or returns <see langword="null"/> if not found.</summary>
         public async Task<Commit?> LookupAsync(

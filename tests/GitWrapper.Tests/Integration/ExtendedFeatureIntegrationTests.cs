@@ -122,7 +122,7 @@ namespace GitWrapper.Tests.Integration
             Assert.True(File.Exists(zipPath));
             using (var zip = ZipFile.OpenRead(zipPath))
             {
-                var entry = zip.Entries.Single(e => !e.FullName.EndsWith('/'));
+                var entry = zip.Entries.Single(e => e.FullName.Length > 0 && e.FullName[e.FullName.Length - 1] != '/');
                 Assert.Equal("pkg/app.txt", entry.FullName);
                 using var reader = new StreamReader(entry.Open());
                 Assert.Equal("v1-app", reader.ReadToEnd());
@@ -144,6 +144,65 @@ namespace GitWrapper.Tests.Integration
             var progress = new SyncProgress<GitProgress>(p => progressUpdates.Add(p));
             await GitRepository.CloneAsync(new Uri(repoPath).AbsoluteUri, clonePath, new CloneOptions { Progress = progress });
             Assert.NotEmpty(progressUpdates);
+        }
+
+        [Fact]
+        public async Task CopyFileToStreamAsync_And_CommitStreamAsync_WorkEndToEnd()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+
+            var binaryPayload = new byte[] { 0x00, 0xFF, 0x0A, 0x0D, 0x7F, 0x42, 0x00 };
+            File.WriteAllBytes(Path.Combine(temp.Path, "blob.bin"), binaryPayload);
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Commit 1\n\nBody line 1", sig, sig);
+
+            File.WriteAllText(Path.Combine(temp.Path, "two.txt"), "two");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Commit 2\n\nBody line 2", sig, sig);
+
+            File.WriteAllText(Path.Combine(temp.Path, "three.txt"), "three");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Commit 3", sig, sig);
+
+            // CopyFileToStreamAsync streams raw binary directly into destination stream
+            using (var ms = new MemoryStream())
+            {
+                var found = await repo.Objects.CopyFileToStreamAsync("HEAD", "blob.bin", ms);
+                Assert.True(found);
+                Assert.Equal(binaryPayload, ms.ToArray());
+            }
+
+            using (var msMissing = new MemoryStream())
+            {
+                var found = await repo.Objects.CopyFileToStreamAsync("HEAD", "does-not-exist.bin", msMissing);
+                Assert.False(found);
+                Assert.Equal(0, msMissing.Length);
+            }
+
+            // StreamAsync yields commits lazily with multiline messages preserved
+            var streamed = new System.Collections.Generic.List<Commit>();
+            await foreach (var c in repo.Commits.StreamAsync())
+            {
+                streamed.Add(c);
+            }
+
+            Assert.Equal(3, streamed.Count);
+            Assert.Equal("Commit 3", streamed[0].MessageShort);
+            Assert.Contains("Body line 2", streamed[1].Message);
+            Assert.Contains("Body line 1", streamed[2].Message);
+
+            // Early break terminates enumeration cleanly
+            var firstOnly = new System.Collections.Generic.List<Commit>();
+            await foreach (var c in repo.Commits.StreamAsync())
+            {
+                firstOnly.Add(c);
+                break;
+            }
+
+            Assert.Single(firstOnly);
+            Assert.Equal(streamed[0].Id, firstOnly[0].Id);
         }
 
         private sealed class SyncProgress<T> : IProgress<T>

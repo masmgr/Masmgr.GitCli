@@ -84,4 +84,14 @@ dotnet_diagnostic.CA1506.severity = warning
 dotnet_code_quality.CA1502.max_cyclomatic_complexity = 15
 dotnet_code_quality.CA1505.min_maintainability_index = 20
 dotnet_code_quality.CA1506.max_class_coupling = 40
+# Allow intentional distinct-type overloads with optional parameters (e.g. Stage(string, ...) and Stage(IEnumerable<string>, ...))
+dotnet_diagnostic.RS0026.severity = none
+# Keep single-source compatibility with netstandard2.0 when multi-targeting net8.0
+dotnet_diagnostic.CA1307.severity = none
+dotnet_diagnostic.CA1510.severity = none
+dotnet_diagnostic.CA1846.severity = none
+dotnet_diagnostic.CA1865.severity = none
+dotnet_diagnostic.CA2249.severity = none
+
+
 

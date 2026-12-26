@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
@@ -264,6 +266,7 @@ namespace GitWrapper.Tests.Execution
             repo.Objects.ReadFileBytes("HEAD", "a.txt");
             repo.Objects.ReadFileText("HEAD", "a.txt");
             repo.Objects.ReadFilesBatch("HEAD", new[] { "a.txt" });
+            repo.Objects.CopyFileToStream("HEAD", "a.txt", Stream.Null);
             repo.Objects.ListTree("HEAD");
             repo.Maintenance.CountObjects();
             repo.Maintenance.Gc();
@@ -458,6 +461,24 @@ namespace GitWrapper.Tests.Execution
             {
                 Requests.Add(request);
                 return Task.FromResult(new GitBinaryCommandResult(_exitCode, Array.Empty<byte>(), _stderr, TimeSpan.Zero));
+            }
+
+            public Task<GitCommandResult> ExecuteToStreamAsync(
+                GitCommandRequest request,
+                Stream standardOutputDestination,
+                CancellationToken cancellationToken = default)
+            {
+                Requests.Add(request);
+                return Task.FromResult(new GitCommandResult(_exitCode, string.Empty, _stderr, TimeSpan.Zero));
+            }
+
+            public async IAsyncEnumerable<string> StreamLinesAsync(
+                GitCommandRequest request,
+                [EnumeratorCancellation] CancellationToken cancellationToken = default)
+            {
+                Requests.Add(request);
+                await Task.CompletedTask;
+                yield break;
             }
         }
     }

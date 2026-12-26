@@ -9,7 +9,7 @@ A `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Gi
 - **LibGit2Sharp-Inspired API**: Familiar domain models (`Commit`, `Branch`, `Tag`, `Signature`, `ObjectId`, `RepositoryStatus`, `FileStatus`, `MergeResult`, `PatchStats`) and repository facades.
 - **High-Performance Diff & Batch Blob Reading**:
   - Opt-out rename detection (`RenameDetectionMode.Disabled` → `--no-renames`) and lightweight diff modes (`CompareFileChangesAsync`, `CompareFileNamesAsync`).
-  - Single-process batch file retrieval via `git cat-file --batch` (`Objects.ReadFilesBatchAsync`) with binary-safe raw `byte[]` streaming.
+  - Single-process batch file retrieval via `git cat-file --batch` (`Objects.ReadFilesBatchAsync`) with binary-safe raw `byte[]` streaming, direct `Stream` piping (`Objects.CopyFileToStreamAsync`), and lazy `IAsyncEnumerable<Commit>` log streaming (`Commits.StreamAsync`).
 - **Repository Maintenance**: Built-in support for `count-objects`, `gc`, `prune`, `repack`, `fsck`, `clean`, and `commit-graph write`.
 - **Advanced Git Operations**: Supports `blame`, `cherry-pick`, `revert`, `rebase`, `archive` export (ZIP/TAR), `submodule`, and linked `worktree` management.
 - **Observability & Progress**: Real-time `IProgress<GitProgress>` callbacks for long-running commands (`clone`, `fetch`, `push`, `gc`) and sanitized `GitCommandTrace` hooks (`GitRepositoryOptions.CommandTracer`).
@@ -122,7 +122,7 @@ await repo.Network.FetchAsync("origin", new FetchOptions { Credentials = sshCred
 | `repo.RetrieveStatus(opts)` | `repo.RetrieveStatusAsync(opts)` / `RetrieveStatus(opts)` |
 | `Commands.Stage` / `Unstage` / `Remove` / `Move` | `repo.StageAsync` / `UnstageAsync` / `Index.RemoveAsync` / `Index.MoveAsync` |
 | `repo.Commit(msg, author, committer)` | `repo.CommitAsync(msg, author, committer, opts)` |
-| `repo.Commits.QueryBy(filter)` / `Lookup` | `repo.Commits.QueryByAsync(opts)` / `LookupAsync(rev)` / `ResolveIdAsync(rev)` |
+| `repo.Commits.QueryBy(filter)` / `Lookup` | `repo.Commits.QueryByAsync(opts)` / `StreamAsync(opts)` / `LookupAsync(rev)` / `ResolveIdAsync(rev)` |
 | `repo.Branches` / `CreateBranch` | `repo.Branches.ListAsync()` / `AddAsync()` / `RenameAsync()` / `RemoveAsync()` / `SetUpstreamAsync()` |
 | `Commands.Checkout` | `repo.CheckoutAsync(...)` / `CheckoutPathsAsync(...)` |
 | `repo.Diff.Compare<Patch>(...)` | `repo.Diff.CompareAsync(...)` / `CompareFileChangesAsync(...)` / `CompareFileNamesAsync(...)` / `ComparePatchAsync(...)` |
@@ -131,7 +131,7 @@ await repo.Network.FetchAsync("origin", new FetchOptions { Credentials = sshCred
 | `repo.Stashes` | `repo.Stashes.ListAsync()` / `AddAsync()` / `ApplyAsync()` / `PopAsync()` / `RemoveAsync()` / `ClearAsync()` |
 | `repo.Network.Remotes` / `Fetch` / `Pull` / `Push` | `repo.Remotes.*` / `repo.Network.FetchAsync()` / `PullAsync()` / `PushAsync()` / `ListReferencesAsync()` |
 | `repo.Config` | `repo.Config.GetAsync()` / `SetAsync()` / `UnsetAsync()` / `ListAsync()` |
-| `commit[path].Target as Blob` | `repo.Objects.ReadFileBytesAsync()` / `ReadFileTextAsync()` / `ReadFilesBatchAsync()` / `ListTreeAsync()` / `ExportArchiveAsync()` |
+| `commit[path].Target as Blob` | `repo.Objects.ReadFileBytesAsync()` / `CopyFileToStreamAsync()` / `ReadFileTextAsync()` / `ReadFilesBatchAsync()` / `ListTreeAsync()` / `ExportArchiveAsync()` |
 | `repo.Blame(...)` / `CherryPick` / `Revert` / `Rebase` | `repo.BlameAsync()` / `CherryPickAsync()` / `RevertAsync()` / `RebaseAsync()` (with `Abort*` / `Continue*`) |
 | `repo.Submodules` / `repo.Worktrees` | `repo.Submodules.ListAsync()` / `UpdateAsync()` / `SyncAsync()`, `repo.Worktrees.ListAsync()` / `AddAsync()` / `RemoveAsync()` / `PruneAsync()` |
 | *(CLI Maintenance)* | `repo.Maintenance.CountObjectsAsync()` / `GcAsync()` / `PruneAsync()` / `RepackAsync()` / `FsckAsync()` / `CleanAsync()` / `WriteCommitGraphAsync()` |

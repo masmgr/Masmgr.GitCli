@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
@@ -67,6 +68,35 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode);
 
             return Executor.ExecuteBinaryAsync(request, cancellationToken);
+        }
+
+        public Task<GitCommandResult> RunToStreamAsync(
+            IReadOnlyList<string> arguments,
+            Stream destination,
+            bool throwOnNonZeroExitCode = true,
+            CancellationToken cancellationToken = default)
+        {
+            var request = new GitCommandRequest(
+                arguments,
+                WorkingDirectory,
+                credentials: DefaultCredentials,
+                throwOnNonZeroExitCode: throwOnNonZeroExitCode);
+
+            return Executor.ExecuteToStreamAsync(request, destination, cancellationToken);
+        }
+
+        public IAsyncEnumerable<string> StreamLinesAsync(
+            IReadOnlyList<string> arguments,
+            bool throwOnNonZeroExitCode = true,
+            CancellationToken cancellationToken = default)
+        {
+            var request = new GitCommandRequest(
+                arguments,
+                WorkingDirectory,
+                credentials: DefaultCredentials,
+                throwOnNonZeroExitCode: throwOnNonZeroExitCode);
+
+            return Executor.StreamLinesAsync(request, cancellationToken);
         }
 
         public static GitException CreateClassifiedException(GitCommandResult result, IReadOnlyList<string> arguments)

@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CliWrap;
 using CliWrap.Buffered;
+using CliWrap.EventStream;
 using GitWrapper.Exceptions;
 using GitWrapper.Internal;
 using GitWrapper.Parsers;
@@ -127,6 +130,83 @@ namespace GitWrapper.Execution
                 cancellationToken).ConfigureAwait(false);
         }
 
+        /// <inheritdoc />
+        public async Task<GitCommandResult> ExecuteToStreamAsync(
+            GitCommandRequest request,
+            Stream standardOutputDestination,
+            CancellationToken cancellationToken = default)
+        {
+            Guard.NotNull(request, nameof(request));
+            Guard.NotNull(standardOutputDestination, nameof(standardOutputDestination));
+
+            var env = BuildEnvironment(request);
+            using var credentialScope = request.Credentials?.ApplyToEnvironment(env);
+
+            var stderrBuilder = new StringBuilder();
+            var command = BuildCommand(request, env)
+                .WithStandardOutputPipe(PipeTarget.ToStream(standardOutputDestination))
+                .WithStandardErrorPipe(BuildStderrPipe(stderrBuilder, request.Progress));
+
+            return await RunWithTimeoutAsync(
+                request,
+                async token =>
+                {
+                    var execResult = await command.ExecuteAsync(token).ConfigureAwait(false);
+                    var stderr = stderrBuilder.ToString();
+                    var result = new GitCommandResult(execResult.ExitCode, string.Empty, stderr, execResult.RunTime);
+
+                    EmitTrace(request, result.ExitCode, result.Duration);
+
+                    if (request.ThrowOnNonZeroExitCode && !result.IsSuccess)
+                    {
+                        ThrowClassifiedFailure(result.ExitCode, string.Empty, result.StandardError, request.Arguments);
+                    }
+
+                    return result;
+                },
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public async IAsyncEnumerable<string> StreamLinesAsync(
+            GitCommandRequest request,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            Guard.NotNull(request, nameof(request));
+
+            var env = BuildEnvironment(request);
+            using var credentialScope = request.Credentials?.ApplyToEnvironment(env);
+            var command = BuildCommand(request, env);
+
+            var stderrBuilder = new StringBuilder();
+            var sw = Stopwatch.StartNew();
+            var exitCode = 0;
+
+            await foreach (var cmdEvent in command.ListenAsync(Utf8NoBom, Utf8NoBom, cancellationToken).ConfigureAwait(false))
+            {
+                switch (cmdEvent)
+                {
+                    case StandardOutputCommandEvent stdOut:
+                        yield return stdOut.Text;
+                        break;
+                    case StandardErrorCommandEvent stdErr:
+                        stderrBuilder.AppendLine(stdErr.Text);
+                        break;
+                    case ExitedCommandEvent exited:
+                        exitCode = exited.ExitCode;
+                        break;
+                }
+            }
+
+            sw.Stop();
+            EmitTrace(request, exitCode, sw.Elapsed);
+
+            if (request.ThrowOnNonZeroExitCode && exitCode != 0)
+            {
+                ThrowClassifiedFailure(exitCode, string.Empty, stderrBuilder.ToString(), request.Arguments);
+            }
+        }
+
         private static async Task<GitCommandResult> ExecuteTextWithProgressAsync(
             Command command,
             IProgress<GitProgress> progress,
@@ -149,21 +229,20 @@ namespace GitWrapper.Execution
 
         private static PipeTarget BuildStderrPipe(StringBuilder stderrBuilder, IProgress<GitProgress>? progress)
         {
-            var bufferTarget = PipeTarget.ToStringBuilder(stderrBuilder, Utf8NoBom);
             if (progress == null)
             {
-                return bufferTarget;
+                return PipeTarget.ToStringBuilder(stderrBuilder, Utf8NoBom);
             }
 
-            var progressTarget = PipeTarget.ToDelegate(line =>
+            // Use a single ToDelegate target instead of PipeTarget.Merge to avoid CliWrap SimplexStream.Flush() NotSupportedException on net48.
+            return PipeTarget.ToDelegate(line =>
             {
+                stderrBuilder.AppendLine(line);
                 if (GitProgressParser.TryParse(line, out var parsed) && parsed != null)
                 {
                     progress.Report(parsed);
                 }
             }, Utf8NoBom);
-
-            return PipeTarget.Merge(bufferTarget, progressTarget);
         }
 
         private void EmitTrace(GitCommandRequest request, int exitCode, TimeSpan duration)
