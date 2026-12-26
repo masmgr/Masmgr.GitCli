@@ -314,11 +314,18 @@ GitWrapper.Models.MergeResult.ConflictedFiles.get -> System.Collections.Generic.
 GitWrapper.Models.MergeResult.MergeResult(GitWrapper.Models.MergeStatus status, GitWrapper.Models.ObjectId? commitId = null, System.Collections.Generic.IReadOnlyList<string!>? conflictedFiles = null, string? output = null) -> void
 GitWrapper.Models.MergeResult.Output.get -> string!
 GitWrapper.Models.MergeResult.Status.get -> GitWrapper.Models.MergeStatus
+GitWrapper.Models.MergeResult.HasConflicts.get -> bool
+GitWrapper.Models.MergeResult.RequiresCommit.get -> bool
+GitWrapper.Models.MergeResult.PreviousHeadId.get -> GitWrapper.Models.ObjectId?
+GitWrapper.Models.MergeResult.ResultingHeadId.get -> GitWrapper.Models.ObjectId?
 GitWrapper.Models.MergeStatus
 GitWrapper.Models.MergeStatus.Conflicts = 3 -> GitWrapper.Models.MergeStatus
 GitWrapper.Models.MergeStatus.FastForward = 1 -> GitWrapper.Models.MergeStatus
 GitWrapper.Models.MergeStatus.NonFastForward = 2 -> GitWrapper.Models.MergeStatus
 GitWrapper.Models.MergeStatus.UpToDate = 0 -> GitWrapper.Models.MergeStatus
+GitWrapper.Models.MergeStatus.PendingCommit = 4 -> GitWrapper.Models.MergeStatus
+GitWrapper.Models.MergeStatus.Committed = 5 -> GitWrapper.Models.MergeStatus
+GitWrapper.Models.MergeStatus.Rebased = 6 -> GitWrapper.Models.MergeStatus
 GitWrapper.Models.ObjectId
 GitWrapper.Models.ObjectId.Equals(GitWrapper.Models.ObjectId? other) -> bool
 GitWrapper.Models.ObjectId.ObjectId(string! sha) -> void
@@ -909,6 +916,10 @@ static GitWrapper.GitRepository.DiscoverAsync(string! startingPath, GitWrapper.O
 static GitWrapper.GitRepository.Init(string! path, GitWrapper.Options.InitOptions? initOptions = null, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null) -> GitWrapper.GitRepository!
 static GitWrapper.GitRepository.InitAsync(string! path, GitWrapper.Options.InitOptions? initOptions = null, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.GitRepository!>!
 static GitWrapper.GitRepository.IsValid(string! path, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null) -> bool
+static GitWrapper.GitRepository.IsInsideRepository(string! path, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null) -> bool
+static GitWrapper.GitRepository.IsInsideRepositoryAsync(string! path, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static GitWrapper.GitRepository.OpenFrom(string! startingPath, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null) -> GitWrapper.GitRepository!
+static GitWrapper.GitRepository.OpenFromAsync(string! startingPath, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.GitRepository!>!
 static GitWrapper.GitRepository.IsValidAsync(string! path, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 static GitWrapper.Models.ObjectId.operator !=(GitWrapper.Models.ObjectId? left, GitWrapper.Models.ObjectId? right) -> bool
 static GitWrapper.Models.ObjectId.operator ==(GitWrapper.Models.ObjectId? left, GitWrapper.Models.ObjectId? right) -> bool

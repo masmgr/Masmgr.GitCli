@@ -125,6 +125,10 @@ namespace GitWrapper.Tests.Integration
             await repo.CheckoutAsync("main");
             var conflictResult = await repo.MergeAsync("feature/conflict", sig);
             Assert.Equal(MergeStatus.Conflicts, conflictResult.Status);
+            Assert.True(conflictResult.HasConflicts);
+            Assert.False(conflictResult.RequiresCommit);
+            Assert.Equal(conflictResult.PreviousHeadId, conflictResult.ResultingHeadId);
+            Assert.Null(conflictResult.CommitId);
             Assert.Contains("shared.txt", conflictResult.ConflictedFiles);
 
             await repo.AbortMergeAsync();

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace GitWrapper.Models
 {
     /// <summary>
-    /// Result status of a merge or pull operation, aligned with <c>LibGit2Sharp.MergeStatus</c>.
+    /// Outcome of a merge, pull, cherry-pick, revert or rebase.
     /// </summary>
     public enum MergeStatus
     {
@@ -18,16 +18,37 @@ namespace GitWrapper.Models
         NonFastForward,
 
         /// <summary>Merge stopped due to unresolved conflicts.</summary>
-        Conflicts
+        Conflicts,
+
+        /// <summary>Changes were applied without advancing HEAD and await a commit.</summary>
+        PendingCommit,
+
+        /// <summary>A cherry-pick or revert created a commit.</summary>
+        Committed,
+
+        /// <summary>A rebase changed HEAD.</summary>
+        Rebased
     }
 
     /// <summary>
-    /// Represents the outcome of a Git merge or pull operation.
+    /// Reports changes to HEAD and any work remaining after a Git operation.
     /// </summary>
     public sealed class MergeResult
     {
         /// <summary>Gets the resulting merge status.</summary>
         public MergeStatus Status { get; }
+
+        /// <summary>Gets whether unresolved conflicts stopped the operation.</summary>
+        public bool HasConflicts => Status == MergeStatus.Conflicts;
+
+        /// <summary>Gets whether a successful operation left changes awaiting a commit.</summary>
+        public bool RequiresCommit => Status == MergeStatus.PendingCommit;
+
+        /// <summary>Gets HEAD before the operation, if available.</summary>
+        public ObjectId? PreviousHeadId { get; }
+
+        /// <summary>Gets HEAD after the operation, including when it stopped for conflicts.</summary>
+        public ObjectId? ResultingHeadId { get; }
 
         /// <summary>Gets the resulting <c>HEAD</c> commit ID when the merge succeeded.</summary>
         public ObjectId? CommitId { get; }
@@ -47,8 +68,17 @@ namespace GitWrapper.Models
         {
             Status = status;
             CommitId = commitId;
+            ResultingHeadId = commitId;
             ConflictedFiles = conflictedFiles ?? Array.Empty<string>();
             Output = output ?? string.Empty;
+        }
+
+        internal MergeResult(MergeStatus status, ObjectId? before, ObjectId? after,
+            IReadOnlyList<string>? conflicts, string output)
+            : this(status, status == MergeStatus.Conflicts ? null : after, conflicts, output)
+        {
+            PreviousHeadId = before;
+            ResultingHeadId = after;
         }
     }
 }

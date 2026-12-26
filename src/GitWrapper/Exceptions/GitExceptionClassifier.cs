@@ -55,6 +55,7 @@ namespace GitWrapper.Exceptions
             }
 
             if (ContainsOrdinalIgnoreCase(combined, "nothing to commit") ||
+                ContainsOrdinalIgnoreCase(combined, "no changes added to commit") ||
                 ContainsOrdinalIgnoreCase(combined, "nothing added to commit"))
             {
                 return new EmptyCommitException(summary, exitCode, standardOutput, standardError, commandDisplay);

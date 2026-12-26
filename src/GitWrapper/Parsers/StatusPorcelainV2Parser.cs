@@ -19,7 +19,9 @@ namespace GitWrapper.Parsers
         private const int UnmergedHeaderSpaces = 10;
 
         /// <summary>Parses <c>git status --porcelain=v2 --branch -z</c> output into a <see cref="RepositoryStatus"/>.</summary>
-        public static RepositoryStatus Parse(string output)
+        public static RepositoryStatus Parse(string output) => Parse(output, true);
+
+        internal static RepositoryStatus Parse(string output, bool includeUntracked)
         {
             if (string.IsNullOrEmpty(output))
             {
@@ -67,7 +69,7 @@ namespace GitWrapper.Parsers
                         break;
 
                     case '?':
-                        if (token.Length > 2 && token[1] == ' ')
+                        if (includeUntracked && token.Length > 2 && token[1] == ' ')
                         {
                             entries.Add(new StatusEntry(token.Substring(2), FileStatus.NewInWorkdir));
                         }

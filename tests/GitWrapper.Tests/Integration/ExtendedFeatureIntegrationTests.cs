@@ -57,11 +57,13 @@ namespace GitWrapper.Tests.Integration
 
             await repo.CheckoutAsync("main");
             var cpResult = await repo.CherryPickAsync(featCommit.Sha, alice);
-            Assert.NotEqual(MergeStatus.Conflicts, cpResult.Status);
+            Assert.Equal(MergeStatus.Committed, cpResult.Status);
+            Assert.NotEqual(cpResult.PreviousHeadId, cpResult.ResultingHeadId);
             Assert.True(File.Exists(Path.Combine(temp.Path, "feat.txt")));
 
             var revResult = await repo.RevertAsync("HEAD", alice);
-            Assert.NotEqual(MergeStatus.Conflicts, revResult.Status);
+            Assert.Equal(MergeStatus.Committed, revResult.Status);
+            Assert.Equal(cpResult.ResultingHeadId, revResult.PreviousHeadId);
             Assert.False(File.Exists(Path.Combine(temp.Path, "feat.txt")));
 
             // Rebase a branch onto main
@@ -71,7 +73,7 @@ namespace GitWrapper.Tests.Integration
             await repo.CommitAsync("Topic commit", bob, bob);
 
             var rebaseResult = await repo.RebaseAsync("main");
-            Assert.NotEqual(MergeStatus.Conflicts, rebaseResult.Status);
+            Assert.Equal(MergeStatus.Rebased, rebaseResult.Status);
             Assert.True(File.Exists(Path.Combine(temp.Path, "topic.txt")));
 
             // Clean dry-run and real clean

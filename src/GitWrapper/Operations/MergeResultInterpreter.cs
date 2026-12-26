@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -14,6 +15,7 @@ namespace GitWrapper.Operations
     internal static class MergeResultInterpreter
     {
         private static readonly string[] ConflictedDiffArgs = { "diff", "--name-only", "--diff-filter=U", "-z" };
+        private static readonly string[] StagedDiffArgs = { "diff", "--cached", "--quiet", "--" };
 
         public static async Task<MergeResult> InterpretAsync(
             GitRepositoryContext context,
@@ -32,14 +34,15 @@ namespace GitWrapper.Operations
                 var conflicts = await GetConflictedFilesAsync(context, cancellationToken).ConfigureAwait(false);
                 if (conflicts.Count > 0)
                 {
-                    return new MergeResult(MergeStatus.Conflicts, null, conflicts, combined);
+                    var stoppedHead = await ResolveAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
+                    return new MergeResult(MergeStatus.Conflicts, previousHead, stoppedHead, conflicts, combined);
                 }
 
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
             var head = await ResolveAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
-            var status = MergeStatus.NonFastForward;
+            MergeStatus status;
             if (args[0] == "merge" || args[0] == "pull")
             {
                 if (args[0] == "pull")
@@ -48,13 +51,40 @@ namespace GitWrapper.Operations
                 }
 
                 status = await ClassifyMergeAsync(context, previousHead, head, target, cancellationToken).ConfigureAwait(false);
+                if (status == MergeStatus.NonFastForward && args.Contains("--rebase"))
+                {
+                    status = MergeStatus.Rebased;
+                }
             }
-            else if (args[0] == "rebase" && head != null && previousHead == head)
+            else if (args[0] == "rebase")
             {
-                status = MergeStatus.UpToDate;
+                status = previousHead == head ? MergeStatus.UpToDate : MergeStatus.Rebased;
+            }
+            else
+            {
+                status = previousHead == head ? MergeStatus.PendingCommit : MergeStatus.Committed;
             }
 
-            return new MergeResult(status, head, null, combined);
+            // A repeated squash or an empty cherry-pick can succeed with no staged changes.
+            // A normal --no-commit merge still needs a merge commit even for identical trees.
+            if (status == MergeStatus.PendingCommit && (args.Contains("--squash") || args[0] == "cherry-pick" || args[0] == "revert"))
+            {
+                status = await GetStagedStatusAsync(context, cancellationToken).ConfigureAwait(false);
+            }
+
+            return new MergeResult(status, previousHead, head, null, combined);
+        }
+
+        private static async Task<MergeStatus> GetStagedStatusAsync(GitRepositoryContext context, CancellationToken cancellationToken)
+        {
+            var result = await context.RunAsync(StagedDiffArgs, throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            return result.ExitCode switch
+            {
+                0 => MergeStatus.UpToDate,
+                1 => MergeStatus.PendingCommit,
+                _ => throw GitRepositoryContext.CreateClassifiedException(result, StagedDiffArgs)
+            };
         }
 
         private static async Task<MergeStatus> ClassifyMergeAsync(
@@ -80,7 +110,7 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
-            return result.IsSuccess ? MergeStatus.UpToDate : MergeStatus.NonFastForward;
+            return result.IsSuccess ? MergeStatus.UpToDate : MergeStatus.PendingCommit;
         }
 
         private static async Task<IReadOnlyList<string>> GetConflictedFilesAsync(

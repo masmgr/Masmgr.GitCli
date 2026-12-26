@@ -26,6 +26,33 @@ A `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Gi
 
 ## Quick Start
 
+### Open an existing repository
+
+```csharp
+using System;
+using System.Linq;
+using GitWrapper;
+using GitWrapper.Options;
+
+var repo = await GitRepository.OpenFromAsync(Environment.CurrentDirectory);
+var status = await repo.RetrieveStatusAsync();
+Console.WriteLine($"{repo.WorkingDirectory} on {status.BranchName}");
+
+// Paths from status and diff are relative to the worktree root, even when
+// the application starts in a subdirectory. Review the selection before staging.
+var modified = status.Modified.Select(entry => entry.FilePath).ToArray();
+foreach (var path in modified)
+{
+    Console.WriteLine(path);
+}
+// await repo.StageAsync(modified);
+```
+
+To include ignored files while hiding untracked files, use
+`new StatusOptions { IncludeIgnored = true, IncludeUntracked = false }`.
+Tracked changes remain visible. GitWrapper requests both kinds of files from Git
+and filters out untracked entries, so large untracked directories can add work.
+
 ### Basic Repository Workflow
 
 ```csharp
@@ -190,7 +217,56 @@ await repo.Network.FetchAsync("origin", new FetchOptions { Credentials = sshCred
 | `repo.Submodules` / `repo.Worktrees` | `repo.Submodules.ListAsync()` / `UpdateAsync()` / `SyncAsync()`, `repo.Worktrees.ListAsync()` / `AddAsync()` / `RemoveAsync()` / `PruneAsync()` |
 | *(CLI Maintenance)* | `repo.Maintenance.CountObjectsAsync()` / `GcAsync()` / `PruneAsync()` / `RepackAsync()` / `FsckAsync()` / `CleanAsync()` / `WriteCommitGraphAsync()` |
 
-> **Note on Constructor Validation**: Unlike `new LibGit2Sharp.Repository(path)`, `new GitRepository(path)` validates only that the directory exists and defers Git repository validation until command execution (throwing `RepositoryNotFoundException` if not a repository). Use `GitRepository.IsValidAsync(path)` upfront if eager validation is needed.
+### Choosing a repository path
+
+| Method | Behavior |
+| :--- | :--- |
+| `IsValid(path)` | Checks the specified worktree root, Git directory or bare repository. A nested source directory returns `false`. |
+| `IsInsideRepository(path)` | Searches from an existing file or directory, including parent directories. Use this to retain the former `IsValid` behavior. |
+| `Discover(path)` | Returns the Git administration directory or `null`. You can pass the result to `new GitRepository(gitDir)` for a regular repository, linked worktree or bare repository. |
+| `OpenFrom(path)` | Finds and opens the enclosing repository from a file or directory. Throws `RepositoryNotFoundException` if discovery fails. |
+
+Each method has an async counterpart. The constructor accepts an existing directory and defers Git validation until command execution.
+When opening a subdirectory, `WorkingDirectory` and command execution now use the worktree root.
+Pass root-relative paths to file operations. This also affects relative arguments to `ExecuteRaw`.
+For a bare repository, `WorkingDirectory` is the bare repository directory and worktree operations remain unavailable.
+
+### Handling missing commits and failures
+
+`repo.Commits.Lookup(revision)` and `repo.Commits.ResolveId(revision)` return `null` for a missing commit, including an unborn HEAD.
+Git command failures such as running outside a repository now propagate as `GitException` subclasses.
+Catch `RepositoryNotFoundException` separately when the application can prompt for another directory.
+
+### Handling merge results
+
+```csharp
+var result = await repo.MergeAsync("feature", options: new MergeOptions { Squash = true });
+if (result.HasConflicts)
+{
+    Console.WriteLine(string.Join(Environment.NewLine, result.ConflictedFiles));
+}
+else if (result.RequiresCommit)
+{
+    Console.WriteLine("Review the staged changes before committing.");
+}
+else
+{
+    Console.WriteLine($"{result.Status}: {result.PreviousHeadId} -> {result.ResultingHeadId}");
+}
+```
+
+Update switches over `MergeStatus` to handle three additional outcomes:
+
+| Status | Meaning |
+| :--- | :--- |
+| `PendingCommit` | A squash, a merge stopped before committing, or a no-commit cherry-pick or revert left work to commit. |
+| `Committed` | A cherry-pick or revert created a commit. |
+| `Rebased` | A rebase changed HEAD. |
+
+A fast-forward can still advance HEAD with `CommitOnSuccess = false`. Set
+`FastForwardStrategy = FastForwardStrategy.NoFastForward` to stop before creating a merge commit.
+`CommitId` remains the resulting HEAD on success, including the unchanged HEAD for a pending commit.
+On conflicts, `CommitId` is null and `ResultingHeadId` reports HEAD at the stop point when available.
 
 ## Building, Testing, and Coverage
 

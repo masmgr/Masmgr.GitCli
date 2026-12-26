@@ -21,6 +21,7 @@ namespace GitWrapper.Tests.Execution
         [InlineData("remote: Invalid username or password.\nfatal: Authentication failed for 'https://example.com/repo.git/'", typeof(GitAuthenticationException))]
         [InlineData("! [rejected] main -> main (non-fast-forward)", typeof(NonFastForwardException))]
         [InlineData("nothing to commit, working tree clean", typeof(EmptyCommitException))]
+        [InlineData("no changes added to commit (use \"git add\" and/or \"git commit -a\")", typeof(EmptyCommitException))]
         [InlineData("CONFLICT (content): Merge conflict in file.txt\nAutomatic merge failed; fix conflicts", typeof(MergeConflictException))]
         [InlineData("some unexpected git error", typeof(GitException))]
         public void GitExceptionClassifier_ClassifiesKnownErrors(string stderr, Type expectedExceptionType)

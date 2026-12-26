@@ -296,7 +296,7 @@ namespace GitWrapper.Tests.Execution
             repo.Tags.Get("v1.0");
             repo.Tags.Remove("v1.0");
 
-            repo.Commits.ResolveId("HEAD");
+            Assert.Throws<InvalidDataException>(() => repo.Commits.ResolveId("HEAD"));
             repo.Diff.CompareFileChanges("v1", "v2");
             repo.Diff.CompareFileNames("v1", "v2");
             repo.Objects.ReadFileBytes("HEAD", "a.txt");
@@ -410,11 +410,11 @@ namespace GitWrapper.Tests.Execution
 
             recorder.Requests.Clear();
             await repo.CherryPickAsync("abc123", options: new CherryPickOptions { NoCommit = true, MainlineParentNumber = 1 });
-            Assert.Equal(new[] { "cherry-pick", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "cherry-pick", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[1].Arguments);
 
             recorder.Requests.Clear();
             await repo.RevertAsync("abc123", options: new RevertOptions { NoCommit = true, MainlineParentNumber = 1 });
-            Assert.Equal(new[] { "revert", "--no-edit", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "revert", "--no-edit", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[1].Arguments);
 
             recorder.Requests.Clear();
             await repo.RebaseAsync("main", new RebaseOptions { AutoStash = true, Onto = "base" });
@@ -489,6 +489,31 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new[] { "--version" }, recorder.Requests[3].Arguments);
             Assert.Equal(new[] { "maintenance", "run", "--auto" }, recorder.Requests[4].Arguments);
             Assert.Equal(new[] { "multi-pack-index", "write" }, recorder.Requests[5].Arguments);
+        }
+
+        [Fact]
+        public async Task DiscoveryAndStatus_UseExactDirectoryAndCompatibleFlags()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+            Assert.True(await GitRepository.IsValidAsync(temp.Path, options));
+            Assert.Equal(new[] { "rev-parse", "--resolve-git-dir", temp.Path }, recorder.Requests[0].Arguments);
+            var repo = new GitRepository(temp.Path, options);
+            await repo.RetrieveStatusAsync(new StatusOptions { IncludeUntracked = false, IncludeIgnored = true });
+            Assert.Contains("--untracked-files=all", recorder.Requests[1].Arguments);
+            Assert.Contains("--ignored=matching", recorder.Requests[1].Arguments);
+        }
+
+        [Fact]
+        public async Task CommitQueries_PropagateOperationalErrors()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(exitCode: 1, stderr: "fatal: unable to read repository");
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            await Assert.ThrowsAsync<Exceptions.GitException>(() => repo.Commits.LookupAsync("main"));
+            await Assert.ThrowsAsync<Exceptions.GitException>(() => repo.Commits.ResolveIdAsync("main"));
+            Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "main^{commit}" }, recorder.Requests[1].Arguments);
         }
 
         private sealed class RecordingGitCommandExecutor : IGitCommandExecutor

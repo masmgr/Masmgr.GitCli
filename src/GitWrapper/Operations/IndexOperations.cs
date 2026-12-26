@@ -34,7 +34,7 @@ namespace GitWrapper.Operations
             options ??= new StatusOptions();
             var args = new List<string> { "status", "--porcelain=v2", "--branch", "-z" };
 
-            if (options.IncludeUntracked)
+            if (options.IncludeUntracked || options.IncludeIgnored)
             {
                 args.Add("--untracked-files=all");
             }
@@ -55,7 +55,7 @@ namespace GitWrapper.Operations
             }
 
             var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return StatusPorcelainV2Parser.Parse(result.StandardOutput);
+            return StatusPorcelainV2Parser.Parse(result.StandardOutput, options.IncludeUntracked);
         }
 
         /// <summary>Synchronous wrapper for <see cref="RetrieveStatusAsync"/>.</summary>

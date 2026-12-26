@@ -259,14 +259,24 @@ namespace GitWrapper.Operations
         {
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
 
+            var args = new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", revisionSpec, "--" };
             var result = await _context.RunAsync(
-                new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", revisionSpec, "--" },
+                args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
-                return null;
+                // Confirm a missing revision without adding a second process to successful lookups.
+                if (result.ExitCode == 128 &&
+                    (result.StandardError.StartsWith("fatal: bad revision ", StringComparison.Ordinal) ||
+                     result.StandardError.StartsWith("fatal: bad object ", StringComparison.Ordinal)) &&
+                    await ResolveIdAsync(revisionSpec, cancellationToken).ConfigureAwait(false) == null)
+                {
+                    return null;
+                }
+
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
             var parsed = LogParser.ParseWire(result.StandardOutput);
@@ -286,14 +296,25 @@ namespace GitWrapper.Operations
         {
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
 
+            var args = new[] { "rev-parse", "--verify", "--quiet", revisionSpec + "^{commit}" };
             var result = await _context.RunAsync(
-                new[] { "rev-parse", "--verify", revisionSpec + "^{commit}" },
+                args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            return result.IsSuccess && ObjectId.TryParse(result.StandardOutput.Trim(), out var id)
+            if (result.ExitCode == 1 && string.IsNullOrWhiteSpace(result.StandardError))
+            {
+                return null;
+            }
+
+            if (!result.IsSuccess)
+            {
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
+            }
+
+            return ObjectId.TryParse(result.StandardOutput.Trim(), out var id)
                 ? id
-                : null;
+                : throw new System.IO.InvalidDataException("Git returned an invalid commit ID.");
         }
 
         /// <summary>Synchronous wrapper for <see cref="ResolveIdAsync"/>.</summary>

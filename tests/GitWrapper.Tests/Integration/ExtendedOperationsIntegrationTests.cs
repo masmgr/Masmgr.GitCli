@@ -38,7 +38,9 @@ namespace GitWrapper.Tests.Integration
                 FastForwardStrategy = FastForwardStrategy.NoFastForward,
                 CommitOnSuccess = false
             });
-            Assert.Equal(MergeStatus.NonFastForward, pending.Status);
+            Assert.Equal(MergeStatus.PendingCommit, pending.Status);
+            Assert.True(pending.RequiresCommit);
+            Assert.Equal(pending.PreviousHeadId, pending.ResultingHeadId);
         }
 
         [Fact]
