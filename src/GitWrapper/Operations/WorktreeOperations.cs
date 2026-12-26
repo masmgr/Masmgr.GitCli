@@ -58,6 +58,7 @@ namespace GitWrapper.Operations
             else
             {
                 args.Add(branchOrCommit);
+                args.Add("--");
             }
 
             return _context.RunAsync(args, cancellationToken: cancellationToken);
@@ -77,7 +78,7 @@ namespace GitWrapper.Operations
                 return Task.CompletedTask;
             }
 
-            var args = new List<string> { "checkout", committishOrBranchSpec, "--" };
+            var args = new List<string> { "--literal-pathspecs", "checkout", committishOrBranchSpec, "--" };
             args.AddRange(pathList);
             return _context.RunAsync(args, cancellationToken: cancellationToken);
         }

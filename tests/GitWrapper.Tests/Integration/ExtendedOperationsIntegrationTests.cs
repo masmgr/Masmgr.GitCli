@@ -12,6 +12,33 @@ namespace GitWrapper.Tests.Integration
     public class ExtendedOperationsIntegrationTests
     {
         [Fact]
+        public async Task CheckoutAndIndex_ProtectUnrelatedFiles()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var literal = Path.Combine(temp.Path, "a[1].txt");
+            var sibling = Path.Combine(temp.Path, "a1.txt");
+            File.WriteAllText(literal, "one");
+            File.WriteAllText(sibling, "two");
+            await repo.StageAsync("a[1].txt");
+            Assert.Equal("a[1].txt", Assert.Single((await repo.RetrieveStatusAsync()).Staged).FilePath);
+            await repo.StageAllAsync();
+            await repo.UnstageAsync("a[1].txt");
+            Assert.Equal("a1.txt", Assert.Single((await repo.RetrieveStatusAsync()).Staged).FilePath);
+            await repo.StageAllAsync();
+            await repo.CommitAsync("initial", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+            File.WriteAllText(sibling, "edited");
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.CheckoutAsync("a1.txt"));
+            File.WriteAllText(literal, "edited");
+            await repo.CheckoutPathsAsync("HEAD", new[] { "a[1].txt" });
+            Assert.Equal("one", File.ReadAllText(literal));
+            Assert.Equal("edited", File.ReadAllText(sibling));
+            await repo.Index.RemoveAsync(new[] { "a[1].txt" }, force: true);
+            Assert.False(File.Exists(literal));
+            Assert.Equal("edited", File.ReadAllText(sibling));
+        }
+
+        [Fact]
         public async Task IndexOperations_UnstageCommittedRepoStatusOptionsStageOptionsAndCachedRemove()
         {
             using var temp = new TempDirectory();

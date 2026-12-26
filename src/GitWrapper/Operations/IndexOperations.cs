@@ -88,7 +88,7 @@ namespace GitWrapper.Operations
             }
 
             options ??= new StageOptions();
-            var args = new List<string> { "add" };
+            var args = new List<string> { "--literal-pathspecs", "add" };
 
             if (options.IncludeIgnored)
             {
@@ -146,7 +146,7 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var args = new List<string>();
+            var args = new List<string> { "--literal-pathspecs" };
             if (headCheck.IsSuccess)
             {
                 args.Add("restore");
@@ -184,7 +184,7 @@ namespace GitWrapper.Operations
                 return;
             }
 
-            var args = new List<string> { "rm" };
+            var args = new List<string> { "--literal-pathspecs", "rm" };
             if (!removeFromWorkingDirectory)
             {
                 args.Add("--cached");

@@ -194,12 +194,12 @@ namespace GitWrapper.Tests.Execution
 
             recorder.Requests.Clear();
             await repo.StageAsync(new[] { "a.cs", "b.cs" });
-            Assert.Equal(new[] { "add", "--", "a.cs", "b.cs" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "a.cs", "b.cs" }, Assert.Single(recorder.Requests).Arguments);
 
             recorder.Requests.Clear();
             await repo.UnstageAsync(new[] { "a.cs", "b.cs" });
             Assert.Equal(2, recorder.Requests.Count);
-            Assert.Equal(new[] { "restore", "--staged", "--", "a.cs", "b.cs" }, recorder.Requests[1].Arguments);
+            Assert.Equal(new[] { "--literal-pathspecs", "restore", "--staged", "--", "a.cs", "b.cs" }, recorder.Requests[1].Arguments);
         }
 
         [Fact]
