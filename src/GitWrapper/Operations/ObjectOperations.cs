@@ -131,7 +131,7 @@ namespace GitWrapper.Operations
             SyncRunner.Run(() => ReadFileTextAsync(revisionSpec, filePath, encoding));
 
         /// <summary>
-        /// Reads raw bytes of multiple files at the specified revision in a single `git cat-file --batch` process.
+        /// Reads raw bytes of multiple files at the specified revision using <c>git cat-file --batch</c>. Paths with line breaks are read individually.
         /// Missing files are mapped to null.
         /// </summary>
         public async Task<IReadOnlyDictionary<string, byte[]?>> ReadFilesBatchAsync(
@@ -147,16 +147,35 @@ namespace GitWrapper.Operations
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
 
-            if (uniquePaths.Count == 0)
+            if (revisionSpec.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
             {
-                return new Dictionary<string, byte[]?>(StringComparer.Ordinal);
+                throw new ArgumentException("Batch revisions cannot contain line breaks.", nameof(revisionSpec));
             }
 
+            var results = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
+            var batch = new List<string>();
             var stdinBuilder = new StringBuilder(uniquePaths.Count * 64);
             foreach (var path in uniquePaths)
             {
+                if (path.IndexOf('\0') >= 0)
+                {
+                    throw new ArgumentException("File paths cannot contain NUL.", nameof(filePaths));
+                }
+
+                if (path.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
+                {
+                    results[path] = await ReadFileBytesAsync(revisionSpec, path, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                batch.Add(path);
                 stdinBuilder.Append(BuildObjectSpec(revisionSpec, path));
                 stdinBuilder.Append('\n');
+            }
+
+            if (batch.Count == 0)
+            {
+                return results;
             }
 
             var result = await _context.RunBinaryAsync(
@@ -164,7 +183,8 @@ namespace GitWrapper.Operations
                 standardInput: stdinBuilder.ToString(),
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            return CatFileBatchParser.Parse(result.StandardOutput, uniquePaths);
+            CatFileBatchParser.ParseInto(result.StandardOutput, batch, results, strict: true);
+            return results;
         }
 
         /// <summary>Synchronous wrapper for <see cref="ReadFilesBatchAsync"/>.</summary>

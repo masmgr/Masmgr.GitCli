@@ -289,7 +289,7 @@ namespace GitWrapper.Tests.Execution
             repo.Diff.CompareFileNames("v1", "v2");
             repo.Objects.ReadFileBytes("HEAD", "a.txt");
             repo.Objects.ReadFileText("HEAD", "a.txt");
-            repo.Objects.ReadFilesBatch("HEAD", new[] { "a.txt" });
+            Assert.Throws<InvalidDataException>(() => repo.Objects.ReadFilesBatch("HEAD", new[] { "a.txt" }));
             repo.Objects.CopyFileToStream("HEAD", "a.txt", Stream.Null);
             repo.Objects.ListTree("HEAD");
             repo.Maintenance.CountObjects();

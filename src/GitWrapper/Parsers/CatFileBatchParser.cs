@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace GitWrapper.Parsers
@@ -24,24 +25,44 @@ namespace GitWrapper.Parsers
                 return results;
             }
 
+            ParseInto(rawOutput, requestedKeys, results, strict: false);
+            return results;
+        }
+
+        internal static void ParseInto(byte[] rawOutput, IReadOnlyList<string> requestedKeys,
+            Dictionary<string, byte[]?> results, bool strict)
+        {
             var offset = 0;
             for (var i = 0; i < requestedKeys.Count; i++)
             {
                 var key = requestedKeys[i];
                 if (!TryReadHeaderLine(rawOutput, ref offset, out var headerLine))
                 {
+                    if (strict)
+                    {
+                        throw new InvalidDataException("Truncated git cat-file response.");
+                    }
                     results[key] = null;
                     break;
                 }
 
                 if (!TryParseObjectSize(headerLine, out var size))
                 {
+                    if (strict && !headerLine.EndsWith(" missing", StringComparison.Ordinal) &&
+                        !headerLine.EndsWith(" ambiguous", StringComparison.Ordinal))
+                    {
+                        throw new InvalidDataException("Malformed git cat-file header.");
+                    }
                     results[key] = null;
                     continue;
                 }
 
                 if (!TryReadPayload(rawOutput, ref offset, size, out var payload))
                 {
+                    if (strict)
+                    {
+                        throw new InvalidDataException("Truncated git cat-file response.");
+                    }
                     results[key] = null;
                     break;
                 }
@@ -49,7 +70,10 @@ namespace GitWrapper.Parsers
                 results[key] = payload;
             }
 
-            return results;
+            if (strict && offset != rawOutput.Length)
+            {
+                throw new InvalidDataException("Unexpected extra git cat-file output.");
+            }
         }
 
         private static bool TryReadHeaderLine(byte[] buffer, ref int offset, out string headerLine)
@@ -90,9 +114,9 @@ namespace GitWrapper.Parsers
             offset += size;
 
             // Consume trailing LF separator emitted by git cat-file --batch after each object payload.
-            if (offset < buffer.Length && buffer[offset] == (byte)'\n')
+            if (offset >= buffer.Length || buffer[offset++] != (byte)'\n')
             {
-                offset++;
+                return false;
             }
 
             return true;

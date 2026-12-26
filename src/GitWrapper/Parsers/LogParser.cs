@@ -12,6 +12,27 @@ namespace GitWrapper.Parsers
         /// <summary>The <c>git log --format</c> string expected by <see cref="Parse"/>.</summary>
         public const string FormatString = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%cn%x1f%ce%x1f%cI%x1f%s%x1f%B";
 
+        internal const string WireFormat = "%H%x00%P%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%B";
+
+        internal static IReadOnlyList<Commit> ParseWire(string output)
+        {
+            // Git emits ten NUL-separated fields per commit, including empty fields.
+            var tokens = output.Split(ParserPrimitives.NullSeparator, StringSplitOptions.None);
+            var fields = new string[10];
+            var commits = new List<Commit>();
+            for (var i = 0; i <= tokens.Length - fields.Length; i += fields.Length)
+            {
+                Array.Copy(tokens, i, fields, 0, fields.Length);
+                var commit = ParseFields(fields);
+                if (commit != null)
+                {
+                    commits.Add(commit);
+                }
+            }
+
+            return commits;
+        }
+
         /// <summary>Parses NUL-delimited <c>git log</c> output formatted with <see cref="FormatString"/>.</summary>
         public static IReadOnlyList<Commit> Parse(string output)
         {
@@ -49,7 +70,11 @@ namespace GitWrapper.Parsers
                 return null;
             }
 
-            var fields = trimmedRecord.Split(ParserPrimitives.FieldSeparator, StringSplitOptions.None);
+            return ParseFields(trimmedRecord.Split(ParserPrimitives.FieldSeparator, 10));
+        }
+
+        private static Commit? ParseFields(string[] fields)
+        {
             if (fields.Length < 10)
             {
                 return null;

@@ -12,6 +12,39 @@ namespace GitWrapper.Tests.Integration
     public class ExtendedOperationsIntegrationTests
     {
         [Fact]
+        public async Task StreamingAndBatch_PreserveRecordBoundariesAndErrors()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await foreach (var _ in repo.Commits.StreamAsync())
+            {
+                Assert.Fail("Unborn HEAD should yield no commits.");
+            }
+
+            File.WriteAllText(Path.Combine(temp.Path, "topic"), "content");
+            await repo.StageAllAsync();
+            const string message = "subject\u001ftext\n\n<<<GITWRAPPER_COMMIT_END>>>\n\ntail\u001fend";
+            await repo.CommitAsync(message, TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+            Assert.Equal(message, Assert.Single(await repo.Commits.QueryByAsync()).Message);
+            var messages = new System.Collections.Generic.List<string>();
+            await foreach (var commit in repo.Commits.StreamAsync())
+            {
+                messages.Add(commit.Message);
+            }
+
+            Assert.Equal(message, Assert.Single(messages));
+            await Assert.ThrowsAnyAsync<GitException>(async () =>
+            {
+                await foreach (var _ in repo.Commits.StreamAsync(new LogOptions { IncludeReachableFrom = "missing" })) { }
+            });
+            var files = await repo.Objects.ReadFilesBatchAsync("HEAD", new[] { "missing\nHEAD:topic", "absent", "topic" });
+            Assert.Null(files["missing\nHEAD:topic"]);
+            Assert.Null(files["absent"]);
+            Assert.NotNull(files["topic"]);
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ReadFilesBatchAsync("HEAD\nHEAD", new[] { "topic" }));
+        }
+
+        [Fact]
         public async Task RevisionLookup_DoesNotFallBackToAPath()
         {
             using var temp = new TempDirectory();

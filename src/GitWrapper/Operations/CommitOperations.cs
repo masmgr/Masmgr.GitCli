@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using GitWrapper.Exceptions;
 using GitWrapper.Execution;
 using GitWrapper.Internal;
 using GitWrapper.Models;
@@ -18,8 +19,6 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class CommitOperations
     {
-        private const string StreamRecordEndMarker = "<<<GITWRAPPER_COMMIT_END>>>";
-
         private readonly GitRepositoryContext _context;
 
         internal CommitOperations(GitRepositoryContext context)
@@ -98,7 +97,7 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
-            return LogParser.Parse(result.StandardOutput);
+            return LogParser.ParseWire(result.StandardOutput);
         }
 
         private static List<string> BuildLogArgs(
@@ -109,7 +108,7 @@ namespace GitWrapper.Operations
             var args = new List<string>
             {
                 "log",
-                "--format=" + (formatString ?? LogParser.FormatString)
+                "--format=" + (formatString ?? LogParser.WireFormat)
             };
 
             if (useNullDelimiter)
@@ -198,19 +197,22 @@ namespace GitWrapper.Operations
         {
             var args = BuildLogArgs(
                 options ?? new LogOptions(),
-                formatString: LogParser.FormatString + "%n" + StreamRecordEndMarker,
+                formatString: LogParser.WireFormat + "%n%x00",
                 useNullDelimiter: false);
 
             var recordBuilder = new StringBuilder();
-            await foreach (var line in _context.StreamLinesAsync(args, throwOnNonZeroExitCode: false, cancellationToken).ConfigureAwait(false))
+            var lines = _context.StreamLinesAsync(args, cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
+            await using var scope = lines.ConfigureAwait(false);
+            while (await MoveNextLogLineAsync(lines).ConfigureAwait(false))
             {
-                if (string.Equals(line, StreamRecordEndMarker, StringComparison.Ordinal))
+                var line = lines.Current;
+                if (line == "\0")
                 {
-                    var commit = LogParser.ParseRecord(recordBuilder.ToString());
+                    var commits = LogParser.ParseWire(recordBuilder.ToString());
                     recordBuilder.Clear();
-                    if (commit != null)
+                    if (commits.Count == 1)
                     {
-                        yield return commit;
+                        yield return commits[0];
                     }
                 }
                 else
@@ -225,6 +227,18 @@ namespace GitWrapper.Operations
             }
         }
 
+        private static async Task<bool> MoveNextLogLineAsync(IAsyncEnumerator<string> lines)
+        {
+            try
+            {
+                return await lines.MoveNextAsync().ConfigureAwait(false);
+            }
+            catch (GitException ex) when (ex.StandardError.IndexOf("does not have any commits yet", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+        }
+
         /// <summary>Looks up a single commit by revision spec (SHA, branch, tag), or returns <see langword="null"/> if not found.</summary>
         public async Task<Commit?> LookupAsync(
             string revisionSpec,
@@ -233,7 +247,7 @@ namespace GitWrapper.Operations
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
 
             var result = await _context.RunAsync(
-                new[] { "log", "-1", "--format=" + LogParser.FormatString, "-z", revisionSpec, "--" },
+                new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", revisionSpec, "--" },
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -242,7 +256,7 @@ namespace GitWrapper.Operations
                 return null;
             }
 
-            var parsed = LogParser.Parse(result.StandardOutput);
+            var parsed = LogParser.ParseWire(result.StandardOutput);
             return parsed.Count > 0 ? parsed[0] : null;
         }
 

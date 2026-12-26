@@ -182,8 +182,26 @@ namespace GitWrapper.Execution
             var sw = Stopwatch.StartNew();
             var exitCode = 0;
 
-            await foreach (var cmdEvent in command.ListenAsync(Utf8NoBom, Utf8NoBom, cancellationToken).ConfigureAwait(false))
+            var timeout = request.Timeout ?? DefaultTimeout;
+            using var timeoutCts = CreateTimeoutSource(timeout, cancellationToken);
+            var token = timeoutCts?.Token ?? cancellationToken;
+            var events = command.ListenAsync(Utf8NoBom, Utf8NoBom, token).GetAsyncEnumerator(token);
+            await using var scope = events.ConfigureAwait(false);
+            while (true)
             {
+                try
+                {
+                    if (!await events.MoveNextAsync().ConfigureAwait(false))
+                    {
+                        break;
+                    }
+                }
+                catch (OperationCanceledException) when (timeoutCts?.IsCancellationRequested == true && !cancellationToken.IsCancellationRequested)
+                {
+                    throw new TimeoutException($"Git command timed out after {timeout!.Value.TotalSeconds:F1} seconds.");
+                }
+
+                var cmdEvent = events.Current;
                 switch (cmdEvent)
                 {
                     case StandardOutputCommandEvent stdOut:
@@ -320,21 +338,26 @@ namespace GitWrapper.Execution
             return command;
         }
 
+        private static CancellationTokenSource? CreateTimeoutSource(TimeSpan? timeout, CancellationToken cancellationToken)
+        {
+            if (!timeout.HasValue || timeout.Value <= TimeSpan.Zero)
+            {
+                return null;
+            }
+
+            var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            source.CancelAfter(timeout.Value);
+            return source;
+        }
+
         private async Task<T> RunWithTimeoutAsync<T>(
             GitCommandRequest request,
             Func<CancellationToken, Task<T>> action,
             CancellationToken cancellationToken)
         {
             var effectiveTimeout = request.Timeout ?? DefaultTimeout;
-            CancellationTokenSource? timeoutCts = null;
-            var effectiveToken = cancellationToken;
-
-            if (effectiveTimeout.HasValue && effectiveTimeout.Value > TimeSpan.Zero)
-            {
-                timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeoutCts.CancelAfter(effectiveTimeout.Value);
-                effectiveToken = timeoutCts.Token;
-            }
+            using var timeoutCts = CreateTimeoutSource(effectiveTimeout, cancellationToken);
+            var effectiveToken = timeoutCts?.Token ?? cancellationToken;
 
             try
             {
@@ -347,10 +370,6 @@ namespace GitWrapper.Execution
             catch (OperationCanceledException) when (timeoutCts != null && timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
             {
                 throw new TimeoutException($"Git command timed out after {effectiveTimeout!.Value.TotalSeconds:F1} seconds.");
-            }
-            finally
-            {
-                timeoutCts?.Dispose();
             }
         }
     }

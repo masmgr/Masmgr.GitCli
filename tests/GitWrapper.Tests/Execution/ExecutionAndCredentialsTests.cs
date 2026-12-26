@@ -30,6 +30,17 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task StreamLinesAsync_EnforcesTimeout()
+        {
+            var executor = new CliWrapGitCommandExecutor(defaultTimeout: TimeSpan.FromMilliseconds(1));
+            var request = new GitCommandRequest(new[] { "hash-object", "--stdin" }, standardInput: new string('a', 1024 * 1024));
+            await Assert.ThrowsAsync<TimeoutException>(async () =>
+            {
+                await foreach (var _ in executor.StreamLinesAsync(request)) { }
+            });
+        }
+
+        [Fact]
         public void GitAskPassScope_CreatesAndCleansUpTempScriptWithoutWritingSecrets()
         {
             var env = new Dictionary<string, string?>();
