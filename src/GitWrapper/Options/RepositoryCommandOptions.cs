@@ -109,6 +109,21 @@ namespace GitWrapper.Options
         Hard
     }
 
+    public enum RenameDetectionMode
+    {
+        /// <summary>Use Git's configured default behavior.</summary>
+        Default,
+
+        /// <summary>Disable rename detection (--no-renames) for maximum performance on large diffs.</summary>
+        Disabled,
+
+        /// <summary>Explicitly enable rename detection (-M).</summary>
+        Renames,
+
+        /// <summary>Enable rename and copy detection (-C).</summary>
+        Copies
+    }
+
     public sealed class DiffOptions
     {
         public bool Staged { get; set; }
@@ -116,6 +131,24 @@ namespace GitWrapper.Options
         public int? ContextLines { get; set; }
 
         public bool IgnoreWhitespace { get; set; }
+
+        public RenameDetectionMode RenameDetection { get; set; } = RenameDetectionMode.Default;
+
+        /// <summary>
+        /// Optional similarity threshold percentage (1-100) used when <see cref="RenameDetection"/>
+        /// is <see cref="RenameDetectionMode.Renames"/> or <see cref="RenameDetectionMode.Copies"/>.
+        /// </summary>
+        public int? RenameSimilarityThreshold { get; set; }
+
+        /// <summary>
+        /// Optional Git --diff-filter string (e.g. "AM", "ACMRT", "d").
+        /// </summary>
+        public string? DiffFilter { get; set; }
+
+        /// <summary>
+        /// When true and both from/to revisions are specified, uses 3-dot merge-base syntax (from...to).
+        /// </summary>
+        public bool UseMergeBase { get; set; }
 
         public IReadOnlyList<string>? PathSpec { get; set; }
     }

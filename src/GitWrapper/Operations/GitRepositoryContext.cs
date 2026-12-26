@@ -48,6 +48,25 @@ namespace GitWrapper.Operations
             return Executor.ExecuteAsync(request, cancellationToken);
         }
 
+        public Task<GitBinaryCommandResult> RunBinaryAsync(
+            IReadOnlyList<string> arguments,
+            string? standardInput = null,
+            IReadOnlyDictionary<string, string?>? environmentVariables = null,
+            GitCredentials? credentials = null,
+            bool throwOnNonZeroExitCode = true,
+            CancellationToken cancellationToken = default)
+        {
+            var request = new GitCommandRequest(
+                arguments,
+                WorkingDirectory,
+                standardInput,
+                environmentVariables,
+                credentials ?? DefaultCredentials,
+                throwOnNonZeroExitCode);
+
+            return Executor.ExecuteBinaryAsync(request, cancellationToken);
+        }
+
         public static GitException CreateClassifiedException(GitCommandResult result, IReadOnlyList<string> arguments)
         {
             return GitExceptionClassifier.Classify(

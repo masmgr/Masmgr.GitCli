@@ -49,6 +49,10 @@ namespace GitWrapper
 
         public ConfigOperations Config { get; }
 
+        public ObjectOperations Objects { get; }
+
+        public MaintenanceOperations Maintenance { get; }
+
         public GitRepository(string repositoryPath, GitRepositoryOptions? options = null)
         {
             Guard.NotNullOrWhiteSpace(repositoryPath, nameof(repositoryPath), "Repository path cannot be empty.");
@@ -74,6 +78,8 @@ namespace GitWrapper
             Remotes = new RemoteOperations(_context);
             Network = new NetworkOperations(_context, Remotes);
             Config = new ConfigOperations(_context);
+            Objects = new ObjectOperations(_context);
+            Maintenance = new MaintenanceOperations(_context);
         }
 
         #region Static Factory & Discovery Methods

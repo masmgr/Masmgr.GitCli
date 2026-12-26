@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using GitWrapper.Execution;
+using GitWrapper.Models;
+using GitWrapper.Options;
+using GitWrapper.Parsers;
+
+namespace GitWrapper.Operations
+{
+    /// <summary>
+    /// Repository maintenance operations (gc, prune, repack, fsck, count-objects, commit-graph).
+    /// </summary>
+    public sealed class MaintenanceOperations
+    {
+        private static readonly string[] CountObjectsArgs = { "count-objects", "-v" };
+        private static readonly string[] CommitGraphWriteArgs = { "commit-graph", "write", "--reachable", "--changed-paths" };
+
+        private readonly GitRepositoryContext _context;
+
+        internal MaintenanceOperations(GitRepositoryContext context)
+        {
+            _context = context;
+        }
+
+        public async Task<ObjectStorageStats> CountObjectsAsync(CancellationToken cancellationToken = default)
+        {
+            var result = await _context.RunAsync(CountObjectsArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return CountObjectsParser.Parse(result.StandardOutput);
+        }
+
+        public ObjectStorageStats CountObjects() => SyncRunner.Run(() => CountObjectsAsync());
+
+        public Task GcAsync(GcOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            options ??= new GcOptions();
+            var args = new List<string> { "gc" };
+
+            if (options.Auto)
+            {
+                args.Add("--auto");
+            }
+
+            if (options.Aggressive)
+            {
+                args.Add("--aggressive");
+            }
+
+            if (options.NoPrune)
+            {
+                args.Add("--no-prune");
+            }
+            else if (!string.IsNullOrWhiteSpace(options.PruneExpire))
+            {
+                args.Add("--prune=" + options.PruneExpire);
+            }
+
+            return _context.RunAsync(args, cancellationToken: cancellationToken);
+        }
+
+        public void Gc(GcOptions? options = null) => SyncRunner.Run(() => GcAsync(options));
+
+        public Task PruneAsync(PruneOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            options ??= new PruneOptions();
+            var args = new List<string> { "prune" };
+
+            if (options.DryRun)
+            {
+                args.Add("--dry-run");
+            }
+
+            if (!string.IsNullOrWhiteSpace(options.Expire))
+            {
+                args.Add("--expire=" + options.Expire);
+            }
+
+            return _context.RunAsync(args, cancellationToken: cancellationToken);
+        }
+
+        public void Prune(PruneOptions? options = null) => SyncRunner.Run(() => PruneAsync(options));
+
+        public Task RepackAsync(RepackOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            options ??= new RepackOptions();
+            var args = new List<string> { "repack" };
+
+            if (options.All)
+            {
+                args.Add("-a");
+            }
+
+            if (options.DeleteRedundantPacks)
+            {
+                args.Add("-d");
+            }
+
+            if (options.WriteBitmapIndex)
+            {
+                args.Add("--write-bitmap-index");
+            }
+
+            if (options.Geometric)
+            {
+                args.Add("--geometric=2");
+            }
+
+            return _context.RunAsync(args, cancellationToken: cancellationToken);
+        }
+
+        public void Repack(RepackOptions? options = null) => SyncRunner.Run(() => RepackAsync(options));
+
+        public async Task<FsckResult> FsckAsync(FsckOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            options ??= new FsckOptions();
+            var args = new List<string> { "fsck" };
+
+            if (options.Full)
+            {
+                args.Add("--full");
+            }
+
+            if (options.Strict)
+            {
+                args.Add("--strict");
+            }
+
+            if (options.ConnectivityOnly)
+            {
+                args.Add("--connectivity-only");
+            }
+
+            if (options.NoDangling)
+            {
+                args.Add("--no-dangling");
+            }
+
+            var result = await _context.RunAsync(
+                args,
+                throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            var combined = string.IsNullOrWhiteSpace(result.StandardError)
+                ? result.StandardOutput
+                : result.StandardOutput + "\n" + result.StandardError;
+
+            var findings = combined.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+            return new FsckResult(result.IsSuccess, findings, combined);
+        }
+
+        public FsckResult Fsck(FsckOptions? options = null) => SyncRunner.Run(() => FsckAsync(options));
+
+        /// <summary>
+        /// Writes a commit-graph file with changed-path Bloom filters to accelerate log and path-filtered diff queries.
+        /// </summary>
+        public Task WriteCommitGraphAsync(CancellationToken cancellationToken = default)
+        {
+            return _context.RunAsync(CommitGraphWriteArgs, cancellationToken: cancellationToken);
+        }
+
+        public void WriteCommitGraph() => SyncRunner.Run(() => WriteCommitGraphAsync());
+    }
+}

@@ -34,6 +34,24 @@ namespace GitWrapper.Operations
 
         public IReadOnlyList<Tag> List() => SyncRunner.Run(() => ListAsync());
 
+        public async Task<Tag?> GetAsync(string tagName, CancellationToken cancellationToken = default)
+        {
+            Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
+
+            var refPattern = tagName.StartsWith("refs/tags/", StringComparison.Ordinal)
+                ? tagName
+                : "refs/tags/" + tagName;
+
+            var result = await _context.RunAsync(
+                new[] { "for-each-ref", "--format=" + RefParser.TagFormat, refPattern },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            var tags = RefParser.ParseTags(result.StandardOutput);
+            return tags.Count > 0 ? tags[0] : null;
+        }
+
+        public Tag? Get(string tagName) => SyncRunner.Run(() => GetAsync(tagName));
+
         public async Task<Tag> AddAsync(
             string tagName,
             TagOptions? options = null,

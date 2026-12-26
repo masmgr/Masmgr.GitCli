@@ -187,5 +187,27 @@ namespace GitWrapper.Operations
 
         public Commit? Lookup(string revisionSpec) =>
             SyncRunner.Run(() => LookupAsync(revisionSpec));
+
+        /// <summary>
+        /// Resolves a tag name (lightweight or annotated), branch name, or revision spec to its target commit <see cref="ObjectId"/>.
+        /// </summary>
+        public async Task<ObjectId?> ResolveIdAsync(
+            string revisionSpec,
+            CancellationToken cancellationToken = default)
+        {
+            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+
+            var result = await _context.RunAsync(
+                new[] { "rev-parse", "--verify", revisionSpec + "^{commit}" },
+                throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            return result.IsSuccess && ObjectId.TryParse(result.StandardOutput.Trim(), out var id)
+                ? id
+                : null;
+        }
+
+        public ObjectId? ResolveId(string revisionSpec) =>
+            SyncRunner.Run(() => ResolveIdAsync(revisionSpec));
     }
 }

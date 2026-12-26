@@ -11,5 +11,9 @@ namespace GitWrapper.Execution
         Task<GitCommandResult> ExecuteAsync(
             GitCommandRequest request,
             CancellationToken cancellationToken = default);
+
+        Task<GitBinaryCommandResult> ExecuteBinaryAsync(
+            GitCommandRequest request,
+            CancellationToken cancellationToken = default);
     }
 }

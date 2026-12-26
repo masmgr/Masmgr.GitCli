@@ -33,6 +33,10 @@ namespace GitWrapper
 
         ConfigOperations Config { get; }
 
+        ObjectOperations Objects { get; }
+
+        MaintenanceOperations Maintenance { get; }
+
         Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default);
         RepositoryInformation GetInfo();
 

@@ -255,9 +255,87 @@ namespace GitWrapper.Tests.Execution
             repo.Stashes.Clear();
 
             repo.Tags.List();
+            repo.Tags.Get("v1.0");
             repo.Tags.Remove("v1.0");
 
-            Assert.True(recorder.Requests.Count >= 35);
+            repo.Commits.ResolveId("HEAD");
+            repo.Diff.CompareFileChanges("v1", "v2");
+            repo.Diff.CompareFileNames("v1", "v2");
+            repo.Objects.ReadFileBytes("HEAD", "a.txt");
+            repo.Objects.ReadFileText("HEAD", "a.txt");
+            repo.Objects.ReadFilesBatch("HEAD", new[] { "a.txt" });
+            repo.Objects.ListTree("HEAD");
+            repo.Maintenance.CountObjects();
+            repo.Maintenance.Gc();
+            repo.Maintenance.Prune();
+            repo.Maintenance.Repack();
+            repo.Maintenance.Fsck();
+            repo.Maintenance.WriteCommitGraph();
+
+            Assert.True(recorder.Requests.Count >= 50);
+        }
+
+        [Fact]
+        public async Task DiffOptions_BuildsRenameDetectionDiffFilterAndMergeBaseFlags()
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+
+            await repo.Diff.CompareFileNamesAsync("v1.0", "v2.0", new DiffOptions
+            {
+                RenameDetection = RenameDetectionMode.Disabled,
+                DiffFilter = "AM",
+                UseMergeBase = true
+            });
+
+            var args1 = Assert.Single(recorder.Requests).Arguments;
+            Assert.Contains("--no-renames", args1);
+            Assert.Contains("--diff-filter=AM", args1);
+            Assert.Contains("v1.0...v2.0", args1);
+
+            recorder.Requests.Clear();
+            await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions
+            {
+                RenameDetection = RenameDetectionMode.Renames,
+                RenameSimilarityThreshold = 75
+            });
+            Assert.Contains("-M75%", Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions
+            {
+                RenameDetection = RenameDetectionMode.Copies,
+                RenameSimilarityThreshold = 60
+            });
+            Assert.Contains("-C60%", Assert.Single(recorder.Requests).Arguments);
+        }
+
+        [Fact]
+        public async Task MaintenanceOperations_BuildsExpectedGcPruneRepackFsckFlags()
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+
+            await repo.Maintenance.GcAsync(new GcOptions { Auto = true, Aggressive = true, PruneExpire = "now" });
+            Assert.Equal(new[] { "gc", "--auto", "--aggressive", "--prune=now" }, recorder.Requests[0].Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Maintenance.GcAsync(new GcOptions { NoPrune = true });
+            Assert.Equal(new[] { "gc", "--no-prune" }, Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Maintenance.PruneAsync(new PruneOptions { DryRun = true, Expire = "2.weeks.ago" });
+            Assert.Equal(new[] { "prune", "--dry-run", "--expire=2.weeks.ago" }, Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Maintenance.RepackAsync(new RepackOptions { All = true, DeleteRedundantPacks = true, WriteBitmapIndex = true, Geometric = true });
+            Assert.Equal(new[] { "repack", "-a", "-d", "--write-bitmap-index", "--geometric=2" }, Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Maintenance.FsckAsync(new FsckOptions { Full = true, Strict = true, ConnectivityOnly = true, NoDangling = true });
+            Assert.Equal(new[] { "fsck", "--full", "--strict", "--connectivity-only", "--no-dangling" }, Assert.Single(recorder.Requests).Arguments);
         }
 
         private sealed class RecordingGitCommandExecutor : IGitCommandExecutor
@@ -281,6 +359,14 @@ namespace GitWrapper.Tests.Execution
             {
                 Requests.Add(request);
                 return Task.FromResult(new GitCommandResult(_exitCode, _stdout, _stderr, TimeSpan.Zero));
+            }
+
+            public Task<GitBinaryCommandResult> ExecuteBinaryAsync(
+                GitCommandRequest request,
+                CancellationToken cancellationToken = default)
+            {
+                Requests.Add(request);
+                return Task.FromResult(new GitBinaryCommandResult(_exitCode, Array.Empty<byte>(), _stderr, TimeSpan.Zero));
             }
         }
     }

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text;
 using FsCheck;
 using FsCheck.Xunit;
 using GitWrapper.Models;
@@ -190,6 +192,70 @@ namespace GitWrapper.Tests.Properties
             Assert.NotNull(StashParser.Parse(input));
             Assert.NotNull(ConfigParser.ParseNullDelimited(input));
             Assert.NotNull(RemoteParser.Parse(input));
+            Assert.NotNull(CountObjectsParser.Parse(input));
+            Assert.NotNull(CatFileBatchParser.Parse(Encoding.UTF8.GetBytes(input), new[] { "a.txt", "b.txt" }));
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public void CatFileBatchParser_RoundTripsBinaryPayloadsAndMissingEntries(
+            ValidSha1 sha1,
+            ValidSha1 sha2,
+            byte[] payload1,
+            byte[] payload2)
+        {
+            var data1 = payload1 ?? Array.Empty<byte>();
+            var data2 = payload2 ?? Array.Empty<byte>();
+
+            using var ms = new MemoryStream();
+            void WriteAscii(string text)
+            {
+                var bytes = Encoding.UTF8.GetBytes(text);
+                ms.Write(bytes, 0, bytes.Length);
+            }
+
+            WriteAscii($"{sha1.Value.ToLowerInvariant()} blob {data1.Length.ToString(CultureInfo.InvariantCulture)}\n");
+            ms.Write(data1, 0, data1.Length);
+            ms.WriteByte((byte)'\n');
+
+            WriteAscii("v1:missing.bin missing\n");
+
+            WriteAscii($"{sha2.Value.ToLowerInvariant()} blob {data2.Length.ToString(CultureInfo.InvariantCulture)}\n");
+            ms.Write(data2, 0, data2.Length);
+            ms.WriteByte((byte)'\n');
+
+            var keys = new[] { "file1.bin", "missing.bin", "file2.bin" };
+            var parsed = CatFileBatchParser.Parse(ms.ToArray(), keys);
+
+            Assert.Equal(3, parsed.Count);
+            Assert.Equal(data1, parsed["file1.bin"]);
+            Assert.Null(parsed["missing.bin"]);
+            Assert.Equal(data2, parsed["file2.bin"]);
+        }
+
+        [Property]
+        public void CountObjectsParser_RoundTripsStorageStats(
+            NonNegativeInt looseCount,
+            NonNegativeInt looseSize,
+            NonNegativeInt inPack,
+            NonNegativeInt packs)
+        {
+            var output =
+                $"count: {looseCount.Get.ToString(CultureInfo.InvariantCulture)}\n" +
+                $"size: {looseSize.Get.ToString(CultureInfo.InvariantCulture)}\n" +
+                $"in-pack: {inPack.Get.ToString(CultureInfo.InvariantCulture)}\n" +
+                $"packs: {packs.Get.ToString(CultureInfo.InvariantCulture)}\n" +
+                "size-pack: 100\nprune-packable: 1\ngarbage: 2\nsize-garbage: 3\n";
+
+            var stats = CountObjectsParser.Parse(output);
+
+            Assert.Equal(looseCount.Get, stats.LooseObjectCount);
+            Assert.Equal(looseSize.Get, stats.LooseSizeKilobytes);
+            Assert.Equal(inPack.Get, stats.PackedObjectCount);
+            Assert.Equal(packs.Get, stats.PackCount);
+            Assert.Equal(100, stats.PackSizeKilobytes);
+            Assert.Equal(1, stats.PrunePackableCount);
+            Assert.Equal(2, stats.GarbageCount);
+            Assert.Equal(3, stats.GarbageSizeKilobytes);
         }
     }
 }

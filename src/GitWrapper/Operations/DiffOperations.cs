@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
@@ -10,7 +11,7 @@ using GitWrapper.Parsers;
 namespace GitWrapper.Operations
 {
     /// <summary>
-    /// Operations for computing file changes, line statistics, and unified diff patches.
+    /// Operations for computing file changes, file name lists, line statistics, and unified diff patches.
     /// </summary>
     public sealed class DiffOperations
     {
@@ -21,6 +22,10 @@ namespace GitWrapper.Operations
             _context = context;
         }
 
+        /// <summary>
+        /// Computes file changes and line addition/deletion statistics (runs --name-status and --numstat).
+        /// For large diffs where line counts are unnecessary, prefer <see cref="CompareFileChangesAsync"/> or <see cref="CompareFileNamesAsync"/>.
+        /// </summary>
         public async Task<PatchStats> CompareAsync(
             string? fromCommittish = null,
             string? toCommittish = null,
@@ -45,6 +50,52 @@ namespace GitWrapper.Operations
             string? toCommittish = null,
             DiffOptions? options = null) =>
             SyncRunner.Run(() => CompareAsync(fromCommittish, toCommittish, options));
+
+        /// <summary>
+        /// Returns changed files and their <see cref="ChangeKind"/> using a single lightweight `git diff --name-status -z` call.
+        /// Does not compute line statistics.
+        /// </summary>
+        public async Task<IReadOnlyList<DiffEntry>> CompareFileChangesAsync(
+            string? fromCommittish = null,
+            string? toCommittish = null,
+            DiffOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--name-status", "-z");
+            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return DiffParser.ParseNameStatusZ(result.StandardOutput);
+        }
+
+        public IReadOnlyList<DiffEntry> CompareFileChanges(
+            string? fromCommittish = null,
+            string? toCommittish = null,
+            DiffOptions? options = null) =>
+            SyncRunner.Run(() => CompareFileChangesAsync(fromCommittish, toCommittish, options));
+
+        /// <summary>
+        /// Returns only the changed file paths using a single lightweight `git diff --name-only -z` call.
+        /// </summary>
+        public async Task<IReadOnlyList<string>> CompareFileNamesAsync(
+            string? fromCommittish = null,
+            string? toCommittish = null,
+            DiffOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--name-only", "-z");
+            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(result.StandardOutput))
+            {
+                return Array.Empty<string>();
+            }
+
+            return result.StandardOutput.Split(ParserPrimitives.NullSeparator, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        public IReadOnlyList<string> CompareFileNames(
+            string? fromCommittish = null,
+            string? toCommittish = null,
+            DiffOptions? options = null) =>
+            SyncRunner.Run(() => CompareFileNamesAsync(fromCommittish, toCommittish, options));
 
         public async Task<string> ComparePatchAsync(
             string? fromCommittish = null,
@@ -88,15 +139,14 @@ namespace GitWrapper.Operations
                 args.Add("-w");
             }
 
-            if (!string.IsNullOrWhiteSpace(fromCommittish))
+            AppendRenameDetectionFlags(args, options);
+
+            if (!string.IsNullOrWhiteSpace(options.DiffFilter))
             {
-                args.Add(fromCommittish!);
+                args.Add("--diff-filter=" + options.DiffFilter);
             }
 
-            if (!string.IsNullOrWhiteSpace(toCommittish))
-            {
-                args.Add(toCommittish!);
-            }
+            AppendRevisionArguments(args, fromCommittish, toCommittish, options.UseMergeBase);
 
             if (options.PathSpec != null && options.PathSpec.Count > 0)
             {
@@ -105,6 +155,52 @@ namespace GitWrapper.Operations
             }
 
             return args;
+        }
+
+        private static void AppendRenameDetectionFlags(List<string> args, DiffOptions options)
+        {
+            switch (options.RenameDetection)
+            {
+                case RenameDetectionMode.Disabled:
+                    args.Add("--no-renames");
+                    break;
+                case RenameDetectionMode.Renames:
+                    args.Add(options.RenameSimilarityThreshold.HasValue
+                        ? $"-M{options.RenameSimilarityThreshold.Value.ToString(CultureInfo.InvariantCulture)}%"
+                        : "-M");
+                    break;
+                case RenameDetectionMode.Copies:
+                    args.Add(options.RenameSimilarityThreshold.HasValue
+                        ? $"-C{options.RenameSimilarityThreshold.Value.ToString(CultureInfo.InvariantCulture)}%"
+                        : "-C");
+                    break;
+            }
+        }
+
+        private static void AppendRevisionArguments(
+            List<string> args,
+            string? fromCommittish,
+            string? toCommittish,
+            bool useMergeBase)
+        {
+            var hasFrom = !string.IsNullOrWhiteSpace(fromCommittish);
+            var hasTo = !string.IsNullOrWhiteSpace(toCommittish);
+
+            if (useMergeBase && hasFrom && hasTo)
+            {
+                args.Add($"{fromCommittish}...{toCommittish}");
+                return;
+            }
+
+            if (hasFrom)
+            {
+                args.Add(fromCommittish!);
+            }
+
+            if (hasTo)
+            {
+                args.Add(toCommittish!);
+            }
         }
     }
 }
