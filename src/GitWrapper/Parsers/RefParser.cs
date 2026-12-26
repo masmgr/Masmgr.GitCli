@@ -38,7 +38,7 @@ namespace GitWrapper.Parsers
                 }
 
                 var canonicalName = fields[0];
-                var friendlyName = fields[1];
+                var friendlyName = FriendlyName(canonicalName, fields[1]);
                 var objectName = fields[2];
                 var headMarker = fields[3];
                 var upstream = fields.Length > 4 && !string.IsNullOrEmpty(fields[4]) ? fields[4] : null;
@@ -129,7 +129,7 @@ namespace GitWrapper.Parsers
             }
 
             return new Tag(
-                fields[1],
+                FriendlyName(fields[0], fields[1]),
                 fields[0],
                 targetId,
                 isAnnotated: true,
@@ -145,7 +145,15 @@ namespace GitWrapper.Parsers
                 return null;
             }
 
-            return new Tag(fields[1], fields[0], targetId, isAnnotated: false);
+            return new Tag(FriendlyName(fields[0], fields[1]), fields[0], targetId, isAnnotated: false);
+        }
+
+        private static string FriendlyName(string canonicalName, string fallback)
+        {
+            var prefix = canonicalName.StartsWith("refs/remotes/", StringComparison.Ordinal) ? "refs/remotes/" :
+                canonicalName.StartsWith("refs/heads/", StringComparison.Ordinal) ? "refs/heads/" :
+                canonicalName.StartsWith("refs/tags/", StringComparison.Ordinal) ? "refs/tags/" : null;
+            return prefix == null ? fallback : canonicalName.Substring(prefix.Length);
         }
 
         private static void ParseAheadBehind(string trackInfo, out int? ahead, out int? behind)

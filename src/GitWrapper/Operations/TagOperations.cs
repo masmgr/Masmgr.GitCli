@@ -50,7 +50,7 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var tags = RefParser.ParseTags(result.StandardOutput);
-            return tags.Count > 0 ? tags[0] : null;
+            return tags.FirstOrDefault(t => string.Equals(t.CanonicalName, refPattern, StringComparison.Ordinal));
         }
 
         /// <summary>Synchronous wrapper for <see cref="GetAsync"/>.</summary>
@@ -136,8 +136,7 @@ namespace GitWrapper.Operations
 
         private async Task<Tag> FindTagOrThrowAsync(string tagName, CancellationToken cancellationToken)
         {
-            var tags = await ListAsync(cancellationToken).ConfigureAwait(false);
-            var tag = tags.FirstOrDefault(t => string.Equals(t.FriendlyName, tagName, StringComparison.Ordinal));
+            var tag = await GetAsync("refs/tags/" + tagName, cancellationToken).ConfigureAwait(false);
             return tag ?? throw new InvalidOperationException($"Tag '{tagName}' was created but could not be found.");
         }
     }

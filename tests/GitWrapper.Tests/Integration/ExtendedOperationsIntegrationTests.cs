@@ -12,6 +12,31 @@ namespace GitWrapper.Tests.Integration
     public class ExtendedOperationsIntegrationTests
     {
         [Fact]
+        public async Task RefLookups_ConfigAndGeometricRepack_RespectGitSemantics()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            Assert.Null(await repo.GetHeadAsync());
+            File.WriteAllText(Path.Combine(temp.Path, "file"), "content");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("initial", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+            Assert.Equal("main", (await repo.Tags.AddAsync("main")).FriendlyName);
+            Assert.Equal("main", (await repo.GetHeadAsync())!.FriendlyName);
+            await repo.Tags.AddAsync("release/v1");
+            Assert.Null(await repo.Tags.GetAsync("release"));
+            Assert.Equal("release/v1", (await repo.Branches.AddAsync("release/v1")).FriendlyName);
+            Assert.Null(await repo.Branches.GetAsync("release"));
+            Assert.Equal("refs/tags/main", (await repo.Tags.GetAsync("refs/tags/main"))!.CanonicalName);
+
+            await repo.Config.SetAsync("example.key", "one\n\n");
+            Assert.Equal("one\n\n", await repo.Config.GetAsync("example.key"));
+            await repo.ExecuteRawAsync(new[] { "config", "--add", "example.key", "two" });
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.Config.UnsetAsync("example.key"));
+            Assert.Equal("two", await repo.Config.GetAsync("example.key"));
+            await repo.Maintenance.RepackAsync(new RepackOptions { Geometric = true });
+        }
+
+        [Fact]
         public async Task StreamingAndBatch_PreserveRecordBoundariesAndErrors()
         {
             using var temp = new TempDirectory();

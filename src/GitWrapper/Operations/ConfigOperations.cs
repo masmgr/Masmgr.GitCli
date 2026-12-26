@@ -31,6 +31,7 @@ namespace GitWrapper.Operations
 
             var args = new List<string> { "config" };
             AppendLevelFlag(args, level);
+            args.Add("--null");
             args.Add("--get");
             args.Add(key);
 
@@ -50,7 +51,7 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
-            return result.StandardOutput.TrimEnd('\r', '\n');
+            return result.StandardOutput.TrimEnd('\0');
         }
 
         /// <summary>Synchronous wrapper for <see cref="GetAsync"/>.</summary>
@@ -97,8 +98,13 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            // Exit code 5 means key was not present — treat Unset as idempotent.
-            if (!result.IsSuccess && result.ExitCode != 5)
+            // Exit code 5 also indicates multiple matches. Only an absent key is a no-op.
+            if (result.ExitCode == 5 && await GetAsync(key, level, cancellationToken).ConfigureAwait(false) == null)
+            {
+                return;
+            }
+
+            if (!result.IsSuccess)
             {
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }

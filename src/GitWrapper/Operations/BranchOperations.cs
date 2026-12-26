@@ -52,10 +52,20 @@ namespace GitWrapper.Operations
         {
             Guard.NotNullOrWhiteSpace(branchName, nameof(branchName), "Branch name cannot be empty.");
 
-            var branches = await ListAsync(includeRemote: true, cancellationToken).ConfigureAwait(false);
-            return branches.FirstOrDefault(b =>
-                string.Equals(b.FriendlyName, branchName, StringComparison.Ordinal) ||
-                string.Equals(b.CanonicalName, branchName, StringComparison.Ordinal));
+            var canonical = branchName.StartsWith("refs/heads/", StringComparison.Ordinal) ||
+                branchName.StartsWith("refs/remotes/", StringComparison.Ordinal);
+            var local = canonical ? branchName : "refs/heads/" + branchName;
+            var remote = "refs/remotes/" + branchName;
+            var args = new List<string> { "for-each-ref", "--format=" + RefParser.BranchFormat, local };
+            if (!canonical)
+            {
+                args.Add(remote);
+            }
+
+            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var branches = RefParser.ParseBranches(result.StandardOutput);
+            return branches.FirstOrDefault(b => string.Equals(b.CanonicalName, local, StringComparison.Ordinal)) ??
+                (canonical ? null : branches.FirstOrDefault(b => string.Equals(b.CanonicalName, remote, StringComparison.Ordinal)));
         }
 
         /// <summary>Synchronous wrapper for <see cref="GetAsync"/>.</summary>
@@ -77,13 +87,10 @@ namespace GitWrapper.Operations
             }
 
             args.Add(name);
-            if (!string.IsNullOrWhiteSpace(committish))
-            {
-                args.Add(Guard.Operand(committish, nameof(committish)));
-            }
+            args.Add(string.IsNullOrWhiteSpace(committish) ? "HEAD" : Guard.Operand(committish, nameof(committish)));
 
             await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            var created = await GetAsync(name, cancellationToken).ConfigureAwait(false);
+            var created = await GetAsync("refs/heads/" + name, cancellationToken).ConfigureAwait(false);
             return created ?? throw new InvalidOperationException($"Branch '{name}' was created but could not be found.");
         }
 
@@ -122,7 +129,7 @@ namespace GitWrapper.Operations
                 new[] { "branch", allowOverwrite ? "-M" : "-m", currentName, newName },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var renamed = await GetAsync(newName, cancellationToken).ConfigureAwait(false);
+            var renamed = await GetAsync("refs/heads/" + newName, cancellationToken).ConfigureAwait(false);
             return renamed ?? throw new InvalidOperationException($"Branch '{newName}' could not be found after rename.");
         }
 

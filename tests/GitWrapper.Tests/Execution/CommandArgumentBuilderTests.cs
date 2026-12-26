@@ -449,7 +449,7 @@ namespace GitWrapper.Tests.Execution
 
             recorder.Requests.Clear();
             await repo.Maintenance.RepackAsync(new RepackOptions { All = true, DeleteRedundantPacks = true, WriteBitmapIndex = true, Geometric = true });
-            Assert.Equal(new[] { "repack", "-a", "-d", "--write-bitmap-index", "--geometric=2" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "repack", "-d", "--write-bitmap-index", "--geometric=2" }, Assert.Single(recorder.Requests).Arguments);
 
             recorder.Requests.Clear();
             await repo.Maintenance.FsckAsync(new FsckOptions { Full = true, Strict = true, ConnectivityOnly = true, NoDangling = true });

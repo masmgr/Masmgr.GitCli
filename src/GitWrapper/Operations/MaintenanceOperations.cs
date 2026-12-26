@@ -93,7 +93,7 @@ namespace GitWrapper.Operations
             options ??= new RepackOptions();
             var args = new List<string> { "repack" };
 
-            if (options.All)
+            if (options.All && !options.Geometric)
             {
                 args.Add("-a");
             }

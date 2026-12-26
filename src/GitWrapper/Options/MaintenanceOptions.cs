@@ -44,7 +44,7 @@ namespace GitWrapper.Options
         /// <summary>Gets or sets a value indicating whether to generate a reachability bitmap index (<c>--write-bitmap-index</c>).</summary>
         public bool WriteBitmapIndex { get; set; }
 
-        /// <summary>Gets or sets a value indicating whether to use geometric repacking (<c>--geometric=2</c>).</summary>
+        /// <summary>Gets or sets a value indicating whether to use geometric repacking (<c>--geometric=2</c>). Overrides <see cref="All"/>.</summary>
         public bool Geometric { get; set; }
     }
 

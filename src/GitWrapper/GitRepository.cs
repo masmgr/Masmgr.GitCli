@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -332,11 +331,11 @@ namespace GitWrapper
         /// <inheritdoc />
         public async Task<Branch?> GetHeadAsync(CancellationToken cancellationToken = default)
         {
-            var branches = await Branches.ListAsync(includeRemote: false, cancellationToken).ConfigureAwait(false);
-            var current = branches.FirstOrDefault(b => b.IsCurrentRepositoryHead);
-            if (current != null)
+            var symbolic = await _context.RunAsync(SymbolicRefHeadArgs, throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (symbolic.IsSuccess)
             {
-                return current;
+                return await Branches.GetAsync(symbolic.StandardOutput.Trim(), cancellationToken).ConfigureAwait(false);
             }
 
             // Detached HEAD fallback
