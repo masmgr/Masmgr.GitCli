@@ -1,0 +1,90 @@
+# AGENTS.md
+
+Guidelines for AI coding agents and contributors working on **GitWrapper**.
+
+## Project Overview
+
+`GitWrapper` is a `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Git CLI, powered by `CliWrap` and designed as a replacement for `LibGit2Sharp`.
+
+- **Library**: `src/GitWrapper/GitWrapper.csproj` — targets `netstandard2.0` (only runtime dependency: `CliWrap`).
+- **Tests**: `tests/GitWrapper.Tests/GitWrapper.Tests.csproj` — targets `net8.0` using `xUnit`, `FsCheck.Xunit`, and `coverlet.collector`.
+- **Minimum Git CLI**: Git **2.23+** (Git **2.27+** for `commit-graph --changed-paths`; Git **2.31+** for `repack --geometric`).
+
+## Repository Structure
+
+```text
+src/GitWrapper/
+  Credentials/   # UsernamePasswordCredentials (GIT_ASKPASS), SshKeyCredentials (GIT_SSH_COMMAND)
+  Exceptions/    # GitException hierarchy and GitExceptionClassifier
+  Execution/     # IGitCommandExecutor, CliWrapGitCommandExecutor, SyncRunner, GitCommandSanitizer
+  Internal/      # Guard argument validation helpers
+  Models/        # Immutable domain models (Commit, Branch, Tag, ObjectId, RepositoryStatus, etc.)
+  Operations/    # Feature facades (Index, Commit, Branch, Tag, Diff, Object, Maintenance, Network, etc.)
+  Options/       # Strongly-typed option classes for commands
+  Parsers/       # Machine-readable Git CLI output parsers and ParserPrimitives
+  IGitRepository.cs / GitRepository.cs
+
+tests/GitWrapper.Tests/
+  Execution/     # Mock executor argument tests, timeouts, cancellation, credential script tests
+  Integration/   # Real Git CLI E2E, concurrency/locking, and 300-file scale/batch tests
+  Parsers/       # Example-based parser tests
+  Properties/    # FsCheck stateless & stateful model-based property tests
+```
+
+## Mandatory Engineering Conventions
+
+### 1. `.NET Standard 2.0` & `.NET Framework 4.8` Compatibility
+- Keep `src/GitWrapper` strictly compatible with `netstandard2.0`:
+  - Avoid APIs unavailable in `netstandard2.0` (e.g. `string.Contains(string, StringComparison)`, `string.Split(char, StringSplitOptions)`, `ArgumentNullException.ThrowIfNull`, `HashCode`, `Index`/`Range`).
+  - Use `Guard.NotNull` / `Guard.NotNullOrWhiteSpace` and `ParserPrimitives` shared separator arrays (`static readonly char[]`).
+- Always append `.ConfigureAwait(false)` to every `await` in library code (`CA2007` is enforced).
+- Provide both `*Async(..., CancellationToken cancellationToken = default)` and a synchronous counterpart routed through `SyncRunner.Run(...)` to prevent deadlocks under `.NET Framework 4.8` UI `SynchronizationContext`.
+
+### 2. Git CLI Invocation & Security
+- Rely on `CliWrapGitCommandExecutor` defaults (`core.quotepath=false`, `i18n.logOutputEncoding=utf-8`, `color.ui=false`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`).
+- Prefer machine-readable plumbing flags (`--porcelain=v2`, `-z`, `for-each-ref`, `--list --null`, `cat-file --batch`, `blame --line-porcelain`, `worktree list --porcelain`).
+- For raw binary file retrieval, use `IGitCommandExecutor.ExecuteBinaryAsync` (never decode binary payloads through UTF-8 strings).
+- Never pass secrets in command-line arguments. Always classify manual non-zero failures through `GitRepositoryContext.CreateClassifiedException` so `GitCommandSanitizer` masks embedded URL credentials.
+- Use `--` path/argument separators where user-supplied paths or URLs could start with `-`.
+
+### 3. Code Quality, Analyzers, and Documentation
+- `Directory.Build.props` enforces:
+  - `<Nullable>enable</Nullable>`
+  - `<EnableNETAnalyzers>true</EnableNETAnalyzers>`
+  - `<AnalysisLevel>latest-recommended</AnalysisLevel>`
+  - `<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>`
+  - `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
+- `.editorconfig` enforces complexity and maintainability gates (`CA1501`, `CA1502`, `CA1505`, `CA1506`). Keep methods small and focused.
+- `CS1591` is enabled on `src/GitWrapper`: **all public types, methods, properties, and enum members must have concise English XML documentation comments** (`/// <summary>...` or `/// <inheritdoc />`).
+- All documentation (`README.md`, `AGENTS.md`, XML comments) must be written in English.
+
+## Verification Commands
+
+Always run formatting, build, and tests before committing:
+
+```powershell
+# Format code according to .editorconfig
+dotnet format GitWrapper.sln --no-restore
+
+# Build in Release (verifies analyzers, complexity gates, and CS1591 XML docs)
+dotnet build GitWrapper.sln -c Release
+
+# Run full test suite (unit, FsCheck PBT, integration, concurrency, scale, stateful PBT)
+dotnet test GitWrapper.sln -c Release
+
+# Optional: run specific test categories
+dotnet test GitWrapper.sln -c Release --filter "Category=Concurrency"
+dotnet test GitWrapper.sln -c Release --filter "Category=Scale"
+dotnet test GitWrapper.sln -c Release --filter "Category=StatefulPBT"
+
+# Collect Cobertura code coverage
+dotnet test GitWrapper.sln --collect:"XPlat Code Coverage" --settings coverlet.runsettings --results-directory TestResults
+```
+
+## Testing Expectations
+
+When adding a new Git command or parser:
+1. Add parser unit tests and include the parser in `ParserPropertyTests.AllParsers_NeverCrashOnArbitraryStrings`.
+2. Add mock `IGitCommandExecutor` argument tests in `CommandArgumentBuilderTests`.
+3. Add a real Git CLI integration test using `TempDirectory`.
+4. Ensure `dotnet build -c Release` succeeds with 0 warnings / 0 errors and all tests pass.
