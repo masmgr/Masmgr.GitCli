@@ -352,6 +352,57 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task ExtendedCommands_SubmodulesWorktreesCleanArchiveAndSequencers_BuildExpectedArguments()
+        {
+            var recorder = new RecordingGitCommandExecutor(stdout: "Removing temp.log\n");
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+
+            await repo.Submodules.ListAsync(recursive: true);
+            Assert.Equal(new[] { "submodule", "status", "--recursive" }, recorder.Requests[0].Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Submodules.UpdateAsync(new SubmoduleUpdateOptions { Init = true, Recursive = true, Remote = true });
+            Assert.Equal(new[] { "submodule", "update", "--init", "--recursive", "--remote" }, Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Submodules.SyncAsync(recursive: true);
+            Assert.Equal(new[] { "submodule", "sync", "--recursive" }, Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.CherryPickAsync("abc123", options: new CherryPickOptions { NoCommit = true, MainlineParentNumber = 1 });
+            Assert.Equal(new[] { "cherry-pick", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[0].Arguments);
+
+            recorder.Requests.Clear();
+            await repo.RevertAsync("abc123", options: new RevertOptions { NoCommit = true, MainlineParentNumber = 1 });
+            Assert.Equal(new[] { "revert", "--no-edit", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[0].Arguments);
+
+            recorder.Requests.Clear();
+            await repo.RebaseAsync("main", new RebaseOptions { AutoStash = true, Onto = "base" });
+            Assert.Equal(new[] { "rebase", "--autostash", "--onto", "base", "main" }, recorder.Requests[0].Arguments);
+
+            recorder.Requests.Clear();
+            var cleaned = await repo.Maintenance.CleanAsync(new CleanOptions { IncludeDirectories = true, OnlyIgnored = true, DryRun = true, PathSpec = new[] { "out/" } });
+            Assert.Equal(new[] { "clean", "-n", "-d", "-X", "--", "out/" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "temp.log" }, cleaned);
+
+            // Sync wrapper wiring for new operations
+            repo.Submodules.List();
+            repo.Submodules.Update();
+            repo.Submodules.Sync();
+            repo.Worktrees.List();
+            repo.Worktrees.Prune();
+            repo.Maintenance.Clean();
+            repo.Blame("a.txt");
+            repo.AbortCherryPick();
+            repo.ContinueCherryPick();
+            repo.AbortRevert();
+            repo.ContinueRevert();
+            repo.AbortRebase();
+            repo.ContinueRebase();
+        }
+
+        [Fact]
         public async Task MaintenanceOperations_BuildsExpectedGcPruneRepackFsckFlags()
         {
             var recorder = new RecordingGitCommandExecutor();

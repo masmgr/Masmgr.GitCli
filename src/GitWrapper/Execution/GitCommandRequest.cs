@@ -32,6 +32,9 @@ namespace GitWrapper.Execution
         /// <summary>Gets the optional per-command timeout overriding the executor default.</summary>
         public TimeSpan? Timeout { get; }
 
+        /// <summary>Gets an optional progress sink receiving parsed Git <c>--progress</c> stderr updates.</summary>
+        public IProgress<GitProgress>? Progress { get; }
+
         /// <summary>Initializes a new instance of <see cref="GitCommandRequest"/>.</summary>
         /// <param name="arguments">The Git subcommand and arguments.</param>
         /// <param name="workingDirectory">Optional working directory.</param>
@@ -40,6 +43,7 @@ namespace GitWrapper.Execution
         /// <param name="credentials">Optional credentials for remote operations.</param>
         /// <param name="throwOnNonZeroExitCode">Whether to throw on non-zero exit codes.</param>
         /// <param name="timeout">Optional per-command timeout.</param>
+        /// <param name="progress">Optional progress reporter.</param>
         public GitCommandRequest(
             IReadOnlyList<string> arguments,
             string? workingDirectory = null,
@@ -47,7 +51,8 @@ namespace GitWrapper.Execution
             IReadOnlyDictionary<string, string?>? environmentVariables = null,
             GitCredentials? credentials = null,
             bool throwOnNonZeroExitCode = true,
-            TimeSpan? timeout = null)
+            TimeSpan? timeout = null,
+            IProgress<GitProgress>? progress = null)
         {
             Arguments = arguments ?? throw new ArgumentNullException(nameof(arguments));
             WorkingDirectory = workingDirectory;
@@ -56,6 +61,7 @@ namespace GitWrapper.Execution
             Credentials = credentials;
             ThrowOnNonZeroExitCode = throwOnNonZeroExitCode;
             Timeout = timeout;
+            Progress = progress;
         }
     }
 }

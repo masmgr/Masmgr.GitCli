@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
 using GitWrapper.Internal;
+using GitWrapper.Options;
 using GitWrapper.Parsers;
 
 namespace GitWrapper.Operations
@@ -159,6 +160,58 @@ namespace GitWrapper.Operations
         /// <summary>Synchronous wrapper for <see cref="ListTreeAsync"/>.</summary>
         public IReadOnlyList<string> ListTree(string revisionSpec, string? subPath = null) =>
             SyncRunner.Run(() => ListTreeAsync(revisionSpec, subPath));
+
+        /// <summary>
+        /// Exports files from the specified revision (commit, tag, or branch) directly into a ZIP or TAR archive
+        /// using <c>git archive</c> without loading all file contents into memory.
+        /// </summary>
+        public Task ExportArchiveAsync(
+            string revisionSpec,
+            string outputFilePath,
+            ArchiveOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.NotNullOrWhiteSpace(outputFilePath, nameof(outputFilePath), "Output file path cannot be empty.");
+
+            var fullOutputPath = Path.GetFullPath(outputFilePath);
+            var parentDir = Path.GetDirectoryName(fullOutputPath);
+            if (!string.IsNullOrEmpty(parentDir))
+            {
+                Directory.CreateDirectory(parentDir);
+            }
+
+            options ??= new ArchiveOptions();
+            var formatStr = options.Format == ArchiveFormat.Tar ? "tar" : "zip";
+            var args = new List<string>
+            {
+                "archive",
+                "--format=" + formatStr,
+                "--output=" + fullOutputPath
+            };
+
+            if (!string.IsNullOrWhiteSpace(options.Prefix))
+            {
+                args.Add("--prefix=" + options.Prefix);
+            }
+
+            args.Add(revisionSpec);
+
+            if (options.PathSpec != null && options.PathSpec.Count > 0)
+            {
+                args.Add("--");
+                foreach (var path in options.PathSpec)
+                {
+                    args.Add(NormalizeGitPath(path));
+                }
+            }
+
+            return _context.RunAsync(args, cancellationToken: cancellationToken);
+        }
+
+        /// <summary>Synchronous wrapper for <see cref="ExportArchiveAsync"/>.</summary>
+        public void ExportArchive(string revisionSpec, string outputFilePath, ArchiveOptions? options = null) =>
+            SyncRunner.Run(() => ExportArchiveAsync(revisionSpec, outputFilePath, options));
 
         private static string BuildObjectSpec(string revisionSpec, string filePath)
         {

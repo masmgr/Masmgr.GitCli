@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using GitWrapper.Credentials;
+using GitWrapper.Execution;
 
 namespace GitWrapper.Options
 {
@@ -23,6 +25,9 @@ namespace GitWrapper.Options
 
         /// <summary>Gets or sets optional per-call credentials.</summary>
         public GitCredentials? Credentials { get; set; }
+
+        /// <summary>Gets or sets an optional progress sink receiving parsed <c>--progress</c> updates.</summary>
+        public IProgress<GitProgress>? Progress { get; set; }
     }
 
     /// <summary>Options for <c>git pull</c>.</summary>
@@ -61,5 +66,8 @@ namespace GitWrapper.Options
 
         /// <summary>Gets or sets optional per-call credentials.</summary>
         public GitCredentials? Credentials { get; set; }
+
+        /// <summary>Gets or sets an optional progress sink receiving parsed <c>--progress</c> updates.</summary>
+        public IProgress<GitProgress>? Progress { get; set; }
     }
 }

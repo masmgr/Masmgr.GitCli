@@ -65,6 +65,12 @@ namespace GitWrapper
         /// <inheritdoc />
         public MaintenanceOperations Maintenance { get; }
 
+        /// <inheritdoc />
+        public SubmoduleOperations Submodules { get; }
+
+        /// <inheritdoc />
+        public WorktreeManagementOperations Worktrees { get; }
+
         /// <summary>
         /// Opens a <see cref="GitRepository"/> rooted at <paramref name="repositoryPath"/>.
         /// Validates that the directory exists; Git repository validity is checked lazily on command execution.
@@ -98,6 +104,8 @@ namespace GitWrapper
             Config = new ConfigOperations(_context);
             Objects = new ObjectOperations(_context);
             Maintenance = new MaintenanceOperations(_context);
+            Submodules = new SubmoduleOperations(_context);
+            Worktrees = new WorktreeManagementOperations(_context);
         }
 
         #region Static Factory & Discovery Methods
@@ -182,6 +190,11 @@ namespace GitWrapper
                 args.Add("--single-branch");
             }
 
+            if (cloneOptions.Progress != null)
+            {
+                args.Add("--progress");
+            }
+
             args.Add("--");
             args.Add(sourceUrl);
             args.Add(fullPath);
@@ -190,7 +203,7 @@ namespace GitWrapper
             var credentials = cloneOptions.Credentials ?? repositoryOptions?.DefaultCredentials;
 
             await executor.ExecuteAsync(
-                new GitCommandRequest(args, credentials: credentials),
+                new GitCommandRequest(args, credentials: credentials, progress: cloneOptions.Progress),
                 cancellationToken).ConfigureAwait(false);
 
             return new GitRepository(fullPath, repositoryOptions);
@@ -444,6 +457,94 @@ namespace GitWrapper
         public void AbortMerge() => SyncRunner.Run(() => AbortMergeAsync());
 
         /// <inheritdoc />
+        public Task<MergeResult> CherryPickAsync(
+            string committish,
+            Signature? committer = null,
+            CherryPickOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _worktree.CherryPickAsync(committish, committer, options, cancellationToken);
+
+        /// <inheritdoc />
+        public MergeResult CherryPick(string committish, Signature? committer = null, CherryPickOptions? options = null) =>
+            SyncRunner.Run(() => CherryPickAsync(committish, committer, options));
+
+        /// <inheritdoc />
+        public Task AbortCherryPickAsync(CancellationToken cancellationToken = default) =>
+            _worktree.AbortCherryPickAsync(cancellationToken);
+
+        /// <inheritdoc />
+        public void AbortCherryPick() => SyncRunner.Run(() => AbortCherryPickAsync());
+
+        /// <inheritdoc />
+        public Task ContinueCherryPickAsync(CancellationToken cancellationToken = default) =>
+            _worktree.ContinueCherryPickAsync(cancellationToken);
+
+        /// <inheritdoc />
+        public void ContinueCherryPick() => SyncRunner.Run(() => ContinueCherryPickAsync());
+
+        /// <inheritdoc />
+        public Task<MergeResult> RevertAsync(
+            string committish,
+            Signature? committer = null,
+            RevertOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _worktree.RevertAsync(committish, committer, options, cancellationToken);
+
+        /// <inheritdoc />
+        public MergeResult Revert(string committish, Signature? committer = null, RevertOptions? options = null) =>
+            SyncRunner.Run(() => RevertAsync(committish, committer, options));
+
+        /// <inheritdoc />
+        public Task AbortRevertAsync(CancellationToken cancellationToken = default) =>
+            _worktree.AbortRevertAsync(cancellationToken);
+
+        /// <inheritdoc />
+        public void AbortRevert() => SyncRunner.Run(() => AbortRevertAsync());
+
+        /// <inheritdoc />
+        public Task ContinueRevertAsync(CancellationToken cancellationToken = default) =>
+            _worktree.ContinueRevertAsync(cancellationToken);
+
+        /// <inheritdoc />
+        public void ContinueRevert() => SyncRunner.Run(() => ContinueRevertAsync());
+
+        /// <inheritdoc />
+        public Task<MergeResult> RebaseAsync(
+            string upstream,
+            RebaseOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _worktree.RebaseAsync(upstream, options, cancellationToken);
+
+        /// <inheritdoc />
+        public MergeResult Rebase(string upstream, RebaseOptions? options = null) =>
+            SyncRunner.Run(() => RebaseAsync(upstream, options));
+
+        /// <inheritdoc />
+        public Task AbortRebaseAsync(CancellationToken cancellationToken = default) =>
+            _worktree.AbortRebaseAsync(cancellationToken);
+
+        /// <inheritdoc />
+        public void AbortRebase() => SyncRunner.Run(() => AbortRebaseAsync());
+
+        /// <inheritdoc />
+        public Task ContinueRebaseAsync(CancellationToken cancellationToken = default) =>
+            _worktree.ContinueRebaseAsync(cancellationToken);
+
+        /// <inheritdoc />
+        public void ContinueRebase() => SyncRunner.Run(() => ContinueRebaseAsync());
+
+        /// <inheritdoc />
+        public Task<IReadOnlyList<BlameLine>> BlameAsync(
+            string filePath,
+            BlameOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _worktree.BlameAsync(filePath, options, cancellationToken);
+
+        /// <inheritdoc />
+        public IReadOnlyList<BlameLine> Blame(string filePath, BlameOptions? options = null) =>
+            SyncRunner.Run(() => BlameAsync(filePath, options));
+
+        /// <inheritdoc />
         public Task ResetAsync(
             ResetMode resetMode,
             string? committish = null,
@@ -480,7 +581,7 @@ namespace GitWrapper
         private static IGitCommandExecutor CreateExecutor(GitRepositoryOptions? options)
         {
             return options?.CommandExecutor ??
-                   new CliWrapGitCommandExecutor(options?.GitExecutablePath, options?.DefaultTimeout);
+                   new CliWrapGitCommandExecutor(options?.GitExecutablePath, options?.DefaultTimeout, options?.CommandTracer);
         }
     }
 }

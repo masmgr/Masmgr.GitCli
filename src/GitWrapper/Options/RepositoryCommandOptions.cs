@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GitWrapper.Credentials;
+using GitWrapper.Execution;
 
 namespace GitWrapper.Options
 {
@@ -34,6 +35,9 @@ namespace GitWrapper.Options
 
         /// <summary>Gets or sets optional credentials for cloning from authenticated remotes.</summary>
         public GitCredentials? Credentials { get; set; }
+
+        /// <summary>Gets or sets an optional progress sink receiving parsed <c>--progress</c> updates.</summary>
+        public IProgress<GitProgress>? Progress { get; set; }
     }
 
     /// <summary>Options for <c>git status</c>.</summary>

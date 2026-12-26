@@ -234,5 +234,64 @@ namespace GitWrapper.Tests.Parsers
             Assert.Equal("https://example.com/repo.git", remotes[0].Url);
             Assert.Equal("git@example.com:repo.git", remotes[0].PushUrl);
         }
+
+        [Fact]
+        public void ProgressBlameSubmoduleWorktreeParsers_ParseValidOutputs()
+        {
+            Assert.True(GitProgressParser.TryParse("Receiving objects:  42% (42/100)", out var prog));
+            Assert.Equal("Receiving objects", prog!.Phase);
+            Assert.Equal(42, prog.Percentage);
+            Assert.Equal(42, prog.Current);
+            Assert.Equal(100, prog.Total);
+            Assert.False(GitProgressParser.TryParse("not a progress line", out _));
+
+            var blameOut =
+                $"{Sha1A} 1 1 1\n" +
+                "author Alice\n" +
+                "author-mail <alice@example.com>\n" +
+                "author-time 1700000000\n" +
+                "author-tz +0900\n" +
+                "committer Bob\n" +
+                "committer-mail <bob@example.com>\n" +
+                "committer-time 1700000000\n" +
+                "committer-tz +0900\n" +
+                "summary Initial commit\n" +
+                "filename src/app.cs\n" +
+                "\tConsole.WriteLine(\"Hi\");\n";
+            var blameLines = BlameParser.Parse(blameOut);
+            var bl = Assert.Single(blameLines);
+            Assert.Equal(new ObjectId(Sha1A), bl.CommitId);
+            Assert.Equal("Alice", bl.Author.Name);
+            Assert.Equal("Console.WriteLine(\"Hi\");", bl.LineContent);
+
+            var subOut =
+                $" {Sha1A} libs/core (v1.0.0)\n" +
+                $"-{Sha1B} libs/uninit\n" +
+                $"+{Sha1C} libs/dirty (heads/main)\n" +
+                $"U{Sha1A} libs/conflict\n";
+            var subs = SubmoduleParser.Parse(subOut);
+            Assert.Equal(4, subs.Count);
+            Assert.Equal(SubmoduleStatus.Initialized, subs[0].Status);
+            Assert.Equal("v1.0.0", subs[0].Describe);
+            Assert.Equal(SubmoduleStatus.Uninitialized, subs[1].Status);
+            Assert.Equal(SubmoduleStatus.Modified, subs[2].Status);
+            Assert.Equal(SubmoduleStatus.MergeConflict, subs[3].Status);
+
+            var wtOut =
+                "worktree C:/repo\n" +
+                $"HEAD {Sha1A}\n" +
+                "branch refs/heads/main\n\n" +
+                "worktree C:/repo-wt\n" +
+                $"HEAD {Sha1B}\n" +
+                "detached\n" +
+                "locked\n" +
+                "prunable gitdir file points to non-existent location\n\n";
+            var wts = WorktreeParser.Parse(wtOut);
+            Assert.Equal(2, wts.Count);
+            Assert.Equal("main", wts[0].BranchName);
+            Assert.True(wts[1].IsDetached);
+            Assert.True(wts[1].IsLocked);
+            Assert.True(wts[1].IsPrunable);
+        }
     }
 }

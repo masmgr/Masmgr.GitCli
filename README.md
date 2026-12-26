@@ -10,7 +10,9 @@ A `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Gi
 - **High-Performance Diff & Batch Blob Reading**:
   - Opt-out rename detection (`RenameDetectionMode.Disabled` → `--no-renames`) and lightweight diff modes (`CompareFileChangesAsync`, `CompareFileNamesAsync`).
   - Single-process batch file retrieval via `git cat-file --batch` (`Objects.ReadFilesBatchAsync`) with binary-safe raw `byte[]` streaming.
-- **Repository Maintenance**: Built-in support for `count-objects`, `gc`, `prune`, `repack`, `fsck`, and `commit-graph write`.
+- **Repository Maintenance**: Built-in support for `count-objects`, `gc`, `prune`, `repack`, `fsck`, `clean`, and `commit-graph write`.
+- **Advanced Git Operations**: Supports `blame`, `cherry-pick`, `revert`, `rebase`, `archive` export (ZIP/TAR), `submodule`, and linked `worktree` management.
+- **Observability & Progress**: Real-time `IProgress<GitProgress>` callbacks for long-running commands (`clone`, `fetch`, `push`, `gc`) and sanitized `GitCommandTrace` hooks (`GitRepositoryOptions.CommandTracer`).
 - **Secure Credential Handling**: HTTPS authentication via temporary `GIT_ASKPASS` helper scripts (reading secrets from child-process environment variables rather than disk or command-line arguments), SSH authentication via `GIT_SSH_COMMAND` with single-quote escaping, and automatic URL credential masking in exceptions.
 - **Robust Output Parsing**: Uses machine-readable Git flags (`--porcelain=v2 -z`, `for-each-ref`, `--list --null`, `core.quotepath=false`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`) to handle Unicode/Japanese paths, spaces, renames, and multiline commit messages reliably.
 
@@ -129,8 +131,10 @@ await repo.Network.FetchAsync("origin", new FetchOptions { Credentials = sshCred
 | `repo.Stashes` | `repo.Stashes.ListAsync()` / `AddAsync()` / `ApplyAsync()` / `PopAsync()` / `RemoveAsync()` / `ClearAsync()` |
 | `repo.Network.Remotes` / `Fetch` / `Pull` / `Push` | `repo.Remotes.*` / `repo.Network.FetchAsync()` / `PullAsync()` / `PushAsync()` / `ListReferencesAsync()` |
 | `repo.Config` | `repo.Config.GetAsync()` / `SetAsync()` / `UnsetAsync()` / `ListAsync()` |
-| `commit[path].Target as Blob` | `repo.Objects.ReadFileBytesAsync()` / `ReadFileTextAsync()` / `ReadFilesBatchAsync()` / `ListTreeAsync()` |
-| *(CLI Maintenance)* | `repo.Maintenance.CountObjectsAsync()` / `GcAsync()` / `PruneAsync()` / `RepackAsync()` / `FsckAsync()` / `WriteCommitGraphAsync()` |
+| `commit[path].Target as Blob` | `repo.Objects.ReadFileBytesAsync()` / `ReadFileTextAsync()` / `ReadFilesBatchAsync()` / `ListTreeAsync()` / `ExportArchiveAsync()` |
+| `repo.Blame(...)` / `CherryPick` / `Revert` / `Rebase` | `repo.BlameAsync()` / `CherryPickAsync()` / `RevertAsync()` / `RebaseAsync()` (with `Abort*` / `Continue*`) |
+| `repo.Submodules` / `repo.Worktrees` | `repo.Submodules.ListAsync()` / `UpdateAsync()` / `SyncAsync()`, `repo.Worktrees.ListAsync()` / `AddAsync()` / `RemoveAsync()` / `PruneAsync()` |
+| *(CLI Maintenance)* | `repo.Maintenance.CountObjectsAsync()` / `GcAsync()` / `PruneAsync()` / `RepackAsync()` / `FsckAsync()` / `CleanAsync()` / `WriteCommitGraphAsync()` |
 
 > **Note on Constructor Validation**: Unlike `new LibGit2Sharp.Repository(path)`, `new GitRepository(path)` validates only that the directory exists and defers Git repository validation until command execution (throwing `RepositoryNotFoundException` if not a repository). Use `GitRepository.IsValidAsync(path)` upfront if eager validation is needed.
 

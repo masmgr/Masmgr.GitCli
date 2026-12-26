@@ -194,6 +194,10 @@ namespace GitWrapper.Tests.Properties
             Assert.NotNull(RemoteParser.Parse(input));
             Assert.NotNull(CountObjectsParser.Parse(input));
             Assert.NotNull(CatFileBatchParser.Parse(Encoding.UTF8.GetBytes(input), new[] { "a.txt", "b.txt" }));
+            Assert.NotNull(BlameParser.Parse(input));
+            Assert.NotNull(SubmoduleParser.Parse(input));
+            Assert.NotNull(WorktreeParser.Parse(input));
+            _ = GitProgressParser.TryParse(input, out _);
         }
 
         [Property(Arbitrary = new[] { typeof(GitArbitraries) })]

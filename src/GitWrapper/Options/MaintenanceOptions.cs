@@ -1,3 +1,6 @@
+using System;
+using GitWrapper.Execution;
+
 namespace GitWrapper.Options
 {
     /// <summary>Options for <c>git gc</c>.</summary>
@@ -14,6 +17,9 @@ namespace GitWrapper.Options
 
         /// <summary>Gets or sets a value indicating whether to pass <c>--no-prune</c> to keep loose objects.</summary>
         public bool NoPrune { get; set; }
+
+        /// <summary>Gets or sets an optional progress sink receiving parsed <c>--progress</c> updates.</summary>
+        public IProgress<GitProgress>? Progress { get; set; }
     }
 
     /// <summary>Options for <c>git prune</c>.</summary>

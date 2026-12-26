@@ -46,8 +46,14 @@ namespace GitWrapper
         /// <summary>Gets object and blob reading operations (<c>cat-file</c>, <c>ls-tree</c>).</summary>
         ObjectOperations Objects { get; }
 
-        /// <summary>Gets repository maintenance operations (<c>gc</c>, <c>prune</c>, <c>repack</c>, <c>fsck</c>, <c>commit-graph</c>).</summary>
+        /// <summary>Gets repository maintenance operations (<c>gc</c>, <c>prune</c>, <c>repack</c>, <c>fsck</c>, <c>commit-graph</c>, <c>clean</c>).</summary>
         MaintenanceOperations Maintenance { get; }
+
+        /// <summary>Gets submodule management operations (<c>git submodule</c>).</summary>
+        SubmoduleOperations Submodules { get; }
+
+        /// <summary>Gets linked worktree management operations (<c>git worktree</c>).</summary>
+        WorktreeManagementOperations Worktrees { get; }
 
         /// <summary>Retrieves repository metadata such as git directory, bare state, and HEAD state.</summary>
         Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default);
@@ -126,6 +132,66 @@ namespace GitWrapper
 
         /// <summary>Synchronous wrapper for <see cref="AbortMergeAsync"/>.</summary>
         void AbortMerge();
+
+        /// <summary>Applies changes introduced by an existing commit (<c>git cherry-pick</c>).</summary>
+        Task<MergeResult> CherryPickAsync(string committish, Signature? committer = null, CherryPickOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="CherryPickAsync"/>.</summary>
+        MergeResult CherryPick(string committish, Signature? committer = null, CherryPickOptions? options = null);
+
+        /// <summary>Aborts an in-progress cherry-pick (<c>git cherry-pick --abort</c>).</summary>
+        Task AbortCherryPickAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="AbortCherryPickAsync"/>.</summary>
+        void AbortCherryPick();
+
+        /// <summary>Continues an in-progress cherry-pick after conflicts are resolved (<c>git cherry-pick --continue</c>).</summary>
+        Task ContinueCherryPickAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="ContinueCherryPickAsync"/>.</summary>
+        void ContinueCherryPick();
+
+        /// <summary>Creates a new commit that undoes the changes of an existing commit (<c>git revert</c>).</summary>
+        Task<MergeResult> RevertAsync(string committish, Signature? committer = null, RevertOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="RevertAsync"/>.</summary>
+        MergeResult Revert(string committish, Signature? committer = null, RevertOptions? options = null);
+
+        /// <summary>Aborts an in-progress revert (<c>git revert --abort</c>).</summary>
+        Task AbortRevertAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="AbortRevertAsync"/>.</summary>
+        void AbortRevert();
+
+        /// <summary>Continues an in-progress revert after conflicts are resolved (<c>git revert --continue</c>).</summary>
+        Task ContinueRevertAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="ContinueRevertAsync"/>.</summary>
+        void ContinueRevert();
+
+        /// <summary>Reapplies commits on top of another base tip (<c>git rebase</c>).</summary>
+        Task<MergeResult> RebaseAsync(string upstream, RebaseOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="RebaseAsync"/>.</summary>
+        MergeResult Rebase(string upstream, RebaseOptions? options = null);
+
+        /// <summary>Aborts an in-progress rebase (<c>git rebase --abort</c>).</summary>
+        Task AbortRebaseAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="AbortRebaseAsync"/>.</summary>
+        void AbortRebase();
+
+        /// <summary>Continues an in-progress rebase after conflicts are resolved (<c>git rebase --continue</c>).</summary>
+        Task ContinueRebaseAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="ContinueRebaseAsync"/>.</summary>
+        void ContinueRebase();
+
+        /// <summary>Annotates each line of a file with the commit and author that last modified it (<c>git blame --line-porcelain</c>).</summary>
+        Task<IReadOnlyList<BlameLine>> BlameAsync(string filePath, BlameOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="BlameAsync"/>.</summary>
+        IReadOnlyList<BlameLine> Blame(string filePath, BlameOptions? options = null);
 
         /// <summary>Resets <c>HEAD</c> (and optionally index/working tree) according to <paramref name="resetMode"/>.</summary>
         Task ResetAsync(ResetMode resetMode, string? committish = null, CancellationToken cancellationToken = default);

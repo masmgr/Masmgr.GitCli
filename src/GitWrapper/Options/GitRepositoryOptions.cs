@@ -28,5 +28,10 @@ namespace GitWrapper.Options
         /// Optional custom command executor (primarily for unit testing or custom instrumentation).
         /// </summary>
         public IGitCommandExecutor? CommandExecutor { get; set; }
+
+        /// <summary>
+        /// Optional callback invoked after each Git CLI command completes with sanitized command, exit code, and duration.
+        /// </summary>
+        public Action<GitCommandTrace>? CommandTracer { get; set; }
     }
 }

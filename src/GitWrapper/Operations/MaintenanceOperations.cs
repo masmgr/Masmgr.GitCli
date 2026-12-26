@@ -59,7 +59,7 @@ namespace GitWrapper.Operations
                 args.Add("--prune=" + options.PruneExpire);
             }
 
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunAsync(args, progress: options.Progress, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="GcAsync"/>.</summary>
@@ -171,5 +171,68 @@ namespace GitWrapper.Operations
 
         /// <summary>Synchronous wrapper for <see cref="WriteCommitGraphAsync"/>.</summary>
         public void WriteCommitGraph() => SyncRunner.Run(() => WriteCommitGraphAsync());
+
+        /// <summary>
+        /// Removes untracked (and optionally ignored) files from the working tree (<c>git clean</c>)
+        /// and returns the list of removed (or dry-run matched) paths.
+        /// </summary>
+        public async Task<IReadOnlyList<string>> CleanAsync(
+            CleanOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            options ??= new CleanOptions();
+            var args = new List<string> { "clean", options.DryRun ? "-n" : "-f" };
+
+            if (options.IncludeDirectories)
+            {
+                args.Add("-d");
+            }
+
+            if (options.OnlyIgnored)
+            {
+                args.Add("-X");
+            }
+            else if (options.IncludeIgnored)
+            {
+                args.Add("-x");
+            }
+
+            if (options.PathSpec != null && options.PathSpec.Count > 0)
+            {
+                args.Add("--");
+                args.AddRange(options.PathSpec);
+            }
+
+            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return ParseCleanOutput(result.StandardOutput);
+        }
+
+        /// <summary>Synchronous wrapper for <see cref="CleanAsync"/>.</summary>
+        public IReadOnlyList<string> Clean(CleanOptions? options = null) =>
+            SyncRunner.Run(() => CleanAsync(options));
+
+        private static IReadOnlyList<string> ParseCleanOutput(string output)
+        {
+            if (string.IsNullOrEmpty(output))
+            {
+                return Array.Empty<string>();
+            }
+
+            var lines = output.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+            var paths = new List<string>(lines.Length);
+            foreach (var line in lines)
+            {
+                if (line.StartsWith("Removing ", StringComparison.Ordinal))
+                {
+                    paths.Add(line.Substring("Removing ".Length).Trim());
+                }
+                else if (line.StartsWith("Would remove ", StringComparison.Ordinal))
+                {
+                    paths.Add(line.Substring("Would remove ".Length).Trim());
+                }
+            }
+
+            return paths;
+        }
     }
 }

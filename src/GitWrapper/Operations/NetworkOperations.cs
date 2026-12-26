@@ -51,6 +51,11 @@ namespace GitWrapper.Operations
                 args.Add("--depth=" + options.Depth.Value.ToString(CultureInfo.InvariantCulture));
             }
 
+            if (options.Progress != null)
+            {
+                args.Add("--progress");
+            }
+
             if (options.AllRemotes)
             {
                 args.Add("--all");
@@ -67,6 +72,7 @@ namespace GitWrapper.Operations
             return _context.RunAsync(
                 args,
                 credentials: options.Credentials,
+                progress: options.Progress,
                 cancellationToken: cancellationToken);
         }
 
@@ -164,6 +170,11 @@ namespace GitWrapper.Operations
                 args.Add("--delete");
             }
 
+            if (options.Progress != null)
+            {
+                args.Add("--progress");
+            }
+
             args.Add(remoteName);
             if (!string.IsNullOrWhiteSpace(refSpec))
             {
@@ -173,6 +184,7 @@ namespace GitWrapper.Operations
             return _context.RunAsync(
                 args,
                 credentials: options.Credentials,
+                progress: options.Progress,
                 cancellationToken: cancellationToken);
         }
 

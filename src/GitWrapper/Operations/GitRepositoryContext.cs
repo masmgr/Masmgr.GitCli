@@ -35,6 +35,7 @@ namespace GitWrapper.Operations
             IReadOnlyDictionary<string, string?>? environmentVariables = null,
             GitCredentials? credentials = null,
             bool throwOnNonZeroExitCode = true,
+            IProgress<GitProgress>? progress = null,
             CancellationToken cancellationToken = default)
         {
             var request = new GitCommandRequest(
@@ -43,7 +44,8 @@ namespace GitWrapper.Operations
                 standardInput,
                 environmentVariables,
                 credentials ?? DefaultCredentials,
-                throwOnNonZeroExitCode);
+                throwOnNonZeroExitCode,
+                progress: progress);
 
             return Executor.ExecuteAsync(request, cancellationToken);
         }
