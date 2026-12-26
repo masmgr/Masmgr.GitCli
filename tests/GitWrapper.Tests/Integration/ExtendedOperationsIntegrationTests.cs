@@ -1,0 +1,273 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using GitWrapper.Exceptions;
+using GitWrapper.Models;
+using GitWrapper.Options;
+using Xunit;
+
+namespace GitWrapper.Tests.Integration
+{
+    public class ExtendedOperationsIntegrationTests
+    {
+        [Fact]
+        public async Task IndexOperations_UnstageCommittedRepoStatusOptionsStageOptionsAndCachedRemove()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+
+            File.WriteAllText(Path.Combine(temp.Path, ".gitignore"), "*.log\n");
+            File.WriteAllText(Path.Combine(temp.Path, "tracked.txt"), "v1\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Initial", sig, sig);
+
+            // Modify tracked file, stage it, then unstage via `git restore --staged` (non-unborn HEAD path)
+            File.WriteAllText(Path.Combine(temp.Path, "tracked.txt"), "v2\n");
+            await repo.StageAsync("tracked.txt");
+            Assert.Contains((await repo.RetrieveStatusAsync()).Staged, e => e.FilePath == "tracked.txt");
+
+            await repo.UnstageAsync("tracked.txt");
+            var afterUnstage = await repo.RetrieveStatusAsync();
+            Assert.Empty(afterUnstage.Staged);
+            Assert.Contains(afterUnstage.Modified, e => e.FilePath == "tracked.txt");
+
+            // StatusOptions: IncludeIgnored, IncludeUntracked=false, PathSpec
+            File.WriteAllText(Path.Combine(temp.Path, "debug.log"), "ignored\n");
+            File.WriteAllText(Path.Combine(temp.Path, "untracked.txt"), "new\n");
+
+            var withIgnored = await repo.RetrieveStatusAsync(new StatusOptions { IncludeIgnored = true });
+            Assert.Contains(withIgnored.Ignored, e => e.FilePath == "debug.log");
+
+            var withoutUntracked = await repo.RetrieveStatusAsync(new StatusOptions { IncludeUntracked = false });
+            Assert.Empty(withoutUntracked.Untracked);
+            Assert.Contains(withoutUntracked.Modified, e => e.FilePath == "tracked.txt");
+
+            var pathFiltered = await repo.RetrieveStatusAsync(new StatusOptions { PathSpec = new[] { "untracked.txt" } });
+            Assert.Single(pathFiltered.Entries);
+            Assert.Equal("untracked.txt", pathFiltered.Entries[0].FilePath);
+
+            // StageOptions: UpdateOnly skips untracked files
+            await repo.StageAsync(".", new StageOptions { UpdateOnly = true });
+            var afterUpdateStage = await repo.RetrieveStatusAsync();
+            Assert.Contains(afterUpdateStage.Staged, e => e.FilePath == "tracked.txt");
+            Assert.Contains(afterUpdateStage.Untracked, e => e.FilePath == "untracked.txt");
+
+            // StageOptions: IncludeIgnored (--force)
+            await repo.StageAsync("debug.log", new StageOptions { IncludeIgnored = true });
+            Assert.Contains((await repo.RetrieveStatusAsync()).Added, e => e.FilePath == "debug.log");
+
+            // RemoveAsync with removeFromWorkingDirectory: false (--cached) keeps file on disk
+            await repo.Index.RemoveAsync(new[] { "debug.log" }, removeFromWorkingDirectory: false, force: true);
+            Assert.True(File.Exists(Path.Combine(temp.Path, "debug.log")));
+        }
+
+        [Fact]
+        public async Task CommitOperations_OptionsLogFiltersUnbornAndMissingLookup()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+
+            // Unborn repository returns empty log and null lookup
+            Assert.Empty(await repo.Commits.QueryByAsync());
+            Assert.Null(await repo.Commits.LookupAsync("nonexistent-ref"));
+
+            var alice = new Signature("Alice", "alice@example.com", new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.Zero));
+            var bob = new Signature("Bob", "bob@example.com", new DateTimeOffset(2026, 1, 2, 10, 0, 0, TimeSpan.Zero));
+
+            // AllowEmptyCommit
+            var c1 = await repo.CommitAsync("Empty initial", alice, alice, new CommitOptions { AllowEmptyCommit = true });
+
+            File.WriteAllText(Path.Combine(temp.Path, "a.txt"), "a1\n");
+            await repo.StageAllAsync();
+            var c2 = await repo.CommitAsync("Add a.txt", bob, bob);
+
+            // AmendPreviousCommit
+            var c2Amended = await repo.CommitAsync("Add a.txt (amended)", bob, bob, new CommitOptions { AmendPreviousCommit = true });
+            Assert.NotEqual(c2.Id, c2Amended.Id);
+            Assert.Equal("Add a.txt (amended)", c2Amended.MessageShort);
+
+            File.WriteAllText(Path.Combine(temp.Path, "b.txt"), "b1\n");
+            await repo.StageAllAsync();
+            var c3 = await repo.CommitAsync("Add b.txt", alice, alice);
+
+            // LogOptions: MaxCount & Skip
+            var paged = await repo.Commits.QueryByAsync(new LogOptions { MaxCount = 1, Skip = 1 });
+            Assert.Single(paged);
+            Assert.Equal(c2Amended.Id, paged[0].Id);
+
+            // LogOptions: AuthorPattern
+            var bobCommits = await repo.Commits.QueryByAsync(new LogOptions { AuthorPattern = "Bob" });
+            Assert.Single(bobCommits);
+            Assert.Equal(c2Amended.Id, bobCommits[0].Id);
+
+            // LogOptions: Range ExcludeReachableFrom..IncludeReachableFrom
+            var range = await repo.Commits.QueryByAsync(new LogOptions
+            {
+                ExcludeReachableFrom = c1.Sha,
+                IncludeReachableFrom = c3.Sha
+            });
+            Assert.Equal(2, range.Count);
+
+            // LogOptions: PathSpec
+            var aHistory = await repo.Commits.QueryByAsync(new LogOptions { PathSpec = new[] { "a.txt" } });
+            Assert.Single(aHistory);
+            Assert.Equal(c2Amended.Id, aHistory[0].Id);
+        }
+
+        [Fact]
+        public async Task BranchesCheckoutMergeModesDetachedHeadAndResetSoftMixed()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+
+            var file = Path.Combine(temp.Path, "file.txt");
+            File.WriteAllText(file, "v1\n");
+            await repo.StageAllAsync();
+            var c1 = await repo.CommitAsync("C1", sig, sig);
+
+            // CheckoutPathsAsync restores modified file from HEAD
+            File.WriteAllText(file, "dirty\n");
+            await repo.CheckoutPathsAsync("HEAD", new[] { "file.txt" });
+            Assert.Equal("v1", File.ReadAllText(file).Trim());
+
+            // Detached HEAD detection
+            await repo.CheckoutAsync(c1.Sha);
+            var detachedInfo = await repo.GetInfoAsync();
+            Assert.True(detachedInfo.IsHeadDetached);
+            var detachedHead = await repo.GetHeadAsync();
+            Assert.Equal(c1.Id, detachedHead?.TipId);
+
+            await repo.CheckoutAsync("main");
+
+            // Branch Rename and Remove (normal & force)
+            await repo.Branches.AddAsync("temp-branch");
+            var renamed = await repo.Branches.RenameAsync("temp-branch", "renamed-branch");
+            Assert.Equal("renamed-branch", renamed.FriendlyName);
+
+            await repo.CheckoutAsync("renamed-branch");
+            File.WriteAllText(Path.Combine(temp.Path, "branch-only.txt"), "data\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Branch commit", sig, sig);
+
+            await repo.CheckoutAsync("main");
+            // Non-fast-forward merge (--no-ff) creates merge commit with 2 parents
+            var noFfResult = await repo.MergeAsync("renamed-branch", sig, new MergeOptions
+            {
+                FastForwardStrategy = FastForwardStrategy.NoFastForward,
+                Message = "Merge renamed-branch"
+            });
+            Assert.Equal(MergeStatus.NonFastForward, noFfResult.Status);
+            var mergeCommit = await repo.Commits.LookupAsync("HEAD");
+            Assert.Equal(2, mergeCommit?.Parents.Count);
+
+            // Merging already-merged branch returns UpToDate
+            var upToDate = await repo.MergeAsync("renamed-branch", sig);
+            Assert.Equal(MergeStatus.UpToDate, upToDate.Status);
+
+            await repo.Branches.RemoveAsync("renamed-branch");
+            Assert.Null(await repo.Branches.GetAsync("renamed-branch"));
+
+            // Diverged branch + FastForwardOnly throws NonFastForwardException
+            await repo.Branches.AddAsync("diverged", c1.Sha);
+            await repo.CheckoutAsync("diverged");
+            File.WriteAllText(Path.Combine(temp.Path, "div.txt"), "div\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Diverged commit", sig, sig);
+
+            await repo.CheckoutAsync("main");
+            await Assert.ThrowsAsync<NonFastForwardException>(() =>
+                repo.MergeAsync("diverged", sig, new MergeOptions { FastForwardStrategy = FastForwardStrategy.FastForwardOnly }));
+
+            // Force delete unmerged branch
+            await repo.Branches.RemoveAsync("diverged", force: true);
+
+            // Reset Soft keeps changes staged; Reset Mixed unstages but keeps working tree
+            File.WriteAllText(file, "v2\n");
+            await repo.StageAllAsync();
+            var beforeReset = await repo.Commits.LookupAsync("HEAD");
+            await repo.CommitAsync("C_to_reset", sig, sig);
+
+            await repo.ResetAsync(ResetMode.Soft, beforeReset!.Sha);
+            Assert.Contains((await repo.RetrieveStatusAsync()).Staged, e => e.FilePath == "file.txt");
+
+            await repo.CommitAsync("C_to_reset_mixed", sig, sig);
+            await repo.ResetAsync(ResetMode.Mixed, beforeReset.Sha);
+            var afterMixed = await repo.RetrieveStatusAsync();
+            Assert.Empty(afterMixed.Staged);
+            Assert.Contains(afterMixed.Modified, e => e.FilePath == "file.txt");
+        }
+
+        [Fact]
+        public async Task DiffStagedCommitRangeRemotesStashesAndConfig()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+
+            var f1 = Path.Combine(temp.Path, "one.txt");
+            var bin = Path.Combine(temp.Path, "data.bin");
+            File.WriteAllText(f1, "a\nb\n");
+            await repo.StageAllAsync();
+            var c1 = await repo.CommitAsync("C1", sig, sig);
+
+            // Staged diff (--cached) including binary file
+            File.WriteAllText(f1, "a\nb\nc\n");
+            File.WriteAllBytes(bin, new byte[] { 0x00, 0x01, 0x02, 0xFF, 0x00 });
+            await repo.StageAllAsync();
+
+            var stagedDiff = await repo.Diff.CompareAsync(options: new DiffOptions { Staged = true });
+            Assert.Equal(2, stagedDiff.Files.Count);
+            Assert.Contains(stagedDiff.Files, d => d.Path == "data.bin" && d.IsBinary);
+            Assert.Equal(1, stagedDiff.Files.Single(d => d.Path == "one.txt").LinesAdded);
+
+            var c2 = await repo.CommitAsync("C2", sig, sig);
+
+            // Commit-to-commit diff with PathSpec
+            var rangeDiff = await repo.Diff.CompareAsync(c1.Sha, c2.Sha, new DiffOptions { PathSpec = new[] { "one.txt" } });
+            Assert.Single(rangeDiff.Files);
+            Assert.Equal("one.txt", rangeDiff.Files[0].Path);
+
+            // Remotes CRUD
+            var added = await repo.Remotes.AddAsync("upstream", "https://example.com/a.git");
+            Assert.Equal("upstream", added.Name);
+            await repo.Remotes.UpdateUrlAsync("upstream", "https://example.com/b.git");
+            await repo.Remotes.UpdateUrlAsync("upstream", "git@example.com:b.git", pushUrlOnly: true);
+
+            var fetchedRemote = await repo.Remotes.GetAsync("upstream");
+            Assert.Equal("https://example.com/b.git", fetchedRemote?.Url);
+            Assert.Equal("git@example.com:b.git", fetchedRemote?.PushUrl);
+
+            await repo.Remotes.RemoveAsync("upstream");
+            Assert.Null(await repo.Remotes.GetAsync("upstream"));
+
+            // Stashes: empty returns null, IncludeUntracked, Apply, Remove, Clear
+            Assert.Null(await repo.Stashes.AddAsync("nothing"));
+
+            File.WriteAllText(Path.Combine(temp.Path, "untracked-stash.txt"), "u\n");
+            var st1 = await repo.Stashes.AddAsync("with untracked", new StashOptions { IncludeUntracked = true });
+            Assert.NotNull(st1);
+            Assert.False(File.Exists(Path.Combine(temp.Path, "untracked-stash.txt")));
+
+            await repo.Stashes.ApplyAsync(0);
+            Assert.True(File.Exists(Path.Combine(temp.Path, "untracked-stash.txt")));
+            Assert.Single(await repo.Stashes.ListAsync());
+
+            await repo.Stashes.RemoveAsync(0);
+            Assert.Empty(await repo.Stashes.ListAsync());
+
+            // Config: ListAsync and idempotent UnsetAsync on missing key
+            await repo.Config.SetAsync("gitwrapper.test", "ok", ConfigurationLevel.Local);
+            var localConfigs = await repo.Config.ListAsync(ConfigurationLevel.Local);
+            Assert.Contains(localConfigs, c => c.Key == "gitwrapper.test" && c.Value == "ok");
+            await repo.Config.UnsetAsync("gitwrapper.never-existed", ConfigurationLevel.Local);
+
+            // ExecuteRawAsync
+            var raw = await repo.ExecuteRawAsync(new[] { "rev-parse", "--short", "HEAD" });
+            Assert.True(raw.IsSuccess);
+            Assert.False(string.IsNullOrWhiteSpace(raw.StandardOutput));
+        }
+    }
+}

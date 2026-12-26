@@ -1,8 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using CliWrap;
+using CliWrap.Buffered;
 using GitWrapper.Credentials;
 using GitWrapper.Exceptions;
+using GitWrapper.Execution;
 using GitWrapper.Models;
 using Xunit;
 
@@ -68,6 +73,57 @@ namespace GitWrapper.Tests.Execution
 
             Assert.Throws<ArgumentException>(() => new ObjectId("not-a-valid-sha"));
             Assert.False(ObjectId.TryParse("12345", out _));
+        }
+
+        [Fact]
+        public void GitExecutableResolver_ThrowsGitNotFoundExceptionForMissingExplicitPath()
+        {
+            var missing = Path.Combine(Path.GetTempPath(), "non-existent-git-" + Guid.NewGuid().ToString("N") + ".exe");
+            Assert.Throws<GitNotFoundException>(() => GitExecutableResolver.Resolve(missing));
+        }
+
+        [Fact]
+        public async Task CliWrapGitCommandExecutor_RespectsCancellationToken()
+        {
+            var executor = new CliWrapGitCommandExecutor();
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                executor.ExecuteAsync(new GitCommandRequest(new[] { "--version" }), cts.Token));
+        }
+
+        [Fact]
+        public async Task CliWrapGitCommandExecutor_ThrowsTimeoutExceptionWhenTimedOut()
+        {
+            var executor = new CliWrapGitCommandExecutor();
+            // Request an impossibly short timeout on a command that must spawn a process.
+            await Assert.ThrowsAsync<TimeoutException>(() =>
+                executor.ExecuteAsync(
+                    new GitCommandRequest(
+                        new[] { "hash-object", "--stdin" },
+                        standardInput: new string('a', 1024 * 64),
+                        timeout: TimeSpan.FromMilliseconds(1))));
+        }
+
+        [Fact]
+        public async Task GitAskPassScope_ScriptOutputsUsernameAndPasswordFromEnvironment()
+        {
+            var env = new Dictionary<string, string?>();
+            using var scope = GitAskPassScope.Create("octocat", "ghp_TestToken_987", env);
+
+            var userRes = await Cli.Wrap(scope.ScriptPath)
+                .WithArguments("Username for 'https://github.com':")
+                .WithEnvironmentVariables(env)
+                .ExecuteBufferedAsync();
+
+            var passRes = await Cli.Wrap(scope.ScriptPath)
+                .WithArguments("Password for 'https://octocat@github.com':")
+                .WithEnvironmentVariables(env)
+                .ExecuteBufferedAsync();
+
+            Assert.Equal("octocat", userRes.StandardOutput.Trim());
+            Assert.Equal("ghp_TestToken_987", passRes.StandardOutput.Trim());
         }
     }
 }
