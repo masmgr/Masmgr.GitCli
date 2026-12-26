@@ -40,7 +40,10 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var id = new ObjectId(fields[0]);
+                if (!ObjectId.TryParse(fields[0], out var id) || id == null)
+                {
+                    continue;
+                }
 
                 var parents = new List<ObjectId>();
                 if (!string.IsNullOrWhiteSpace(fields[1]))

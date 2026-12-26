@@ -39,8 +39,12 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
+                if (!ObjectId.TryParse(fields[1], out var id) || id == null)
+                {
+                    continue;
+                }
+
                 var index = ParseStashIndex(fields[0], stashes.Count);
-                var id = new ObjectId(fields[1]);
                 DateTimeOffset.TryParse(fields[2], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date);
                 var message = fields[3].TrimEnd('\r', '\n');
 

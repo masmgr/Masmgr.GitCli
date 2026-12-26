@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using FsCheck;
+using FsCheck.Xunit;
+using GitWrapper.Models;
+using GitWrapper.Parsers;
+using Xunit;
+
+namespace GitWrapper.Tests.Properties
+{
+    public class ParserPropertyTests
+    {
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public void StatusPorcelainV2Parser_RoundTripsPathsAndHeaders(
+            ValidSha1 headSha,
+            GitRelativePath modifiedPath,
+            GitRelativePath renamedNewPath,
+            GitRelativePath renamedOldPath,
+            GitRelativePath untrackedPath,
+            NonNegativeInt ahead,
+            NonNegativeInt behind)
+        {
+            var shaLower = headSha.Value.ToLowerInvariant();
+            var output = string.Join("\0", new[]
+            {
+                $"# branch.oid {shaLower}",
+                "# branch.head main",
+                "# branch.upstream origin/main",
+                $"# branch.ab +{ahead.Get} -{behind.Get}",
+                $"1 M. N... 100644 100644 100644 {shaLower} {shaLower} {modifiedPath.Value}",
+                $"2 R. N... 100644 100644 100644 {shaLower} {shaLower} R100 {renamedNewPath.Value}",
+                renamedOldPath.Value,
+                $"? {untrackedPath.Value}",
+                ""
+            });
+
+            var status = StatusPorcelainV2Parser.Parse(output);
+
+            Assert.Equal("main", status.BranchName);
+            Assert.Equal(new ObjectId(shaLower), status.HeadCommitId);
+            Assert.Equal(ahead.Get, status.AheadBy);
+            Assert.Equal(behind.Get, status.BehindBy);
+            Assert.Equal(3, status.Entries.Count);
+            Assert.True(status.IsDirty);
+
+            Assert.Equal(modifiedPath.Value, status.Entries[0].FilePath);
+            Assert.Equal(FileStatus.ModifiedInIndex, status.Entries[0].State);
+
+            Assert.Equal(renamedNewPath.Value, status.Entries[1].FilePath);
+            Assert.Equal(renamedOldPath.Value, status.Entries[1].OldFilePath);
+            Assert.Equal(FileStatus.RenamedInIndex, status.Entries[1].State);
+
+            Assert.Equal(untrackedPath.Value, status.Entries[2].FilePath);
+            Assert.Equal(FileStatus.NewInWorkdir, status.Entries[2].State);
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public void LogParser_RoundTripsRandomCommits(
+            ValidSha1 commitSha,
+            ValidSha1 parentSha1,
+            ValidSha1 parentSha2,
+            SingleLineText authorName,
+            MultilineMessage message)
+        {
+            var record = string.Join("\u001f", new[]
+            {
+                commitSha.Value,
+                $"{parentSha1.Value} {parentSha2.Value}",
+                authorName.Value,
+                "author@example.com",
+                "2026-06-15T10:20:30+09:00",
+                authorName.Value,
+                "committer@example.com",
+                "2026-06-15T10:20:30+09:00",
+                message.Subject,
+                message.FullMessage + "\n"
+            });
+
+            var commits = LogParser.Parse(record + "\0");
+
+            Assert.Single(commits);
+            var parsed = commits[0];
+            Assert.Equal(new ObjectId(commitSha.Value), parsed.Id);
+            Assert.Equal(2, parsed.Parents.Count);
+            Assert.Equal(new ObjectId(parentSha1.Value), parsed.Parents[0]);
+            Assert.Equal(new ObjectId(parentSha2.Value), parsed.Parents[1]);
+            Assert.Equal(authorName.Value, parsed.Author.Name);
+            Assert.Equal(message.Subject, parsed.MessageShort);
+            Assert.Equal(message.FullMessage, parsed.Message);
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public void DiffParser_Merge_PreservesAllEntriesAndSumsLineCounts(
+            GitRelativePath pathA,
+            GitRelativePath pathB,
+            NonNegativeInt addedA,
+            NonNegativeInt deletedA,
+            NonNegativeInt addedB,
+            NonNegativeInt deletedB)
+        {
+            // Ensure distinct paths for dictionary merge verification.
+            var p1 = "a/" + pathA.Value;
+            var p2 = "b/" + pathB.Value;
+
+            var nameStatus = string.Join("\0", new[] { "M", p1, "A", p2, "" });
+            var numStat = string.Join("\0", new[]
+            {
+                $"{addedA.Get.ToString(CultureInfo.InvariantCulture)}\t{deletedA.Get.ToString(CultureInfo.InvariantCulture)}\t{p1}",
+                $"{addedB.Get.ToString(CultureInfo.InvariantCulture)}\t{deletedB.Get.ToString(CultureInfo.InvariantCulture)}\t{p2}",
+                ""
+            });
+
+            var merged = DiffParser.Merge(
+                DiffParser.ParseNameStatusZ(nameStatus),
+                DiffParser.ParseNumStatZ(numStat));
+            var stats = new PatchStats(merged);
+
+            Assert.Equal(2, stats.Files.Count);
+            Assert.Equal(addedA.Get + addedB.Get, stats.TotalLinesAdded);
+            Assert.Equal(deletedA.Get + deletedB.Get, stats.TotalLinesDeleted);
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public void ConfigParser_RoundTripsKeysAndMultilineValues(
+            SingleLineText keySuffix,
+            MultilineMessage value)
+        {
+            var key = "custom." + keySuffix.Value.Replace(" ", "-");
+            var output = $"{key}\n{value.FullMessage}\0";
+
+            var entries = ConfigParser.ParseNullDelimited(output, ConfigurationLevel.Local);
+
+            Assert.Single(entries);
+            Assert.Equal(key, entries[0].Key);
+            Assert.Equal(value.FullMessage, entries[0].Value);
+            Assert.Equal(ConfigurationLevel.Local, entries[0].Level);
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public void RefParser_Branches_RoundTripsAheadBehindAndSkipsRemoteHead(
+            ValidSha1 tipSha,
+            NonNegativeInt ahead,
+            NonNegativeInt behind)
+        {
+            var lines = new[]
+            {
+                $"refs/heads/main\tmain\t{tipSha.Value}\t*\torigin/main\tahead {ahead.Get}, behind {behind.Get}",
+                $"refs/remotes/origin/HEAD\torigin/HEAD\t{tipSha.Value}\t \t\t",
+                $"refs/remotes/origin/main\torigin/main\t{tipSha.Value}\t \t\t"
+            };
+
+            var branches = RefParser.ParseBranches(string.Join("\n", lines));
+
+            Assert.Equal(2, branches.Count);
+            var main = branches.Single(b => !b.IsRemote);
+            Assert.True(main.IsCurrentRepositoryHead);
+            Assert.Equal(new ObjectId(tipSha.Value), main.TipId);
+            Assert.Equal(ahead.Get, main.AheadBy);
+            Assert.Equal(behind.Get, main.BehindBy);
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public void StashParser_RoundTripsIndexShaAndMessage(
+            NonNegativeInt index,
+            ValidSha1 sha,
+            SingleLineText message)
+        {
+            var output = $"stash@{{{index.Get}}}\u001f{sha.Value}\u001f2026-06-15T10:00:00+09:00\u001f{message.Value}\0";
+            var stashes = StashParser.Parse(output);
+
+            Assert.Single(stashes);
+            Assert.Equal(index.Get, stashes[0].Index);
+            Assert.Equal(new ObjectId(sha.Value), stashes[0].Id);
+            Assert.Equal(message.Value, stashes[0].Message);
+        }
+
+        [Property]
+        public void AllParsers_NeverCrashOnArbitraryStrings(NonNull<string> arbitraryInput)
+        {
+            var input = arbitraryInput.Get;
+
+            Assert.NotNull(StatusPorcelainV2Parser.Parse(input));
+            Assert.NotNull(LogParser.Parse(input));
+            Assert.NotNull(RefParser.ParseBranches(input));
+            Assert.NotNull(RefParser.ParseTags(input));
+            Assert.NotNull(DiffParser.ParseNameStatusZ(input));
+            Assert.NotNull(DiffParser.ParseNumStatZ(input));
+            Assert.NotNull(StashParser.Parse(input));
+            Assert.NotNull(ConfigParser.ParseNullDelimited(input));
+            Assert.NotNull(RemoteParser.Parse(input));
+        }
+    }
+}

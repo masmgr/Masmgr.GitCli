@@ -112,7 +112,11 @@ namespace GitWrapper.Parsers
 
                 if (isAnnotated)
                 {
-                    var tagObjectId = new ObjectId(objectName);
+                    if (!ObjectId.TryParse(objectName, out var tagObjectId) || tagObjectId == null)
+                    {
+                        continue;
+                    }
+
                     var targetId = ObjectId.TryParse(peeledObjectName, out var peeled) && peeled != null
                         ? peeled
                         : tagObjectId;
