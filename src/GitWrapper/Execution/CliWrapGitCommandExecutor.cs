@@ -106,11 +106,11 @@ namespace GitWrapper.Execution
 
                 if (request.ThrowOnNonZeroExitCode && !result.IsSuccess)
                 {
-                    var commandDisplay = "git " + string.Join(" ", request.Arguments);
+                    var commandDisplay = GitCommandSanitizer.FormatCommandForDisplay(request.Arguments);
                     throw GitExceptionClassifier.Classify(
                         result.ExitCode,
-                        result.StandardOutput,
-                        result.StandardError,
+                        GitCommandSanitizer.SanitizeText(result.StandardOutput),
+                        GitCommandSanitizer.SanitizeText(result.StandardError),
                         commandDisplay);
                 }
 

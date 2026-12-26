@@ -197,7 +197,7 @@ namespace GitWrapper.Operations
             }
 
             var result = await _context.RunAsync(
-                new[] { "ls-remote", remoteOrUrl },
+                new[] { "ls-remote", "--", remoteOrUrl },
                 credentials: credentials,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 

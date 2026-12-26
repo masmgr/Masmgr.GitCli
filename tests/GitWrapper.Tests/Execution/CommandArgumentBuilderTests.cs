@@ -40,7 +40,7 @@ namespace GitWrapper.Tests.Execution
                 {
                     "clone", "--bare", "--branch", "develop",
                     "--recurse-submodules", "--depth=1", "--single-branch",
-                    "https://example.com/org/repo.git", temp.Path
+                    "--", "https://example.com/org/repo.git", temp.Path
                 },
                 req.Arguments);
             Assert.Same(creds, req.Credentials);

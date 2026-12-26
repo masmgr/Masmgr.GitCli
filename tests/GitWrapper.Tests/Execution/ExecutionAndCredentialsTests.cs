@@ -125,5 +125,33 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal("octocat", userRes.StandardOutput.Trim());
             Assert.Equal("ghp_TestToken_987", passRes.StandardOutput.Trim());
         }
+
+        [Fact]
+        public async Task GitAskPassScope_ScriptPreservesSpecialShellCharactersInPassword()
+        {
+            const string specialPassword = "p@ss!w&rd|<>%token";
+            var env = new Dictionary<string, string?>();
+            using var scope = GitAskPassScope.Create("user&name", specialPassword, env);
+
+            var passRes = await Cli.Wrap(scope.ScriptPath)
+                .WithArguments("Password for 'https://example.com/a&b':")
+                .WithEnvironmentVariables(env)
+                .ExecuteBufferedAsync();
+
+            Assert.Equal(specialPassword, passRes.StandardOutput.TrimEnd('\r', '\n'));
+        }
+
+        [Fact]
+        public void GitCommandSanitizer_MasksEmbeddedUrlCredentials()
+        {
+            var display = GitCommandSanitizer.FormatCommandForDisplay(new[]
+            {
+                "clone", "--", "https://alice:ghp_SuperSecret123@github.com/org/repo.git", "dest"
+            });
+
+            Assert.DoesNotContain("ghp_SuperSecret123", display);
+            Assert.DoesNotContain("alice", display);
+            Assert.Contains("https://***@github.com/org/repo.git", display);
+        }
     }
 }

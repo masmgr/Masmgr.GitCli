@@ -97,7 +97,7 @@ namespace GitWrapper.Tests.Properties
 
             var sshCmd = env["GIT_SSH_COMMAND"];
             Assert.NotNull(sshCmd);
-            Assert.Contains("ssh -i \"C:/" + keyPath.Value + "\"", sshCmd);
+            Assert.Contains("ssh -i 'C:/" + keyPath.Value.Replace("'", "'\\''") + "'", sshCmd);
             Assert.Contains("IdentitiesOnly=yes", sshCmd);
             if (!strictHostKeyChecking)
             {

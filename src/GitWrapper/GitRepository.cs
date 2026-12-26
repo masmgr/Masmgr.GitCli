@@ -19,11 +19,12 @@ namespace GitWrapper
     public sealed class GitRepository : IGitRepository
     {
         private static readonly string[] RevParseGitDirArgs = { "rev-parse", "--git-dir" };
-        private static readonly string[] RevParseIsBareArgs = { "rev-parse", "--is-bare-repository" };
+        private static readonly string[] RevParseRepoInfoArgs = { "rev-parse", "--git-dir", "--is-bare-repository" };
         private static readonly string[] RevParseTopLevelArgs = { "rev-parse", "--show-toplevel" };
         private static readonly string[] RevParseVerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
         private static readonly string[] SymbolicRefHeadArgs = { "symbolic-ref", "-q", "HEAD" };
         private static readonly string[] MergeAbortArgs = { "merge", "--abort" };
+        private static readonly char[] LineSeparators = { '\r', '\n' };
 
         private readonly GitRepositoryContext _context;
 
@@ -166,6 +167,7 @@ namespace GitWrapper
                 args.Add("--single-branch");
             }
 
+            args.Add("--");
             args.Add(sourceUrl);
             args.Add(fullPath);
 
@@ -249,19 +251,18 @@ namespace GitWrapper
 
         public async Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default)
         {
-            var gitDirRes = await _context.RunAsync(
-                RevParseGitDirArgs,
+            var infoRes = await _context.RunAsync(
+                RevParseRepoInfoArgs,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var gitDirRaw = gitDirRes.StandardOutput.Trim();
+            var infoLines = infoRes.StandardOutput.Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+            var gitDirRaw = infoLines.Length > 0 ? infoLines[0].Trim() : ".git";
             var gitDir = Path.IsPathRooted(gitDirRaw)
                 ? Path.GetFullPath(gitDirRaw)
                 : Path.GetFullPath(Path.Combine(WorkingDirectory, gitDirRaw));
 
-            var isBareRes = await _context.RunAsync(
-                RevParseIsBareArgs,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            var isBare = string.Equals(isBareRes.StandardOutput.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            var isBare = infoLines.Length > 1 &&
+                         string.Equals(infoLines[1].Trim(), "true", StringComparison.OrdinalIgnoreCase);
 
             string? workDir = null;
             if (!isBare)

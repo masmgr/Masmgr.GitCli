@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -41,15 +42,16 @@ namespace GitWrapper.Credentials
             if (isWindows)
             {
                 // Git invokes GIT_ASKPASS with a prompt argument like "Username for 'https://...':" or "Password for 'https://...':"
+                // Using `echo(!VAR!` under delayed expansion safely prints values containing &, |, <, >, !, %, quotes, or empty strings.
                 var content =
                     "@echo off\r\n" +
                     "setlocal enabledelayedexpansion\r\n" +
                     "set \"PROMPT_ARG=%~1\"\r\n" +
-                    "echo !PROMPT_ARG! | findstr /I \"username\" >nul\r\n" +
+                    "echo(\"!PROMPT_ARG!\" | findstr /I \"username\" >nul\r\n" +
                     "if %ERRORLEVEL%==0 (\r\n" +
-                    $"  echo !{UsernameEnvVar}!\r\n" +
+                    $"  echo(!{UsernameEnvVar}!\r\n" +
                     ") else (\r\n" +
-                    $"  echo !{PasswordEnvVar}!\r\n" +
+                    $"  echo(!{PasswordEnvVar}!\r\n" +
                     ")\r\n";
 
                 File.WriteAllText(scriptPath, content, new UTF8Encoding(false));
@@ -64,6 +66,7 @@ namespace GitWrapper.Credentials
                     "esac\n";
 
                 File.WriteAllText(scriptPath, content, new UTF8Encoding(false));
+                TrySetUnixExecutablePermission(scriptPath);
             }
 
             environment["GIT_ASKPASS"] = scriptPath;
@@ -73,6 +76,25 @@ namespace GitWrapper.Credentials
             environment[PasswordEnvVar] = password;
 
             return new GitAskPassScope(scriptPath);
+        }
+
+        private static void TrySetUnixExecutablePermission(string scriptPath)
+        {
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "chmod",
+                    Arguments = $"700 \"{scriptPath}\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                process?.WaitForExit(5000);
+            }
+            catch
+            {
+                // Best-effort permission setting on Unix platforms.
+            }
         }
 
         public void Dispose()

@@ -84,8 +84,9 @@ namespace GitWrapper.Credentials
         private static string EscapeSshArg(string path)
         {
             // Normalize backslashes on Windows because OpenSSH in Git for Windows parses forward slashes cleanly.
-            var normalized = path.Replace('\\', '/').Replace("\"", "\\\"");
-            return $"\"{normalized}\"";
+            // Wrap in single quotes (escaping any embedded single quotes) to prevent shell expansion of $, `, etc.
+            var normalized = path.Replace('\\', '/').Replace("'", "'\\''");
+            return $"'{normalized}'";
         }
     }
 }
