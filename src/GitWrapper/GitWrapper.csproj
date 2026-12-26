@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>GitWrapper</RootNamespace>
+    <AssemblyName>GitWrapper</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Description>A .NET Standard 2.0 / .NET Framework 4.8 compatible Git CLI wrapper library powered by CliWrap, designed as a LibGit2Sharp replacement.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CliWrap" Version="3.12.0" />
+    <InternalsVisibleTo Include="GitWrapper.Tests" />
+  </ItemGroup>
+
+</Project>

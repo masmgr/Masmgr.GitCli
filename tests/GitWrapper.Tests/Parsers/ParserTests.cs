@@ -1,0 +1,204 @@
+using System;
+using System.Linq;
+using GitWrapper.Models;
+using GitWrapper.Parsers;
+using Xunit;
+
+namespace GitWrapper.Tests.Parsers
+{
+    public class ParserTests
+    {
+        private const string Sha1A = "0123456789abcdef0123456789abcdef01234567";
+        private const string Sha1B = "fedcba9876543210fedcba9876543210fedcba98";
+        private const string Sha1C = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+        [Fact]
+        public void StatusPorcelainV2Parser_ParsesHeadersAndAllEntryTypes()
+        {
+            var output = string.Join("\0", new[]
+            {
+                $"# branch.oid {Sha1A}",
+                "# branch.head main",
+                "# branch.upstream origin/main",
+                "# branch.ab +2 -1",
+                $"1 M. N... 100644 100644 100644 {Sha1A} {Sha1B} src/Program.cs",
+                $"1 .M N... 100644 100644 100644 {Sha1A} {Sha1B} docs/日本語 ファイル.txt",
+                $"2 R. N... 100644 100644 100644 {Sha1A} {Sha1B} R100 new name.txt",
+                "old name.txt",
+                $"u UU N... 100644 100644 100644 100644 {Sha1A} {Sha1B} {Sha1C} conflict.txt",
+                "? untracked/new file.cs",
+                "! bin/debug.dll",
+                ""
+            });
+
+            var status = StatusPorcelainV2Parser.Parse(output);
+
+            Assert.Equal("main", status.BranchName);
+            Assert.Equal(new ObjectId(Sha1A), status.HeadCommitId);
+            Assert.Equal("origin/main", status.UpstreamBranchName);
+            Assert.Equal(2, status.AheadBy);
+            Assert.Equal(1, status.BehindBy);
+            Assert.True(status.IsDirty);
+
+            Assert.Contains(status.Staged, e => e.FilePath == "src/Program.cs" && e.State == FileStatus.ModifiedInIndex);
+            Assert.Contains(status.Modified, e => e.FilePath == "docs/日本語 ファイル.txt" && e.State == FileStatus.ModifiedInWorkdir);
+            Assert.Contains(status.RenamedInIndex, e => e.FilePath == "new name.txt" && e.OldFilePath == "old name.txt");
+            Assert.Contains(status.Conflicted, e => e.FilePath == "conflict.txt");
+            Assert.Contains(status.Untracked, e => e.FilePath == "untracked/new file.cs");
+            Assert.Contains(status.Ignored, e => e.FilePath == "bin/debug.dll");
+        }
+
+        [Fact]
+        public void LogParser_ParsesMultilineMessagesAndMergeCommits()
+        {
+            var record1 = string.Join("\x1f", new[]
+            {
+                Sha1A,
+                $"{Sha1B} {Sha1C}",
+                "Taro Yamada",
+                "taro@example.com",
+                "2026-01-15T10:30:00+09:00",
+                "Hanako Sato",
+                "hanako@example.com",
+                "2026-01-15T11:00:00+09:00",
+                "Merge feature branch",
+                "Merge feature branch\n\n日本語の複数行コミット本文\n2行目\n"
+            });
+
+            var output = record1 + "\0";
+            var commits = LogParser.Parse(output);
+
+            Assert.Single(commits);
+            var commit = commits[0];
+            Assert.Equal(new ObjectId(Sha1A), commit.Id);
+            Assert.Equal(2, commit.Parents.Count);
+            Assert.Equal(new ObjectId(Sha1B), commit.Parents[0]);
+            Assert.Equal(new ObjectId(Sha1C), commit.Parents[1]);
+            Assert.Equal("Taro Yamada", commit.Author.Name);
+            Assert.Equal("taro@example.com", commit.Author.Email);
+            Assert.Equal("Hanako Sato", commit.Committer.Name);
+            Assert.Equal("Merge feature branch", commit.MessageShort);
+            Assert.Contains("日本語の複数行コミット本文", commit.Message);
+        }
+
+        [Fact]
+        public void RefParser_ParsesBranchesAndSkipsRemoteHead()
+        {
+            var output = string.Join("\n", new[]
+            {
+                $"refs/heads/main\tmain\t{Sha1A}\t*\torigin/main\tahead 3, behind 2",
+                $"refs/heads/feature/test\tfeature/test\t{Sha1B}\t \t\t",
+                $"refs/remotes/origin/HEAD\torigin/HEAD\t{Sha1A}\t \t\t",
+                $"refs/remotes/origin/main\torigin/main\t{Sha1A}\t \t\t"
+            });
+
+            var branches = RefParser.ParseBranches(output);
+
+            Assert.Equal(3, branches.Count);
+            var main = branches.Single(b => b.FriendlyName == "main");
+            Assert.True(main.IsCurrentRepositoryHead);
+            Assert.False(main.IsRemote);
+            Assert.Equal("origin/main", main.TrackedBranchName);
+            Assert.Equal(3, main.AheadBy);
+            Assert.Equal(2, main.BehindBy);
+
+            var remoteMain = branches.Single(b => b.FriendlyName == "origin/main");
+            Assert.True(remoteMain.IsRemote);
+        }
+
+        [Fact]
+        public void RefParser_ParsesLightweightAndAnnotatedTags()
+        {
+            var lightweight = string.Join("\x1f", new[]
+            {
+                "refs/tags/v1.0.0", "v1.0.0", "commit", Sha1A, "", "", "", "", ""
+            });
+            var annotated = string.Join("\x1f", new[]
+            {
+                "refs/tags/v2.0.0", "v2.0.0", "tag", Sha1B, Sha1A,
+                "Release Bot", "<bot@example.com>", "2026-05-01T12:00:00+00:00",
+                "Release 2.0.0\n\nNotes here\n"
+            });
+
+            var tags = RefParser.ParseTags(lightweight + "\x1e\n" + annotated + "\x1e");
+
+            Assert.Equal(2, tags.Count);
+
+            var t1 = tags.Single(t => t.FriendlyName == "v1.0.0");
+            Assert.False(t1.IsAnnotated);
+            Assert.Equal(new ObjectId(Sha1A), t1.TargetId);
+
+            var t2 = tags.Single(t => t.FriendlyName == "v2.0.0");
+            Assert.True(t2.IsAnnotated);
+            Assert.Equal(new ObjectId(Sha1A), t2.TargetId);
+            Assert.Equal(new ObjectId(Sha1B), t2.TagObjectId);
+            Assert.Equal("Release Bot", t2.Tagger?.Name);
+            Assert.Equal("bot@example.com", t2.Tagger?.Email);
+            Assert.Contains("Release 2.0.0", t2.AnnotationMessage);
+        }
+
+        [Fact]
+        public void DiffParser_ParsesAndMergesNameStatusAndNumStatIncludingRenamesAndBinary()
+        {
+            var nameStatus = string.Join("\0", new[]
+            {
+                "M", "src/App.cs",
+                "R095", "old/file.txt", "new/file.txt",
+                "A", "assets/logo.png",
+                ""
+            });
+
+            var numStat = string.Join("\0", new[]
+            {
+                "12\t3\tsrc/App.cs",
+                "2\t1\t", "old/file.txt", "new/file.txt",
+                "-\t-\tassets/logo.png",
+                ""
+            });
+
+            var ns = DiffParser.ParseNameStatusZ(nameStatus);
+            var stats = DiffParser.ParseNumStatZ(numStat);
+            var merged = DiffParser.Merge(ns, stats);
+
+            Assert.Equal(3, merged.Count);
+
+            var app = merged.Single(e => e.Path == "src/App.cs");
+            Assert.Equal(ChangeKind.Modified, app.Status);
+            Assert.Equal(12, app.LinesAdded);
+            Assert.Equal(3, app.LinesDeleted);
+
+            var renamed = merged.Single(e => e.Path == "new/file.txt");
+            Assert.Equal(ChangeKind.Renamed, renamed.Status);
+            Assert.Equal("old/file.txt", renamed.OldPath);
+            Assert.Equal(95, renamed.SimilarityPercentage);
+            Assert.Equal(2, renamed.LinesAdded);
+            Assert.Equal(1, renamed.LinesDeleted);
+
+            var bin = merged.Single(e => e.Path == "assets/logo.png");
+            Assert.Equal(ChangeKind.Added, bin.Status);
+            Assert.True(bin.IsBinary);
+        }
+
+        [Fact]
+        public void StashConfigRemoteParsers_ParseValidOutputs()
+        {
+            var stashOut = $"stash@{{0}}\u001f{Sha1A}\u001f2026-02-01T09:00:00+09:00\u001fWIP on main: work\0";
+            var stashes = StashParser.Parse(stashOut);
+            Assert.Single(stashes);
+            Assert.Equal(0, stashes[0].Index);
+            Assert.Equal("WIP on main: work", stashes[0].Message);
+
+            var configOut = "user.name\nTaro\0core.autocrlf\ntrue\0";
+            var configs = ConfigParser.ParseNullDelimited(configOut, ConfigurationLevel.Local);
+            Assert.Equal(2, configs.Count);
+            Assert.Equal("Taro", configs.Single(c => c.Key == "user.name").Value);
+
+            var remoteOut = "origin\thttps://example.com/repo.git (fetch)\norigin\tgit@example.com:repo.git (push)\n";
+            var remotes = RemoteParser.Parse(remoteOut);
+            Assert.Single(remotes);
+            Assert.Equal("origin", remotes[0].Name);
+            Assert.Equal("https://example.com/repo.git", remotes[0].Url);
+            Assert.Equal("git@example.com:repo.git", remotes[0].PushUrl);
+        }
+    }
+}
