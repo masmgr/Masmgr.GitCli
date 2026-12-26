@@ -1,0 +1,13 @@
+# Test project overrides
+[*.cs]
+# Allow underscores in xUnit test method names (Method_Scenario_Expected)
+dotnet_diagnostic.CA1707.severity = none
+# Test methods do not need ConfigureAwait(false)
+dotnet_diagnostic.CA2007.severity = none
+# Allow non-sealed/public test classes and direct assertions
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1307.severity = none
+dotnet_diagnostic.CA1310.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1031.severity = none

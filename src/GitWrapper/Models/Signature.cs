@@ -23,8 +23,16 @@ namespace GitWrapper.Models
 
         public bool Equals(Signature? other)
         {
-            if (ReferenceEquals(null, other)) return false;
-            if (ReferenceEquals(this, other)) return true;
+            if (ReferenceEquals(null, other))
+            {
+                return false;
+            }
+
+            if (ReferenceEquals(this, other))
+            {
+                return true;
+            }
+
             return string.Equals(Name, other.Name, StringComparison.Ordinal) &&
                    string.Equals(Email, other.Email, StringComparison.Ordinal) &&
                    When.Equals(other.When);

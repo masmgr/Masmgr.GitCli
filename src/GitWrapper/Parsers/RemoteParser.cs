@@ -9,6 +9,8 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class RemoteParser
     {
+        private static readonly char[] LineSeparators = { '\r', '\n' };
+
         public static IReadOnlyList<Remote> Parse(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -20,7 +22,7 @@ namespace GitWrapper.Parsers
             var pushUrls = new Dictionary<string, string>(StringComparer.Ordinal);
             var order = new List<string>();
 
-            var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            var lines = output.Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
             foreach (var line in lines)
             {
                 var tabIndex = line.IndexOf('\t');

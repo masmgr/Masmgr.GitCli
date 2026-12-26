@@ -10,6 +10,9 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class DiffParser
     {
+        private static readonly char[] NullSeparator = { '\0' };
+        private static readonly char[] TabSeparator = { '\t' };
+
         public static IReadOnlyList<DiffEntry> ParseNameStatusZ(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -17,7 +20,7 @@ namespace GitWrapper.Parsers
                 return Array.Empty<DiffEntry>();
             }
 
-            var tokens = output.Split(new[] { '\0' }, StringSplitOptions.None);
+            var tokens = output.Split(NullSeparator, StringSplitOptions.None);
             var entries = new List<DiffEntry>();
 
             for (var i = 0; i < tokens.Length; i++)
@@ -66,7 +69,7 @@ namespace GitWrapper.Parsers
                 return Array.Empty<DiffEntry>();
             }
 
-            var tokens = output.Split(new[] { '\0' }, StringSplitOptions.None);
+            var tokens = output.Split(NullSeparator, StringSplitOptions.None);
             var entries = new List<DiffEntry>();
 
             for (var i = 0; i < tokens.Length; i++)
@@ -77,7 +80,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var parts = token.Split(new[] { '\t' }, 3);
+                var parts = token.Split(TabSeparator, 3);
                 if (parts.Length < 3)
                 {
                     continue;

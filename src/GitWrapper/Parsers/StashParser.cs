@@ -12,6 +12,9 @@ namespace GitWrapper.Parsers
     {
         public const string FormatString = "%gd%x1f%H%x1f%aI%x1f%gs";
 
+        private static readonly char[] NullSeparator = { '\0' };
+        private static readonly char[] FieldSeparator = { '\x1f' };
+
         public static IReadOnlyList<Stash> Parse(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -19,7 +22,7 @@ namespace GitWrapper.Parsers
                 return Array.Empty<Stash>();
             }
 
-            var records = output.Split(new[] { '\0' }, StringSplitOptions.RemoveEmptyEntries);
+            var records = output.Split(NullSeparator, StringSplitOptions.RemoveEmptyEntries);
             var stashes = new List<Stash>(records.Length);
 
             foreach (var rawRecord in records)
@@ -30,7 +33,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var fields = record.Split(new[] { '\x1f' }, StringSplitOptions.None);
+                var fields = record.Split(FieldSeparator, StringSplitOptions.None);
                 if (fields.Length < 4)
                 {
                     continue;

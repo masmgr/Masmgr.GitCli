@@ -18,6 +18,13 @@ namespace GitWrapper
     /// </summary>
     public sealed class GitRepository : IGitRepository
     {
+        private static readonly string[] RevParseGitDirArgs = { "rev-parse", "--git-dir" };
+        private static readonly string[] RevParseIsBareArgs = { "rev-parse", "--is-bare-repository" };
+        private static readonly string[] RevParseTopLevelArgs = { "rev-parse", "--show-toplevel" };
+        private static readonly string[] RevParseVerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
+        private static readonly string[] SymbolicRefHeadArgs = { "symbolic-ref", "-q", "HEAD" };
+        private static readonly string[] MergeAbortArgs = { "merge", "--abort" };
+
         private readonly GitRepositoryContext _context;
 
         public string WorkingDirectory => _context.WorkingDirectory;
@@ -202,7 +209,7 @@ namespace GitWrapper
 
             var executor = CreateExecutor(repositoryOptions);
             var result = await executor.ExecuteAsync(
-                new GitCommandRequest(new[] { "rev-parse", "--git-dir" }, fullPath, throwOnNonZeroExitCode: false),
+                new GitCommandRequest(RevParseGitDirArgs, fullPath, throwOnNonZeroExitCode: false),
                 cancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess)
@@ -243,7 +250,7 @@ namespace GitWrapper
         public async Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default)
         {
             var gitDirRes = await _context.RunAsync(
-                new[] { "rev-parse", "--git-dir" },
+                RevParseGitDirArgs,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var gitDirRaw = gitDirRes.StandardOutput.Trim();
@@ -252,7 +259,7 @@ namespace GitWrapper
                 : Path.GetFullPath(Path.Combine(WorkingDirectory, gitDirRaw));
 
             var isBareRes = await _context.RunAsync(
-                new[] { "rev-parse", "--is-bare-repository" },
+                RevParseIsBareArgs,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             var isBare = string.Equals(isBareRes.StandardOutput.Trim(), "true", StringComparison.OrdinalIgnoreCase);
 
@@ -260,7 +267,7 @@ namespace GitWrapper
             if (!isBare)
             {
                 var topLevelRes = await _context.RunAsync(
-                    new[] { "rev-parse", "--show-toplevel" },
+                    RevParseTopLevelArgs,
                     throwOnNonZeroExitCode: false,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 if (topLevelRes.IsSuccess && !string.IsNullOrWhiteSpace(topLevelRes.StandardOutput))
@@ -270,7 +277,7 @@ namespace GitWrapper
             }
 
             var headVerifyRes = await _context.RunAsync(
-                new[] { "rev-parse", "--verify", "HEAD" },
+                RevParseVerifyHeadArgs,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             var isHeadUnborn = !headVerifyRes.IsSuccess;
@@ -279,7 +286,7 @@ namespace GitWrapper
             if (!isHeadUnborn)
             {
                 var symRefRes = await _context.RunAsync(
-                    new[] { "symbolic-ref", "-q", "HEAD" },
+                    SymbolicRefHeadArgs,
                     throwOnNonZeroExitCode: false,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 isHeadDetached = !symRefRes.IsSuccess;
@@ -487,7 +494,7 @@ namespace GitWrapper
             SyncRunner.Run(() => MergeAsync(branchOrCommit, merger, options));
 
         public Task AbortMergeAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(new[] { "merge", "--abort" }, cancellationToken: cancellationToken);
+            _context.RunAsync(MergeAbortArgs, cancellationToken: cancellationToken);
 
         public void AbortMerge() => SyncRunner.Run(() => AbortMergeAsync());
 

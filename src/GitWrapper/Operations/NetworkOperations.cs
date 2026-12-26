@@ -15,6 +15,11 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class NetworkOperations
     {
+        private static readonly char[] LineSeparators = { '\r', '\n' };
+        private static readonly char[] NullSeparator = { '\0' };
+        private static readonly string[] ConflictedDiffArgs = { "diff", "--name-only", "--diff-filter=U", "-z" };
+        private static readonly string[] VerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
+
         private readonly GitRepositoryContext _context;
 
         public RemoteOperations Remotes { get; }
@@ -197,7 +202,7 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var refs = new Dictionary<string, ObjectId>(StringComparer.Ordinal);
-            var lines = result.StandardOutput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            var lines = result.StandardOutput.Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
             foreach (var line in lines)
             {
                 var tabIndex = line.IndexOf('\t');
@@ -266,7 +271,7 @@ namespace GitWrapper.Operations
         private async Task<IReadOnlyList<string>> GetConflictedFilesAsync(CancellationToken cancellationToken)
         {
             var diffResult = await _context.RunAsync(
-                new[] { "diff", "--name-only", "--diff-filter=U", "-z" },
+                ConflictedDiffArgs,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -275,13 +280,13 @@ namespace GitWrapper.Operations
                 return Array.Empty<string>();
             }
 
-            return diffResult.StandardOutput.Split(new[] { '\0' }, StringSplitOptions.RemoveEmptyEntries);
+            return diffResult.StandardOutput.Split(NullSeparator, StringSplitOptions.RemoveEmptyEntries);
         }
 
         private async Task<ObjectId?> TryGetHeadIdAsync(CancellationToken cancellationToken)
         {
             var revResult = await _context.RunAsync(
-                new[] { "rev-parse", "--verify", "HEAD" },
+                VerifyHeadArgs,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 

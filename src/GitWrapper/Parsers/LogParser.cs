@@ -12,6 +12,10 @@ namespace GitWrapper.Parsers
     {
         public const string FormatString = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%cn%x1f%ce%x1f%cI%x1f%s%x1f%B";
 
+        private static readonly char[] NullSeparator = { '\0' };
+        private static readonly char[] FieldSeparator = { '\x1f' };
+        private static readonly char[] SpaceSeparator = { ' ' };
+
         public static IReadOnlyList<Commit> Parse(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -19,7 +23,7 @@ namespace GitWrapper.Parsers
                 return Array.Empty<Commit>();
             }
 
-            var records = output.Split(new[] { '\0' }, StringSplitOptions.RemoveEmptyEntries);
+            var records = output.Split(NullSeparator, StringSplitOptions.RemoveEmptyEntries);
             var commits = new List<Commit>(records.Length);
 
             foreach (var record in records)
@@ -30,7 +34,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var fields = trimmedRecord.Split(new[] { '\x1f' }, StringSplitOptions.None);
+                var fields = trimmedRecord.Split(FieldSeparator, StringSplitOptions.None);
                 if (fields.Length < 10)
                 {
                     continue;
@@ -41,7 +45,7 @@ namespace GitWrapper.Parsers
                 var parents = new List<ObjectId>();
                 if (!string.IsNullOrWhiteSpace(fields[1]))
                 {
-                    var parentShas = fields[1].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    var parentShas = fields[1].Split(SpaceSeparator, StringSplitOptions.RemoveEmptyEntries);
                     foreach (var sha in parentShas)
                     {
                         if (ObjectId.TryParse(sha, out var parentId) && parentId != null)

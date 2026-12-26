@@ -15,6 +15,9 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class IndexOperations
     {
+        private static readonly string[] AddAllArgs = { "add", "--all" };
+        private static readonly string[] VerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
+
         private readonly GitRepositoryContext _context;
 
         internal IndexOperations(GitRepositoryContext context)
@@ -109,7 +112,7 @@ namespace GitWrapper.Operations
 
         public Task StageAllAsync(CancellationToken cancellationToken = default)
         {
-            return _context.RunAsync(new[] { "add", "--all" }, cancellationToken: cancellationToken);
+            return _context.RunAsync(AddAllArgs, cancellationToken: cancellationToken);
         }
 
         public void StageAll() => SyncRunner.Run(() => StageAllAsync());
@@ -141,7 +144,7 @@ namespace GitWrapper.Operations
 
             // Check if HEAD exists; on an unborn branch, use `git rm --cached`.
             var headCheck = await _context.RunAsync(
-                new[] { "rev-parse", "--verify", "HEAD" },
+                VerifyHeadArgs,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 

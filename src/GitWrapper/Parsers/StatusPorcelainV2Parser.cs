@@ -10,6 +10,9 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class StatusPorcelainV2Parser
     {
+        private static readonly char[] NullSeparator = { '\0' };
+        private static readonly char[] SpaceSeparator = { ' ' };
+
         public static RepositoryStatus Parse(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -17,7 +20,7 @@ namespace GitWrapper.Parsers
                 return new RepositoryStatus(Array.Empty<StatusEntry>());
             }
 
-            var tokens = output.Split(new[] { '\0' }, StringSplitOptions.None);
+            var tokens = output.Split(NullSeparator, StringSplitOptions.None);
             var entries = new List<StatusEntry>();
 
             string? branchName = null;
@@ -120,7 +123,7 @@ namespace GitWrapper.Parsers
             else if (line.StartsWith("# branch.ab ", StringComparison.Ordinal))
             {
                 var ab = line.Substring("# branch.ab ".Length).Trim();
-                var parts = ab.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                var parts = ab.Split(SpaceSeparator, StringSplitOptions.RemoveEmptyEntries);
                 foreach (var part in parts)
                 {
                     if (part.StartsWith("+", StringComparison.Ordinal) &&

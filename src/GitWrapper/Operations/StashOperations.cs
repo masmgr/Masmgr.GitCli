@@ -14,6 +14,8 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class StashOperations
     {
+        private static readonly string[] StashClearArgs = { "stash", "clear" };
+
         private readonly GitRepositoryContext _context;
 
         internal StashOperations(GitRepositoryContext context)
@@ -115,7 +117,7 @@ namespace GitWrapper.Operations
 
         public Task ClearAsync(CancellationToken cancellationToken = default)
         {
-            return _context.RunAsync(new[] { "stash", "clear" }, cancellationToken: cancellationToken);
+            return _context.RunAsync(StashClearArgs, cancellationToken: cancellationToken);
         }
 
         public void Clear() => SyncRunner.Run(() => ClearAsync());

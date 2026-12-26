@@ -67,8 +67,16 @@ namespace GitWrapper.Models
 
         public bool Equals(ObjectId? other)
         {
-            if (ReferenceEquals(null, other)) return false;
-            if (ReferenceEquals(this, other)) return true;
+            if (ReferenceEquals(null, other))
+            {
+                return false;
+            }
+
+            if (ReferenceEquals(this, other))
+            {
+                return true;
+            }
+
             return string.Equals(Sha, other.Sha, StringComparison.Ordinal);
         }
 

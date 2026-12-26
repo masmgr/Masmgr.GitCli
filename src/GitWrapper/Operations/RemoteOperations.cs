@@ -14,6 +14,8 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class RemoteOperations
     {
+        private static readonly string[] RemoteVerboseArgs = { "remote", "-v" };
+
         private readonly GitRepositoryContext _context;
 
         internal RemoteOperations(GitRepositoryContext context)
@@ -23,7 +25,7 @@ namespace GitWrapper.Operations
 
         public async Task<IReadOnlyList<Remote>> ListAsync(CancellationToken cancellationToken = default)
         {
-            var result = await _context.RunAsync(new[] { "remote", "-v" }, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.RunAsync(RemoteVerboseArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
             return RemoteParser.Parse(result.StandardOutput);
         }
 
