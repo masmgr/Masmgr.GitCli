@@ -14,6 +14,30 @@ namespace GitWrapper.Tests.Execution
     public class CommandArgumentBuilderTests
     {
         [Fact]
+        public async Task Credentials_AreLimitedToRemoteCommands()
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            var creds = new UsernamePasswordCredentials("alice", "secret");
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder, DefaultCredentials = creds });
+            await repo.RetrieveStatusAsync();
+            await repo.Objects.ReadFileBytesAsync("HEAD", "file");
+            await repo.Objects.CopyFileToStreamAsync("HEAD", "file", Stream.Null);
+            await foreach (var _ in repo.Commits.StreamAsync()) { }
+            Assert.All(recorder.Requests, request => Assert.Null(request.Credentials));
+            recorder.Requests.Clear();
+            await repo.Network.FetchAsync();
+            await repo.Network.PushAsync("origin", "--force");
+            await repo.Network.ListReferencesAsync("origin");
+            await repo.Submodules.UpdateAsync();
+            Assert.All(recorder.Requests, request => Assert.Same(creds, request.Credentials));
+            Assert.Equal(new[] { "push", "--", "origin", "--force" }, recorder.Requests[1].Arguments);
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.CheckoutAsync("--force"));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.LookupAsync("--all"));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Branches.AddAsync("-d"));
+        }
+
+        [Fact]
         public async Task CloneAsync_BuildsExpectedArgumentsAndPassesCredentials()
         {
             var recorder = new RecordingGitCommandExecutor();
@@ -67,7 +91,7 @@ namespace GitWrapper.Tests.Execution
 
             var req = Assert.Single(recorder.Requests);
             Assert.Equal(
-                new[] { "fetch", "--prune", "--tags", "--depth=5", "upstream", "refs/heads/main:refs/remotes/upstream/main" },
+                new[] { "fetch", "--prune", "--tags", "--depth=5", "--", "upstream", "refs/heads/main:refs/remotes/upstream/main" },
                 req.Arguments);
 
             recorder.Requests.Clear();
@@ -94,7 +118,7 @@ namespace GitWrapper.Tests.Execution
 
             Assert.True(recorder.Requests.Count >= 1);
             Assert.Equal(
-                new[] { "pull", "--rebase", "--prune", "--ff-only", "origin", "main" },
+                new[] { "pull", "--rebase", "--prune", "--ff-only", "--", "origin", "main" },
                 recorder.Requests[0].Arguments);
         }
 
@@ -116,7 +140,7 @@ namespace GitWrapper.Tests.Execution
                 });
 
             Assert.Equal(
-                new[] { "push", "--force-with-lease", "--set-upstream", "--tags", "origin", "feature/x" },
+                new[] { "push", "--force-with-lease", "--set-upstream", "--tags", "--", "origin", "feature/x" },
                 Assert.Single(recorder.Requests).Arguments);
 
             recorder.Requests.Clear();
@@ -126,7 +150,7 @@ namespace GitWrapper.Tests.Execution
                 new PushOptions { Force = true, Delete = true });
 
             Assert.Equal(
-                new[] { "push", "--force", "--delete", "origin", "old-branch" },
+                new[] { "push", "--force", "--delete", "--", "origin", "old-branch" },
                 Assert.Single(recorder.Requests).Arguments);
         }
 

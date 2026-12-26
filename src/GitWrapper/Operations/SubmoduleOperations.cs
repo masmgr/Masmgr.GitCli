@@ -64,7 +64,7 @@ namespace GitWrapper.Operations
 
             return _context.RunAsync(
                 args,
-                credentials: options.Credentials,
+                credentials: options.Credentials ?? _context.DefaultCredentials,
                 cancellationToken: cancellationToken);
         }
 

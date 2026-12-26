@@ -147,11 +147,19 @@ namespace GitWrapper.Operations
                 args.Add("--author=" + options.AuthorPattern);
             }
 
+            if (!string.IsNullOrWhiteSpace(options.IncludeReachableFrom))
+            {
+                Guard.Operand(options.IncludeReachableFrom, nameof(options.IncludeReachableFrom));
+            }
+            if (!string.IsNullOrWhiteSpace(options.ExcludeReachableFrom))
+            {
+                Guard.Operand(options.ExcludeReachableFrom, nameof(options.ExcludeReachableFrom));
+            }
             AppendRevisionRange(args, options);
 
+            args.Add("--");
             if (options.PathSpec != null && options.PathSpec.Count > 0)
             {
-                args.Add("--");
                 args.AddRange(options.PathSpec);
             }
 
@@ -222,10 +230,10 @@ namespace GitWrapper.Operations
             string revisionSpec,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
 
             var result = await _context.RunAsync(
-                new[] { "log", "-1", "--format=" + LogParser.FormatString, "-z", revisionSpec },
+                new[] { "log", "-1", "--format=" + LogParser.FormatString, "-z", revisionSpec, "--" },
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -249,7 +257,7 @@ namespace GitWrapper.Operations
             string revisionSpec,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
 
             var result = await _context.RunAsync(
                 new[] { "rev-parse", "--verify", revisionSpec + "^{commit}" },

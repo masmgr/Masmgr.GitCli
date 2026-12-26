@@ -44,7 +44,7 @@ namespace GitWrapper.Operations
                 WorkingDirectory,
                 standardInput,
                 environmentVariables,
-                credentials ?? DefaultCredentials,
+                credentials,
                 throwOnNonZeroExitCode,
                 progress: progress);
 
@@ -64,7 +64,7 @@ namespace GitWrapper.Operations
                 WorkingDirectory,
                 standardInput,
                 environmentVariables,
-                credentials ?? DefaultCredentials,
+                credentials,
                 throwOnNonZeroExitCode);
 
             return Executor.ExecuteBinaryAsync(request, cancellationToken);
@@ -79,7 +79,6 @@ namespace GitWrapper.Operations
             var request = new GitCommandRequest(
                 arguments,
                 WorkingDirectory,
-                credentials: DefaultCredentials,
                 throwOnNonZeroExitCode: throwOnNonZeroExitCode);
 
             return Executor.ExecuteToStreamAsync(request, destination, cancellationToken);
@@ -93,7 +92,6 @@ namespace GitWrapper.Operations
             var request = new GitCommandRequest(
                 arguments,
                 WorkingDirectory,
-                credentials: DefaultCredentials,
                 throwOnNonZeroExitCode: throwOnNonZeroExitCode);
 
             return Executor.StreamLinesAsync(request, cancellationToken);

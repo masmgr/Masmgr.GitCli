@@ -66,7 +66,7 @@ namespace GitWrapper.Operations
             args.Add(Path.GetFullPath(worktreePath));
             if (!string.IsNullOrWhiteSpace(committish))
             {
-                args.Add(committish!);
+                args.Add(Guard.Operand(committish, nameof(committish)));
             }
 
             return _context.RunAsync(args, cancellationToken: cancellationToken);

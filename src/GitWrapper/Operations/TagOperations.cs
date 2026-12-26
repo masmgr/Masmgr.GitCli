@@ -39,7 +39,7 @@ namespace GitWrapper.Operations
         /// <summary>Gets a single tag by name, or <see langword="null"/> if not found.</summary>
         public async Task<Tag?> GetAsync(string tagName, CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
+            Guard.Operand(tagName, nameof(tagName), "Tag name cannot be empty.");
 
             var refPattern = tagName.StartsWith("refs/tags/", StringComparison.Ordinal)
                 ? tagName
@@ -62,7 +62,7 @@ namespace GitWrapper.Operations
             TagOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
+            Guard.Operand(tagName, nameof(tagName), "Tag name cannot be empty.");
 
             options ??= new TagOptions();
             var args = new List<string> { "tag" };
@@ -74,7 +74,7 @@ namespace GitWrapper.Operations
             args.Add(tagName);
             if (!string.IsNullOrWhiteSpace(options.Target))
             {
-                args.Add(options.Target!);
+                args.Add(Guard.Operand(options.Target, nameof(options.Target)));
             }
 
             await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -93,7 +93,7 @@ namespace GitWrapper.Operations
             TagOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
+            Guard.Operand(tagName, nameof(tagName), "Tag name cannot be empty.");
             Guard.NotNull(message, nameof(message));
 
             options ??= new TagOptions();
@@ -106,7 +106,7 @@ namespace GitWrapper.Operations
             args.Add(tagName);
             if (!string.IsNullOrWhiteSpace(options.Target))
             {
-                args.Add(options.Target!);
+                args.Add(Guard.Operand(options.Target, nameof(options.Target)));
             }
 
             var env = GitRepositoryContext.BuildSignatureEnv(null, tagger);
@@ -127,7 +127,7 @@ namespace GitWrapper.Operations
         /// <summary>Deletes a local tag (<c>git tag -d</c>).</summary>
         public Task RemoveAsync(string tagName, CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
+            Guard.Operand(tagName, nameof(tagName), "Tag name cannot be empty.");
             return _context.RunAsync(new[] { "tag", "-d", tagName }, cancellationToken: cancellationToken);
         }
 

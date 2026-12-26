@@ -36,7 +36,7 @@ namespace GitWrapper.Operations
             CheckoutOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(branchOrCommit, nameof(branchOrCommit), "Target branch or commit cannot be empty.");
+            Guard.Operand(branchOrCommit, nameof(branchOrCommit), "Target branch or commit cannot be empty.");
 
             options ??= new CheckoutOptions();
             var args = new List<string> { "checkout" };
@@ -52,7 +52,7 @@ namespace GitWrapper.Operations
                 args.Add(branchOrCommit);
                 if (!string.IsNullOrWhiteSpace(options.StartPoint))
                 {
-                    args.Add(options.StartPoint!);
+                    args.Add(Guard.Operand(options.StartPoint, nameof(options.StartPoint)));
                 }
             }
             else
@@ -69,7 +69,7 @@ namespace GitWrapper.Operations
             IEnumerable<string> paths,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(committishOrBranchSpec, nameof(committishOrBranchSpec), "Committish cannot be empty.");
+            Guard.Operand(committishOrBranchSpec, nameof(committishOrBranchSpec), "Committish cannot be empty.");
             Guard.NotNull(paths, nameof(paths));
 
             var pathList = paths.ToList();
@@ -89,7 +89,7 @@ namespace GitWrapper.Operations
             MergeOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(branchOrCommit, nameof(branchOrCommit), "Branch or commit cannot be empty.");
+            Guard.Operand(branchOrCommit, nameof(branchOrCommit), "Branch or commit cannot be empty.");
 
             options ??= new MergeOptions();
             var args = new List<string> { "merge" };
@@ -135,7 +135,7 @@ namespace GitWrapper.Operations
             CherryPickOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(committish, nameof(committish), "Committish cannot be empty.");
+            Guard.Operand(committish, nameof(committish), "Committish cannot be empty.");
 
             options ??= new CherryPickOptions();
             var args = new List<string> { "cherry-pick" };
@@ -177,7 +177,7 @@ namespace GitWrapper.Operations
             RevertOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(committish, nameof(committish), "Committish cannot be empty.");
+            Guard.Operand(committish, nameof(committish), "Committish cannot be empty.");
 
             options ??= new RevertOptions();
             var args = new List<string> { "revert", "--no-edit" };
@@ -218,7 +218,7 @@ namespace GitWrapper.Operations
             RebaseOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(upstream, nameof(upstream), "Upstream branch or commit cannot be empty.");
+            Guard.Operand(upstream, nameof(upstream), "Upstream branch or commit cannot be empty.");
 
             options ??= new RebaseOptions();
             var args = new List<string> { "rebase" };
@@ -278,7 +278,7 @@ namespace GitWrapper.Operations
 
             if (!string.IsNullOrWhiteSpace(options.RevisionSpec))
             {
-                args.Add(options.RevisionSpec!);
+                args.Add(Guard.Operand(options.RevisionSpec, nameof(options.RevisionSpec)));
             }
 
             args.Add("--");
@@ -304,7 +304,7 @@ namespace GitWrapper.Operations
             var args = new List<string> { "reset", modeFlag };
             if (!string.IsNullOrWhiteSpace(committish))
             {
-                args.Add(committish!);
+                args.Add(Guard.Operand(committish, nameof(committish)));
             }
 
             return _context.RunAsync(args, cancellationToken: cancellationToken);

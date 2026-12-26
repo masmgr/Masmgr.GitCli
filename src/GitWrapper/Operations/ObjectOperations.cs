@@ -37,7 +37,7 @@ namespace GitWrapper.Operations
             string filePath,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
             Guard.NotNullOrWhiteSpace(filePath, nameof(filePath), "File path cannot be empty.");
 
             var spec = BuildObjectSpec(revisionSpec, filePath);
@@ -75,7 +75,7 @@ namespace GitWrapper.Operations
             Stream destination,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
             Guard.NotNullOrWhiteSpace(filePath, nameof(filePath), "File path cannot be empty.");
             Guard.NotNull(destination, nameof(destination));
 
@@ -139,7 +139,7 @@ namespace GitWrapper.Operations
             IEnumerable<string> filePaths,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
             Guard.NotNull(filePaths, nameof(filePaths));
 
             var uniquePaths = filePaths
@@ -179,7 +179,7 @@ namespace GitWrapper.Operations
             string? subPath = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
 
             var args = new List<string> { "ls-tree", "-r", "--name-only", "-z", revisionSpec };
             if (!string.IsNullOrWhiteSpace(subPath))
@@ -211,7 +211,7 @@ namespace GitWrapper.Operations
             ArchiveOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
             Guard.NotNullOrWhiteSpace(outputFilePath, nameof(outputFilePath), "Output file path cannot be empty.");
 
             var fullOutputPath = Path.GetFullPath(outputFilePath);

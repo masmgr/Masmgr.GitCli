@@ -12,6 +12,19 @@ namespace GitWrapper.Tests.Integration
     public class ExtendedOperationsIntegrationTests
     {
         [Fact]
+        public async Task RevisionLookup_DoesNotFallBackToAPath()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            File.WriteAllText(Path.Combine(temp.Path, "topic"), "content");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("initial", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+            Assert.Null(await repo.Commits.LookupAsync("topic"));
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.Commits.QueryByAsync(new LogOptions { IncludeReachableFrom = "topic" }));
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.Diff.CompareAsync("topic"));
+        }
+
+        [Fact]
         public async Task CheckoutAndIndex_ProtectUnrelatedFiles()
         {
             using var temp = new TempDirectory();

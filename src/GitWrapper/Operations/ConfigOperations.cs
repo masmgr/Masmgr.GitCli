@@ -27,7 +27,7 @@ namespace GitWrapper.Operations
             ConfigurationLevel? level = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(key, nameof(key), "Configuration key cannot be empty.");
+            Guard.Operand(key, nameof(key), "Configuration key cannot be empty.");
 
             var args = new List<string> { "config" };
             AppendLevelFlag(args, level);
@@ -64,7 +64,7 @@ namespace GitWrapper.Operations
             ConfigurationLevel level = ConfigurationLevel.Local,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(key, nameof(key), "Configuration key cannot be empty.");
+            Guard.Operand(key, nameof(key), "Configuration key cannot be empty.");
             Guard.NotNull(value, nameof(value));
 
             var args = new List<string> { "config" };
@@ -85,7 +85,7 @@ namespace GitWrapper.Operations
             ConfigurationLevel level = ConfigurationLevel.Local,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(key, nameof(key), "Configuration key cannot be empty.");
+            Guard.Operand(key, nameof(key), "Configuration key cannot be empty.");
 
             var args = new List<string> { "config" };
             AppendLevelFlag(args, level);

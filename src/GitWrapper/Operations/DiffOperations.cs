@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
 using GitWrapper.Parsers;
@@ -153,9 +154,9 @@ namespace GitWrapper.Operations
 
             AppendRevisionArguments(args, fromCommittish, toCommittish, options.UseMergeBase);
 
+            args.Add("--");
             if (options.PathSpec != null && options.PathSpec.Count > 0)
             {
-                args.Add("--");
                 args.AddRange(options.PathSpec);
             }
 
@@ -200,6 +201,14 @@ namespace GitWrapper.Operations
             var hasFrom = !string.IsNullOrWhiteSpace(fromCommittish);
             var hasTo = !string.IsNullOrWhiteSpace(toCommittish);
 
+            if (!string.IsNullOrWhiteSpace(fromCommittish))
+            {
+                Guard.Operand(fromCommittish, nameof(fromCommittish));
+            }
+            if (!string.IsNullOrWhiteSpace(toCommittish))
+            {
+                Guard.Operand(toCommittish, nameof(toCommittish));
+            }
             if (useMergeBase && hasFrom && hasTo)
             {
                 args.Add($"{fromCommittish}...{toCommittish}");

@@ -62,6 +62,7 @@ namespace GitWrapper.Operations
             }
             else if (!string.IsNullOrWhiteSpace(remoteName))
             {
+                args.Add("--");
                 args.Add(remoteName!);
                 if (options.RefSpecs != null)
                 {
@@ -71,7 +72,7 @@ namespace GitWrapper.Operations
 
             return _context.RunAsync(
                 args,
-                credentials: options.Credentials,
+                credentials: options.Credentials ?? _context.DefaultCredentials,
                 progress: options.Progress,
                 cancellationToken: cancellationToken);
         }
@@ -105,6 +106,7 @@ namespace GitWrapper.Operations
 
             if (!string.IsNullOrWhiteSpace(remoteName))
             {
+                args.Add("--");
                 args.Add(remoteName!);
                 if (!string.IsNullOrWhiteSpace(branchName))
                 {
@@ -117,7 +119,7 @@ namespace GitWrapper.Operations
             var result = await _context.RunAsync(
                 args,
                 environmentVariables: env.Count > 0 ? env : null,
-                credentials: options.Credentials,
+                credentials: options.Credentials ?? _context.DefaultCredentials,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -175,6 +177,7 @@ namespace GitWrapper.Operations
                 args.Add("--progress");
             }
 
+            args.Add("--");
             args.Add(remoteName);
             if (!string.IsNullOrWhiteSpace(refSpec))
             {
@@ -183,7 +186,7 @@ namespace GitWrapper.Operations
 
             return _context.RunAsync(
                 args,
-                credentials: options.Credentials,
+                credentials: options.Credentials ?? _context.DefaultCredentials,
                 progress: options.Progress,
                 cancellationToken: cancellationToken);
         }
@@ -202,7 +205,7 @@ namespace GitWrapper.Operations
 
             var result = await _context.RunAsync(
                 new[] { "ls-remote", "--", remoteOrUrl },
-                credentials: credentials,
+                credentials: credentials ?? _context.DefaultCredentials,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var refs = new Dictionary<string, ObjectId>(StringComparer.Ordinal);

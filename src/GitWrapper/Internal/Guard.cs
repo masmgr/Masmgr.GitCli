@@ -7,6 +7,17 @@ namespace GitWrapper.Internal
     /// </summary>
     internal static class Guard
     {
+        public static string Operand(string? value, string paramName, string? message = null)
+        {
+            var operand = NotNullOrWhiteSpace(value, paramName, message);
+            if (operand.StartsWith("-", StringComparison.Ordinal) || operand.IndexOf('\0') >= 0)
+            {
+                throw new ArgumentException("Expected a Git operand without a leading dash or NUL.", paramName);
+            }
+
+            return operand;
+        }
+
         public static T NotNull<T>(T value, string paramName)
             where T : class
         {

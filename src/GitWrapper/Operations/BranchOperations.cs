@@ -68,7 +68,7 @@ namespace GitWrapper.Operations
             bool allowOverwrite = false,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(name, nameof(name), "Branch name cannot be empty.");
+            Guard.Operand(name, nameof(name), "Branch name cannot be empty.");
 
             var args = new List<string> { "branch" };
             if (allowOverwrite)
@@ -79,7 +79,7 @@ namespace GitWrapper.Operations
             args.Add(name);
             if (!string.IsNullOrWhiteSpace(committish))
             {
-                args.Add(committish!);
+                args.Add(Guard.Operand(committish, nameof(committish)));
             }
 
             await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -97,7 +97,7 @@ namespace GitWrapper.Operations
             bool force = false,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(name, nameof(name), "Branch name cannot be empty.");
+            Guard.Operand(name, nameof(name), "Branch name cannot be empty.");
 
             return _context.RunAsync(
                 new[] { "branch", force ? "-D" : "-d", name },
@@ -115,8 +115,8 @@ namespace GitWrapper.Operations
             bool allowOverwrite = false,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(currentName, nameof(currentName), "Current branch name cannot be empty.");
-            Guard.NotNullOrWhiteSpace(newName, nameof(newName), "New branch name cannot be empty.");
+            Guard.Operand(currentName, nameof(currentName), "Current branch name cannot be empty.");
+            Guard.Operand(newName, nameof(newName), "New branch name cannot be empty.");
 
             await _context.RunAsync(
                 new[] { "branch", allowOverwrite ? "-M" : "-m", currentName, newName },
@@ -136,7 +136,7 @@ namespace GitWrapper.Operations
             string upstreamBranchName,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(localBranchName, nameof(localBranchName), "Local branch name cannot be empty.");
+            Guard.Operand(localBranchName, nameof(localBranchName), "Local branch name cannot be empty.");
             Guard.NotNullOrWhiteSpace(upstreamBranchName, nameof(upstreamBranchName), "Upstream branch name cannot be empty.");
 
             return _context.RunAsync(
