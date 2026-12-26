@@ -165,29 +165,29 @@ namespace GitWrapper.Parsers
                 return FileStatus.Unaltered;
             }
 
-            var status = FileStatus.Unaltered;
-
-            switch (xy[0])
-            {
-                case 'M': status |= FileStatus.ModifiedInIndex; break;
-                case 'A': status |= FileStatus.NewInIndex; break;
-                case 'D': status |= FileStatus.DeletedFromIndex; break;
-                case 'R': status |= FileStatus.RenamedInIndex; break;
-                case 'C': status |= FileStatus.NewInIndex; break;
-                case 'T': status |= FileStatus.TypeChangeInIndex; break;
-            }
-
-            switch (xy[1])
-            {
-                case 'M': status |= FileStatus.ModifiedInWorkdir; break;
-                case 'A': status |= FileStatus.NewInWorkdir; break;
-                case 'D': status |= FileStatus.DeletedFromWorkdir; break;
-                case 'R': status |= FileStatus.RenamedInWorkdir; break;
-                case 'T': status |= FileStatus.TypeChangeInWorkdir; break;
-            }
-
-            return status;
+            return MapIndexStatus(xy[0]) | MapWorkdirStatus(xy[1]);
         }
+
+        private static FileStatus MapIndexStatus(char code) => code switch
+        {
+            'M' => FileStatus.ModifiedInIndex,
+            'A' => FileStatus.NewInIndex,
+            'D' => FileStatus.DeletedFromIndex,
+            'R' => FileStatus.RenamedInIndex,
+            'C' => FileStatus.NewInIndex,
+            'T' => FileStatus.TypeChangeInIndex,
+            _ => FileStatus.Unaltered
+        };
+
+        private static FileStatus MapWorkdirStatus(char code) => code switch
+        {
+            'M' => FileStatus.ModifiedInWorkdir,
+            'A' => FileStatus.NewInWorkdir,
+            'D' => FileStatus.DeletedFromWorkdir,
+            'R' => FileStatus.RenamedInWorkdir,
+            'T' => FileStatus.TypeChangeInWorkdir,
+            _ => FileStatus.Unaltered
+        };
 
         private struct BranchHeader
         {

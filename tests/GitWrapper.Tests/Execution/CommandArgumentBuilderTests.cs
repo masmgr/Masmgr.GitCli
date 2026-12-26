@@ -145,6 +145,121 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new[] { "version" }, req.Arguments);
         }
 
+        [Fact]
+        public async Task CommitQueryByAsync_BuildsAllLogOptionFlagsAndRanges()
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+
+            var since = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            var until = new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero);
+
+            await repo.Commits.QueryByAsync(new LogOptions
+            {
+                FirstParentOnly = true,
+                Since = since,
+                Until = until,
+                IncludeReachableFrom = "main"
+            });
+
+            var firstArgs = recorder.Requests[0].Arguments;
+            Assert.Contains("--first-parent", firstArgs);
+            Assert.Contains("--since=" + since.ToString("O"), firstArgs);
+            Assert.Contains("--until=" + until.ToString("O"), firstArgs);
+            Assert.Contains("main", firstArgs);
+
+            recorder.Requests.Clear();
+            await repo.Commits.QueryByAsync(new LogOptions { ExcludeReachableFrom = "v1.0.0" });
+            var excludeArgs = Assert.Single(recorder.Requests).Arguments;
+            Assert.Contains("^v1.0.0", excludeArgs);
+            Assert.Contains("HEAD", excludeArgs);
+        }
+
+        [Fact]
+        public async Task SetUpstreamStashClearAndMultiPathStageUnstage_BuildExpectedArguments()
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+
+            await repo.Branches.SetUpstreamAsync("main", "origin/main");
+            Assert.Equal(new[] { "branch", "--set-upstream-to=origin/main", "main" }, recorder.Requests[0].Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Stashes.ClearAsync();
+            Assert.Equal(new[] { "stash", "clear" }, Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.StageAsync(new[] { "a.cs", "b.cs" });
+            Assert.Equal(new[] { "add", "--", "a.cs", "b.cs" }, Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.UnstageAsync(new[] { "a.cs", "b.cs" });
+            Assert.Equal(2, recorder.Requests.Count);
+            Assert.Equal(new[] { "restore", "--staged", "--", "a.cs", "b.cs" }, recorder.Requests[1].Arguments);
+        }
+
+        [Fact]
+        public void SyncWrappers_WireThroughToUnderlyingCommands()
+        {
+            var recorder = new RecordingGitCommandExecutor(stdout: "Already up to date.\n");
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+
+            repo.StageAll();
+            repo.Stage(new[] { "a.txt" });
+            repo.Unstage("a.txt");
+            repo.Unstage(new[] { "a.txt" });
+            repo.Checkout("main");
+            repo.CheckoutPaths("HEAD", new[] { "a.txt" });
+            repo.Merge("feature");
+            repo.AbortMerge();
+            repo.Reset(ResetMode.Soft, "HEAD");
+            repo.ExecuteRaw(new[] { "status" });
+
+            repo.Branches.List();
+            repo.Branches.Get("main");
+            repo.Branches.Remove("old");
+            repo.Branches.SetUpstream("main", "origin/main");
+
+            repo.Commits.QueryBy();
+            repo.Commits.Lookup("HEAD");
+
+            repo.Config.Get("user.name");
+            repo.Config.List();
+            repo.Config.Unset("user.name");
+
+            repo.Diff.Compare();
+            repo.Diff.ComparePatch();
+
+            repo.Index.Remove(new[] { "a.txt" });
+            repo.Index.Move("a.txt", "b.txt");
+
+            repo.Network.Fetch();
+            repo.Network.Pull();
+            repo.Network.Push();
+            repo.Network.ListReferences("origin");
+
+            repo.Remotes.List();
+            repo.Remotes.Get("origin");
+            repo.Remotes.Add("upstream", "https://example.com/u.git");
+            repo.Remotes.UpdateUrl("upstream", "https://example.com/u2.git");
+            repo.Remotes.Remove("upstream");
+
+            repo.Stashes.List();
+            repo.Stashes.Add("wip");
+            repo.Stashes.Apply();
+            repo.Stashes.Pop();
+            repo.Stashes.Remove();
+            repo.Stashes.Clear();
+
+            repo.Tags.List();
+            repo.Tags.Remove("v1.0");
+
+            Assert.True(recorder.Requests.Count >= 35);
+        }
+
         private sealed class RecordingGitCommandExecutor : IGitCommandExecutor
         {
             private readonly int _exitCode;

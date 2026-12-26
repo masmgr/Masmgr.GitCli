@@ -48,6 +48,40 @@ namespace GitWrapper.Tests.Parsers
             Assert.Contains(status.Ignored, e => e.FilePath == "bin/debug.dll");
         }
 
+        [Theory]
+        [InlineData("D.", FileStatus.DeletedFromIndex)]
+        [InlineData("A.", FileStatus.NewInIndex)]
+        [InlineData("C.", FileStatus.NewInIndex)]
+        [InlineData("T.", FileStatus.TypeChangeInIndex)]
+        [InlineData(".D", FileStatus.DeletedFromWorkdir)]
+        [InlineData(".A", FileStatus.NewInWorkdir)]
+        [InlineData(".R", FileStatus.RenamedInWorkdir)]
+        [InlineData(".T", FileStatus.TypeChangeInWorkdir)]
+        [InlineData("MD", FileStatus.ModifiedInIndex | FileStatus.DeletedFromWorkdir)]
+        public void StatusPorcelainV2Parser_MapsAllIndexAndWorkdirCodes(string xy, FileStatus expected)
+        {
+            var output = $"1 {xy} N... 100644 100644 100644 {Sha1A} {Sha1B} target.txt\0";
+            var status = StatusPorcelainV2Parser.Parse(output);
+
+            var entry = Assert.Single(status);
+            Assert.Equal(expected, entry.State);
+
+            if ((expected & FileStatus.DeletedFromIndex) != 0)
+            {
+                Assert.Single(status.Removed);
+            }
+
+            if ((expected & FileStatus.DeletedFromWorkdir) != 0)
+            {
+                Assert.Single(status.Missing);
+            }
+
+            if ((expected & FileStatus.RenamedInWorkdir) != 0)
+            {
+                Assert.Single(status.RenamedInWorkDir);
+            }
+        }
+
         [Fact]
         public void LogParser_ParsesMultilineMessagesAndMergeCommits()
         {

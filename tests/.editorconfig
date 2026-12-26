@@ -11,3 +11,7 @@ dotnet_diagnostic.CA1307.severity = none
 dotnet_diagnostic.CA1310.severity = none
 dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1031.severity = none
+# Integration tests legitimately touch many types and scenarios in one method
+dotnet_diagnostic.CA1502.severity = none
+dotnet_diagnostic.CA1506.severity = none
+

@@ -153,5 +153,31 @@ namespace GitWrapper.Tests.Execution
             Assert.DoesNotContain("alice", display);
             Assert.Contains("https://***@github.com/org/repo.git", display);
         }
+
+        [Fact]
+        public void UsernamePasswordCredentials_AppliesAskPassScopeAndCleansUp()
+        {
+            var creds = new UsernamePasswordCredentials("alice", "s3cr3t");
+            var env = new Dictionary<string, string?>();
+            string? scriptPath;
+
+            using (var scope = creds.ApplyToEnvironment(env))
+            {
+                Assert.NotNull(scope);
+                scriptPath = env["GIT_ASKPASS"];
+                Assert.NotNull(scriptPath);
+                Assert.True(File.Exists(scriptPath));
+            }
+
+            Assert.False(File.Exists(scriptPath));
+        }
+
+        [Fact]
+        public void GitExecutableResolver_ReturnsExplicitPathWhenFileExists()
+        {
+            var resolvedDefault = GitExecutableResolver.Resolve();
+            var resolvedExplicit = GitExecutableResolver.Resolve(resolvedDefault);
+            Assert.Equal(resolvedDefault, resolvedExplicit);
+        }
     }
 }

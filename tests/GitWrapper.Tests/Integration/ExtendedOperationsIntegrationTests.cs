@@ -258,6 +258,11 @@ namespace GitWrapper.Tests.Integration
             await repo.Stashes.RemoveAsync(0);
             Assert.Empty(await repo.Stashes.ListAsync());
 
+            File.WriteAllText(Path.Combine(temp.Path, "clear-me.txt"), "c\n");
+            await repo.Stashes.AddAsync("to clear", new StashOptions { IncludeUntracked = true });
+            await repo.Stashes.ClearAsync();
+            Assert.Empty(await repo.Stashes.ListAsync());
+
             // Config: ListAsync and idempotent UnsetAsync on missing key
             await repo.Config.SetAsync("gitwrapper.test", "ok", ConfigurationLevel.Local);
             var localConfigs = await repo.Config.ListAsync(ConfigurationLevel.Local);

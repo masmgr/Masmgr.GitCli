@@ -73,7 +73,29 @@ namespace GitWrapper.Operations
             LogOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            options ??= new LogOptions();
+            var args = BuildLogArgs(options ?? new LogOptions());
+
+            var result = await _context.RunAsync(
+                args,
+                throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            // An unborn repository has no commits yet; return empty list cleanly.
+            if (!result.IsSuccess)
+            {
+                if (result.StandardError.IndexOf("does not have any commits yet", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return Array.Empty<Commit>();
+                }
+
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
+            }
+
+            return LogParser.Parse(result.StandardOutput);
+        }
+
+        private static List<string> BuildLogArgs(LogOptions options)
+        {
             var args = new List<string>
             {
                 "log",
@@ -111,6 +133,19 @@ namespace GitWrapper.Operations
                 args.Add("--author=" + options.AuthorPattern);
             }
 
+            AppendRevisionRange(args, options);
+
+            if (options.PathSpec != null && options.PathSpec.Count > 0)
+            {
+                args.Add("--");
+                args.AddRange(options.PathSpec);
+            }
+
+            return args;
+        }
+
+        private static void AppendRevisionRange(List<string> args, LogOptions options)
+        {
             if (!string.IsNullOrWhiteSpace(options.ExcludeReachableFrom) &&
                 !string.IsNullOrWhiteSpace(options.IncludeReachableFrom))
             {
@@ -125,30 +160,6 @@ namespace GitWrapper.Operations
                 args.Add("^" + options.ExcludeReachableFrom);
                 args.Add("HEAD");
             }
-
-            if (options.PathSpec != null && options.PathSpec.Count > 0)
-            {
-                args.Add("--");
-                args.AddRange(options.PathSpec);
-            }
-
-            var result = await _context.RunAsync(
-                args,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            // An unborn repository has no commits yet; return empty list cleanly.
-            if (!result.IsSuccess)
-            {
-                if (result.StandardError.IndexOf("does not have any commits yet", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return Array.Empty<Commit>();
-                }
-
-                throw GitRepositoryContext.CreateClassifiedException(result, args);
-            }
-
-            return LogParser.Parse(result.StandardOutput);
         }
 
         public IReadOnlyList<Commit> QueryBy(LogOptions? options = null) =>

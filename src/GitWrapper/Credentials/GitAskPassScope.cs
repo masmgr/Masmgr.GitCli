@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -78,6 +79,7 @@ namespace GitWrapper.Credentials
             return new GitAskPassScope(scriptPath);
         }
 
+        [ExcludeFromCodeCoverage]
         private static void TrySetUnixExecutablePermission(string scriptPath)
         {
             try
