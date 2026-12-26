@@ -92,60 +92,56 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var canonicalName = fields[0];
-                var friendlyName = fields[1];
-                var objectType = fields[2];
-                var objectName = fields[3];
-                var peeledObjectName = fields[4];
-                var taggerName = fields[5];
-                var taggerEmail = fields[6].Trim().Trim('<', '>');
-                var taggerDateStr = fields[7];
-                var contents = fields[8].TrimEnd('\r', '\n');
+                var tag = string.Equals(fields[2], "tag", StringComparison.Ordinal)
+                    ? ParseAnnotatedTag(fields)
+                    : ParseLightweightTag(fields);
 
-                var isAnnotated = string.Equals(objectType, "tag", StringComparison.Ordinal);
-
-                if (isAnnotated)
+                if (tag != null)
                 {
-                    if (!ObjectId.TryParse(objectName, out var tagObjectId) || tagObjectId == null)
-                    {
-                        continue;
-                    }
-
-                    var targetId = ObjectId.TryParse(peeledObjectName, out var peeled) && peeled != null
-                        ? peeled
-                        : tagObjectId;
-
-                    Signature? tagger = null;
-                    if (!string.IsNullOrEmpty(taggerName) || !string.IsNullOrEmpty(taggerEmail))
-                    {
-                        tagger = new Signature(taggerName, taggerEmail, ParserPrimitives.ParseIsoDateOrDefault(taggerDateStr));
-                    }
-
-                    tags.Add(new Tag(
-                        friendlyName,
-                        canonicalName,
-                        targetId,
-                        isAnnotated: true,
-                        tagObjectId: tagObjectId,
-                        annotationMessage: contents,
-                        tagger: tagger));
-                }
-                else
-                {
-                    if (!ObjectId.TryParse(objectName, out var targetId) || targetId == null)
-                    {
-                        continue;
-                    }
-
-                    tags.Add(new Tag(
-                        friendlyName,
-                        canonicalName,
-                        targetId,
-                        isAnnotated: false));
+                    tags.Add(tag);
                 }
             }
 
             return tags;
+        }
+
+        private static Tag? ParseAnnotatedTag(string[] fields)
+        {
+            if (!ObjectId.TryParse(fields[3], out var tagObjectId) || tagObjectId == null)
+            {
+                return null;
+            }
+
+            var targetId = ObjectId.TryParse(fields[4], out var peeled) && peeled != null
+                ? peeled
+                : tagObjectId;
+
+            var taggerName = fields[5];
+            var taggerEmail = fields[6].Trim().Trim('<', '>');
+            Signature? tagger = null;
+            if (!string.IsNullOrEmpty(taggerName) || !string.IsNullOrEmpty(taggerEmail))
+            {
+                tagger = new Signature(taggerName, taggerEmail, ParserPrimitives.ParseIsoDateOrDefault(fields[7]));
+            }
+
+            return new Tag(
+                fields[1],
+                fields[0],
+                targetId,
+                isAnnotated: true,
+                tagObjectId: tagObjectId,
+                annotationMessage: fields[8].TrimEnd('\r', '\n'),
+                tagger: tagger);
+        }
+
+        private static Tag? ParseLightweightTag(string[] fields)
+        {
+            if (!ObjectId.TryParse(fields[3], out var targetId) || targetId == null)
+            {
+                return null;
+            }
+
+            return new Tag(fields[1], fields[0], targetId, isAnnotated: false);
         }
 
         private static void ParseAheadBehind(string trackInfo, out int? ahead, out int? behind)

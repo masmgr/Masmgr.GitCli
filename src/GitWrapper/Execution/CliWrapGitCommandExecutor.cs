@@ -56,12 +56,7 @@ namespace GitWrapper.Execution
 
                     if (request.ThrowOnNonZeroExitCode && !result.IsSuccess)
                     {
-                        var commandDisplay = GitCommandSanitizer.FormatCommandForDisplay(request.Arguments);
-                        throw GitExceptionClassifier.Classify(
-                            result.ExitCode,
-                            GitCommandSanitizer.SanitizeText(result.StandardOutput),
-                            GitCommandSanitizer.SanitizeText(result.StandardError),
-                            commandDisplay);
+                        ThrowClassifiedFailure(result.ExitCode, result.StandardOutput, result.StandardError, request.Arguments);
                     }
 
                     return result;
@@ -99,17 +94,25 @@ namespace GitWrapper.Execution
 
                     if (request.ThrowOnNonZeroExitCode && !result.IsSuccess)
                     {
-                        var commandDisplay = GitCommandSanitizer.FormatCommandForDisplay(request.Arguments);
-                        throw GitExceptionClassifier.Classify(
-                            result.ExitCode,
-                            string.Empty,
-                            GitCommandSanitizer.SanitizeText(result.StandardError),
-                            commandDisplay);
+                        ThrowClassifiedFailure(result.ExitCode, string.Empty, result.StandardError, request.Arguments);
                     }
 
                     return result;
                 },
                 cancellationToken).ConfigureAwait(false);
+        }
+
+        private static void ThrowClassifiedFailure(
+            int exitCode,
+            string standardOutput,
+            string standardError,
+            IReadOnlyList<string> arguments)
+        {
+            throw GitExceptionClassifier.Classify(
+                exitCode,
+                GitCommandSanitizer.SanitizeText(standardOutput),
+                GitCommandSanitizer.SanitizeText(standardError),
+                GitCommandSanitizer.FormatCommandForDisplay(arguments));
         }
 
         private static Dictionary<string, string?> BuildEnvironment(GitCommandRequest request)

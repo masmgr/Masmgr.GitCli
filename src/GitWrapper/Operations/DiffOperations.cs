@@ -159,6 +159,15 @@ namespace GitWrapper.Operations
 
         private static void AppendRenameDetectionFlags(List<string> args, DiffOptions options)
         {
+            if (options.RenameSimilarityThreshold.HasValue &&
+                (options.RenameSimilarityThreshold.Value < 1 || options.RenameSimilarityThreshold.Value > 100))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(options),
+                    options.RenameSimilarityThreshold.Value,
+                    "RenameSimilarityThreshold must be between 1 and 100.");
+            }
+
             switch (options.RenameDetection)
             {
                 case RenameDetectionMode.Disabled:

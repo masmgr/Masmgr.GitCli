@@ -25,27 +25,11 @@ namespace GitWrapper.Parsers
             for (var i = 0; i < requestedKeys.Count; i++)
             {
                 var key = requestedKeys[i];
-                if (offset >= rawOutput.Length)
-                {
-                    results[key] = null;
-                    continue;
-                }
-
-                var newlineIndex = Array.IndexOf(rawOutput, (byte)'\n', offset);
-                if (newlineIndex < 0)
+                if (!TryReadHeaderLine(rawOutput, ref offset, out var headerLine))
                 {
                     results[key] = null;
                     break;
                 }
-
-                var headerLength = newlineIndex - offset;
-                if (headerLength > 0 && rawOutput[newlineIndex - 1] == (byte)'\r')
-                {
-                    headerLength--;
-                }
-
-                var headerLine = Encoding.UTF8.GetString(rawOutput, offset, headerLength);
-                offset = newlineIndex + 1;
 
                 if (!TryParseObjectSize(headerLine, out var size))
                 {
@@ -53,25 +37,62 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                if (size < 0 || offset > rawOutput.Length - size)
+                if (!TryReadPayload(rawOutput, ref offset, size, out var payload))
                 {
                     results[key] = null;
                     break;
                 }
 
-                var data = new byte[size];
-                Buffer.BlockCopy(rawOutput, offset, data, 0, size);
-                results[key] = data;
-
-                offset += size;
-                // Consume trailing LF separator emitted by git cat-file --batch after each object payload.
-                if (offset < rawOutput.Length && rawOutput[offset] == (byte)'\n')
-                {
-                    offset++;
-                }
+                results[key] = payload;
             }
 
             return results;
+        }
+
+        private static bool TryReadHeaderLine(byte[] buffer, ref int offset, out string headerLine)
+        {
+            headerLine = string.Empty;
+            if (offset >= buffer.Length)
+            {
+                return false;
+            }
+
+            var newlineIndex = Array.IndexOf(buffer, (byte)'\n', offset);
+            if (newlineIndex < 0)
+            {
+                return false;
+            }
+
+            var headerLength = newlineIndex - offset;
+            if (headerLength > 0 && buffer[newlineIndex - 1] == (byte)'\r')
+            {
+                headerLength--;
+            }
+
+            headerLine = Encoding.UTF8.GetString(buffer, offset, headerLength);
+            offset = newlineIndex + 1;
+            return true;
+        }
+
+        private static bool TryReadPayload(byte[] buffer, ref int offset, int size, out byte[] payload)
+        {
+            payload = Array.Empty<byte>();
+            if (size < 0 || offset > buffer.Length - size)
+            {
+                return false;
+            }
+
+            payload = new byte[size];
+            Buffer.BlockCopy(buffer, offset, payload, 0, size);
+            offset += size;
+
+            // Consume trailing LF separator emitted by git cat-file --batch after each object payload.
+            if (offset < buffer.Length && buffer[offset] == (byte)'\n')
+            {
+                offset++;
+            }
+
+            return true;
         }
 
         private static bool TryParseObjectSize(string headerLine, out int size)
@@ -86,13 +107,8 @@ namespace GitWrapper.Parsers
 
             // Format: "<oid> <type> <size>"
             var lastSpace = headerLine.LastIndexOf(' ');
-            if (lastSpace <= 0 || lastSpace + 1 >= headerLine.Length)
-            {
-                return false;
-            }
-
             var firstSpace = headerLine.IndexOf(' ');
-            if (firstSpace <= 0 || firstSpace == lastSpace)
+            if (firstSpace <= 0 || lastSpace <= firstSpace || lastSpace + 1 >= headerLine.Length)
             {
                 return false;
             }

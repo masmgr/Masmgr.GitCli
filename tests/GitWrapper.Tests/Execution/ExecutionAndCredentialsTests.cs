@@ -179,5 +179,15 @@ namespace GitWrapper.Tests.Execution
             var resolvedExplicit = GitExecutableResolver.Resolve(resolvedDefault);
             Assert.Equal(resolvedDefault, resolvedExplicit);
         }
+
+        [Fact]
+        public async Task CliWrapGitCommandExecutor_ExecuteBinaryAsync_ThrowsClassifiedExceptionOnFailure()
+        {
+            using var temp = new Integration.TempDirectory();
+            var executor = new CliWrapGitCommandExecutor();
+
+            await Assert.ThrowsAsync<RepositoryNotFoundException>(() =>
+                executor.ExecuteBinaryAsync(new GitCommandRequest(new[] { "cat-file", "blob", "HEAD:missing" }, temp.Path)));
+        }
     }
 }

@@ -88,11 +88,61 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal("タグ間の日本語コンテンツ\n2行目", Encoding.UTF8.GetString(batchData["日本語.txt"]!));
             Assert.Null(batchData["does-not-exist.txt"]);
 
-            // Tree listing
+            // Tree listing (full, subPath filter, and non-existent subPath)
             var treeFiles = await repo.Objects.ListTreeAsync("v2.0");
             Assert.Contains("keep.txt", treeFiles);
             Assert.Contains("日本語.txt", treeFiles);
             Assert.DoesNotContain("original.txt", treeFiles);
+
+            // Missing file text read & custom encoding (UTF-16)
+            Assert.Null(await repo.Objects.ReadFileTextAsync("v1.0", "日本語.txt"));
+
+            var subDir = Path.Combine(temp.Path, "sub");
+            Directory.CreateDirectory(subDir);
+            File.WriteAllText(Path.Combine(subDir, "utf16.txt"), "UTF16日本語", Encoding.Unicode);
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Add utf16 in sub", sig, sig);
+
+            var subTree = await repo.Objects.ListTreeAsync("HEAD", "sub");
+            Assert.Equal(new[] { "sub/utf16.txt" }, subTree);
+            Assert.Empty(await repo.Objects.ListTreeAsync("HEAD", "no-such-dir"));
+
+            var utf16Text = await repo.Objects.ReadFileTextAsync("HEAD", "sub/utf16.txt", Encoding.Unicode);
+            Assert.Equal("UTF16日本語", utf16Text);
+        }
+
+        [Fact]
+        public async Task Diff_UseMergeBase_ThreeDotDiffVsTwoDotDiff()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+
+            File.WriteAllText(Path.Combine(temp.Path, "base.txt"), "base\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Base", sig, sig);
+
+            await repo.Branches.AddAsync("feature");
+
+            // Commit on main only
+            File.WriteAllText(Path.Combine(temp.Path, "main-only.txt"), "main\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Main commit", sig, sig);
+
+            // Commit on feature only
+            await repo.CheckoutAsync("feature");
+            File.WriteAllText(Path.Combine(temp.Path, "feature-only.txt"), "feature\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Feature commit", sig, sig);
+
+            // 2-dot diff (main..feature): includes both main-only.txt and feature-only.txt
+            var twoDot = await repo.Diff.CompareFileNamesAsync("main", "feature", new DiffOptions { UseMergeBase = false });
+            Assert.Contains("main-only.txt", twoDot);
+            Assert.Contains("feature-only.txt", twoDot);
+
+            // 3-dot diff (main...feature): changes introduced on feature since merge-base only
+            var threeDot = await repo.Diff.CompareFileNamesAsync("main", "feature", new DiffOptions { UseMergeBase = true });
+            Assert.Equal(new[] { "feature-only.txt" }, threeDot);
         }
 
         [Fact]

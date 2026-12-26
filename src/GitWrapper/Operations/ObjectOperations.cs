@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -39,8 +40,9 @@ namespace GitWrapper.Operations
             Guard.NotNullOrWhiteSpace(filePath, nameof(filePath), "File path cannot be empty.");
 
             var spec = BuildObjectSpec(revisionSpec, filePath);
+            var args = new[] { "cat-file", "blob", spec };
             var result = await _context.RunBinaryAsync(
-                new[] { "cat-file", "blob", spec },
+                args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -51,11 +53,7 @@ namespace GitWrapper.Operations
                     return null;
                 }
 
-                throw Exceptions.GitExceptionClassifier.Classify(
-                    result.ExitCode,
-                    string.Empty,
-                    GitCommandSanitizer.SanitizeText(result.StandardError),
-                    GitCommandSanitizer.FormatCommandForDisplay(new[] { "cat-file", "blob", spec }));
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
             return result.StandardOutput;
@@ -80,7 +78,9 @@ namespace GitWrapper.Operations
                 return null;
             }
 
-            return (encoding ?? DefaultUtf8).GetString(bytes);
+            using var stream = new MemoryStream(bytes, writable: false);
+            using var reader = new StreamReader(stream, encoding ?? DefaultUtf8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
         }
 
         public string? ReadFileText(string revisionSpec, string filePath, Encoding? encoding = null) =>

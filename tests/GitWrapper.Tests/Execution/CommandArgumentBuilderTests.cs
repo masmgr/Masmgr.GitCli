@@ -309,6 +309,46 @@ namespace GitWrapper.Tests.Execution
                 RenameSimilarityThreshold = 60
             });
             Assert.Contains("-C60%", Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameDetection = RenameDetectionMode.Renames });
+            Assert.Contains("-M", Assert.Single(recorder.Requests).Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameDetection = RenameDetectionMode.Copies });
+            Assert.Contains("-C", Assert.Single(recorder.Requests).Arguments);
+
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameSimilarityThreshold = 0 }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameSimilarityThreshold = 101 }));
+        }
+
+        [Fact]
+        public async Task ReadFilesBatchAsync_EmptyInput_SkipsProcessExecution()
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+
+            var result = await repo.Objects.ReadFilesBatchAsync("HEAD", Array.Empty<string>());
+
+            Assert.Empty(result);
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task MaintenanceFsckAsync_NonZeroExit_ReturnsUnhealthyResultWithFindings()
+        {
+            var recorder = new RecordingGitCommandExecutor(exitCode: 1, stdout: "", stderr: "missing blob abcdef\ndangling commit 123456\n");
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+
+            var fsck = await repo.Maintenance.FsckAsync();
+
+            Assert.False(fsck.IsHealthy);
+            Assert.Equal(2, fsck.Findings.Count);
+            Assert.Contains("missing blob abcdef", fsck.Findings);
         }
 
         [Fact]

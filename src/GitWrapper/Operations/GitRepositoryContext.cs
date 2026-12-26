@@ -76,6 +76,15 @@ namespace GitWrapper.Operations
                 GitCommandSanitizer.FormatCommandForDisplay(arguments));
         }
 
+        public static GitException CreateClassifiedException(GitBinaryCommandResult result, IReadOnlyList<string> arguments)
+        {
+            return GitExceptionClassifier.Classify(
+                result.ExitCode,
+                string.Empty,
+                GitCommandSanitizer.SanitizeText(result.StandardError),
+                GitCommandSanitizer.FormatCommandForDisplay(arguments));
+        }
+
         public static void AppendFastForwardStrategy(List<string> args, FastForwardStrategy strategy)
         {
             switch (strategy)
