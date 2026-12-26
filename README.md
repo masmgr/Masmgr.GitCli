@@ -4,7 +4,7 @@ A `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Gi
 
 ## Key Features
 
-- **Broad Target Compatibility**: Targets `netstandard2.0` so it runs seamlessly on `.NET Framework 4.8` as well as `.NET 6 / 8 / 9 / 10+`.
+- **Broad Target Compatibility**: Multi-targets `netstandard2.0` and `net10.0` (LTS) so it runs seamlessly on `.NET Framework 4.8` as well as `.NET 10+`.
 - **Async-First with Safe Sync Wrappers**: Every operation provides an `*Async(..., CancellationToken)` method alongside a synchronous counterpart executed through a deadlock-safe runner (`SynchronizationContext`-aware for WPF / WinForms / ASP.NET Classic).
 - **LibGit2Sharp-Inspired API**: Familiar domain models (`Commit`, `Branch`, `Tag`, `Signature`, `ObjectId`, `RepositoryStatus`, `FileStatus`, `MergeResult`, `PatchStats`) and repository facades.
 - **High-Performance Diff & Batch Blob Reading**:
@@ -21,7 +21,7 @@ A `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Gi
 - **Git CLI**: Git **2.23+** available on `PATH` (or explicitly configured via `GitRepositoryOptions.GitExecutablePath`).
   - `Maintenance.WriteCommitGraphAsync()` (`--changed-paths`) requires **Git 2.27+**.
   - `RepackOptions.Geometric` (`--geometric=2`) requires **Git 2.31+**.
-- **Runtime**: `.NET Framework 4.8+` or `.NET Core 2.0+` / `.NET 6+`.
+- **Runtime**: `.NET 10+` (LTS) or `.NET Framework 4.8+` (via `netstandard2.0`).
 
 ## Quick Start
 

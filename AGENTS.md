@@ -6,8 +6,8 @@ Guidelines for AI coding agents and contributors working on **GitWrapper**.
 
 `GitWrapper` is a `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Git CLI, powered by `CliWrap` and designed as a replacement for `LibGit2Sharp`.
 
-- **Library**: `src/GitWrapper/GitWrapper.csproj` — targets `netstandard2.0` (only runtime dependency: `CliWrap`).
-- **Tests**: `tests/GitWrapper.Tests/GitWrapper.Tests.csproj` — multi-targets `net8.0;net48` (using `Microsoft.NETFramework.ReferenceAssemblies.net48`, `xUnit`, `FsCheck.Xunit`, and `coverlet.collector`).
+- **Library**: `src/GitWrapper/GitWrapper.csproj` — multi-targets `netstandard2.0;net10.0` (only runtime dependency: `CliWrap`, plus `Microsoft.Bcl.AsyncInterfaces` on `netstandard2.0`).
+- **Tests**: `tests/GitWrapper.Tests/GitWrapper.Tests.csproj` — multi-targets `net10.0;net48` (using `Microsoft.NETFramework.ReferenceAssemblies.net48`, `xUnit`, `FsCheck.Xunit`, and `coverlet.collector`).
 - **Minimum Git CLI**: Git **2.23+** (Git **2.27+** for `commit-graph --changed-paths`; Git **2.31+** for `repack --geometric`).
 
 ## Repository Structure
