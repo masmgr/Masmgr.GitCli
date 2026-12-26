@@ -11,7 +11,7 @@ namespace GitWrapper.Options
         /// <summary>Gets or sets a value indicating whether to create a bare repository (<c>--bare</c>).</summary>
         public bool IsBare { get; set; }
 
-        /// <summary>Gets or sets an optional initial branch name (<c>--initial-branch</c>).</summary>
+        /// <summary>Gets or sets an optional initial branch name (<c>--initial-branch</c>, Git 2.28 or later).</summary>
         public string? InitialBranchName { get; set; }
     }
 

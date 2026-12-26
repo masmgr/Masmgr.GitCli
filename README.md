@@ -20,6 +20,7 @@ A `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Gi
 
 - **Git CLI**: Git **2.23+** available on `PATH` (or explicitly configured via `GitRepositoryOptions.GitExecutablePath`).
   - `Maintenance.WriteCommitGraphAsync()` (`--changed-paths`) requires **Git 2.27+**.
+  - `InitOptions.InitialBranchName` (`--initial-branch`) requires **Git 2.28+**. Omit this option on older versions.
   - `RepackOptions.Geometric` (`--geometric=2`) requires **Git 2.31+**.
 - **Runtime**: `.NET 10+` (LTS) or `.NET Framework 4.8+` (via `netstandard2.0`).
 

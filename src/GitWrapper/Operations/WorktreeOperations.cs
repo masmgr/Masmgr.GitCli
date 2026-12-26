@@ -113,6 +113,8 @@ namespace GitWrapper.Operations
 
             args.Add(branchOrCommit);
 
+            var previousHead = await MergeResultInterpreter.ResolveAsync(_context, "HEAD", cancellationToken).ConfigureAwait(false);
+            var target = await MergeResultInterpreter.ResolveAsync(_context, branchOrCommit, cancellationToken).ConfigureAwait(false);
             var env = GitRepositoryContext.BuildSignatureEnv(merger, merger);
 
             var result = await _context.RunAsync(
@@ -122,7 +124,7 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await MergeResultInterpreter
-                .InterpretAsync(_context, result, args, cancellationToken)
+                .InterpretAsync(_context, result, args, cancellationToken, previousHead, target)
                 .ConfigureAwait(false);
         }
 
@@ -235,6 +237,7 @@ namespace GitWrapper.Operations
             }
 
             args.Add(upstream);
+            var previousHead = await MergeResultInterpreter.ResolveAsync(_context, "HEAD", cancellationToken).ConfigureAwait(false);
 
             var result = await _context.RunAsync(
                 args,
@@ -242,7 +245,7 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await MergeResultInterpreter
-                .InterpretAsync(_context, result, args, cancellationToken)
+                .InterpretAsync(_context, result, args, cancellationToken, previousHead)
                 .ConfigureAwait(false);
         }
 

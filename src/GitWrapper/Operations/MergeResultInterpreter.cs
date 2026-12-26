@@ -14,13 +14,14 @@ namespace GitWrapper.Operations
     internal static class MergeResultInterpreter
     {
         private static readonly string[] ConflictedDiffArgs = { "diff", "--name-only", "--diff-filter=U", "-z" };
-        private static readonly string[] VerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
 
         public static async Task<MergeResult> InterpretAsync(
             GitRepositoryContext context,
             GitCommandResult result,
             IReadOnlyList<string> args,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            ObjectId? previousHead = null,
+            ObjectId? target = null)
         {
             var combined = string.IsNullOrWhiteSpace(result.StandardError)
                 ? result.StandardOutput
@@ -29,8 +30,7 @@ namespace GitWrapper.Operations
             if (!result.IsSuccess)
             {
                 var conflicts = await GetConflictedFilesAsync(context, cancellationToken).ConfigureAwait(false);
-                if (conflicts.Count > 0 ||
-                    combined.IndexOf("CONFLICT (", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (conflicts.Count > 0)
                 {
                     return new MergeResult(MergeStatus.Conflicts, null, conflicts, combined);
                 }
@@ -38,20 +38,49 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
-            var headId = await TryGetHeadIdAsync(context, cancellationToken).ConfigureAwait(false);
-
-            if (combined.IndexOf("Already up to date", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                combined.IndexOf("Already up-to-date", StringComparison.OrdinalIgnoreCase) >= 0)
+            var head = await ResolveAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
+            var status = MergeStatus.NonFastForward;
+            if (args[0] == "merge" || args[0] == "pull")
             {
-                return new MergeResult(MergeStatus.UpToDate, headId, null, combined);
+                if (args[0] == "pull")
+                {
+                    target = await ResolveAsync(context, "FETCH_HEAD", cancellationToken).ConfigureAwait(false);
+                }
+
+                status = await ClassifyMergeAsync(context, previousHead, head, target, cancellationToken).ConfigureAwait(false);
+            }
+            else if (args[0] == "rebase" && head != null && previousHead == head)
+            {
+                status = MergeStatus.UpToDate;
             }
 
-            if (combined.IndexOf("Fast-forward", StringComparison.OrdinalIgnoreCase) >= 0)
+            return new MergeResult(status, head, null, combined);
+        }
+
+        private static async Task<MergeStatus> ClassifyMergeAsync(
+            GitRepositoryContext context, ObjectId? before, ObjectId? after, ObjectId? target,
+            CancellationToken cancellationToken)
+        {
+            if (after == null || target == null)
             {
-                return new MergeResult(MergeStatus.FastForward, headId, null, combined);
+                return MergeStatus.NonFastForward;
             }
 
-            return new MergeResult(MergeStatus.NonFastForward, headId, null, combined);
+            if (before != after)
+            {
+                return after == target ? MergeStatus.FastForward : MergeStatus.NonFastForward;
+            }
+
+            // A squash or a pending --no-commit merge can leave HEAD unchanged.
+            var args = new[] { "merge-base", "--is-ancestor", target.Sha, after.Sha };
+            var result = await context.RunAsync(args, throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (result.ExitCode > 1)
+            {
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
+            }
+
+            return result.IsSuccess ? MergeStatus.UpToDate : MergeStatus.NonFastForward;
         }
 
         private static async Task<IReadOnlyList<string>> GetConflictedFilesAsync(
@@ -71,12 +100,12 @@ namespace GitWrapper.Operations
             return diffResult.StandardOutput.Split(ParserPrimitives.NullSeparator, StringSplitOptions.RemoveEmptyEntries);
         }
 
-        private static async Task<ObjectId?> TryGetHeadIdAsync(
-            GitRepositoryContext context,
+        public static async Task<ObjectId?> ResolveAsync(
+            GitRepositoryContext context, string revision,
             CancellationToken cancellationToken)
         {
             var revResult = await context.RunAsync(
-                VerifyHeadArgs,
+                new[] { "rev-parse", "--verify", revision + "^{commit}" },
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 

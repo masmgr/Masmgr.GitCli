@@ -94,20 +94,29 @@ namespace GitWrapper.Parsers
 
         private static DateTimeOffset FromUnixAndTz(long unixSeconds, string? tz)
         {
+            if (unixSeconds < DateTimeOffset.MinValue.ToUnixTimeSeconds() ||
+                unixSeconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+            {
+                return DateTimeOffset.MinValue;
+            }
+
+            var utc = DateTimeOffset.FromUnixTimeSeconds(unixSeconds);
             var offset = ParseTimezoneOffset(tz);
-            return DateTimeOffset.FromUnixTimeSeconds(unixSeconds).ToOffset(offset);
+            var localTicks = utc.Ticks + offset.Ticks;
+            return localTicks < 0 || localTicks > DateTime.MaxValue.Ticks ? utc : utc.ToOffset(offset);
         }
 
         private static TimeSpan ParseTimezoneOffset(string? tz)
         {
-            if (string.IsNullOrEmpty(tz) || tz!.Length != 5)
+            if (string.IsNullOrEmpty(tz) || tz!.Length != 5 || (tz[0] != '+' && tz[0] != '-'))
             {
                 return TimeSpan.Zero;
             }
 
             var sign = tz[0] == '-' ? -1 : 1;
-            if (int.TryParse(tz.Substring(1, 2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours) &&
-                int.TryParse(tz.Substring(3, 2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes))
+            if (int.TryParse(tz.Substring(1, 2), NumberStyles.None, CultureInfo.InvariantCulture, out var hours) &&
+                int.TryParse(tz.Substring(3, 2), NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) &&
+                minutes < 60 && hours * 60 + minutes <= 14 * 60)
             {
                 return new TimeSpan(sign * hours, sign * minutes, 0);
             }

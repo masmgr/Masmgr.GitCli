@@ -12,6 +12,36 @@ namespace GitWrapper.Tests.Integration
     public class ExtendedOperationsIntegrationTests
     {
         [Fact]
+        public async Task MergeStatus_UsesCommitIdsEvenWhenFileNamesContainStatusText()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+            File.WriteAllText(Path.Combine(temp.Path, "file"), "start");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("initial", sig, sig);
+            await repo.CheckoutAsync("feature", new CheckoutOptions { CreateBranch = true });
+            File.WriteAllText(Path.Combine(temp.Path, "Already up to date"), "change");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Fast-forward", sig, sig);
+            await repo.CheckoutAsync("main");
+            Assert.Equal(MergeStatus.FastForward, (await repo.MergeAsync("feature", sig)).Status);
+            Assert.Equal(MergeStatus.UpToDate, (await repo.MergeAsync("feature", sig)).Status);
+
+            await repo.CheckoutAsync("feature");
+            File.WriteAllText(Path.Combine(temp.Path, "Fast-forward"), "change");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("next", sig, sig);
+            await repo.CheckoutAsync("main");
+            var pending = await repo.MergeAsync("feature", sig, new MergeOptions
+            {
+                FastForwardStrategy = FastForwardStrategy.NoFastForward,
+                CommitOnSuccess = false
+            });
+            Assert.Equal(MergeStatus.NonFastForward, pending.Status);
+        }
+
+        [Fact]
         public async Task RefLookups_ConfigAndGeometricRepack_RespectGitSemantics()
         {
             using var temp = new TempDirectory();

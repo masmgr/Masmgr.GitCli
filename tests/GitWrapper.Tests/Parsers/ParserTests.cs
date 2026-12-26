@@ -12,6 +12,19 @@ namespace GitWrapper.Tests.Parsers
         private const string Sha1B = "fedcba9876543210fedcba9876543210fedcba98";
         private const string Sha1C = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
+        [Theory]
+        [InlineData("9223372036854775807", "+0000")]
+        [InlineData("253402300799", "+1400")]
+        [InlineData("-62135596800", "-1400")]
+        [InlineData("0", "+9999")]
+        [InlineData("0", "+1460")]
+        public void BlameParser_HandlesInvalidDatesAndOffsets(string seconds, string offset)
+        {
+            var line = Assert.Single(BlameParser.Parse(
+                $"{Sha1A} 1 1 1\nauthor-time {seconds}\nauthor-tz {offset}\n\ttext\n"));
+            Assert.Equal(TimeSpan.Zero, line.Author.When.Offset);
+        }
+
         [Fact]
         public void StatusPorcelainV2Parser_ParsesHeadersAndAllEntryTypes()
         {

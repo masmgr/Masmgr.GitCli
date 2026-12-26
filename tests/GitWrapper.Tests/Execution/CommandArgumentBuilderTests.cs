@@ -14,6 +14,18 @@ namespace GitWrapper.Tests.Execution
     public class CommandArgumentBuilderTests
     {
         [Fact]
+        public async Task MergeAsync_ChecksAncestryWhenHeadIsUnchanged()
+        {
+            var id = new string('a', 40);
+            var recorder = new RecordingGitCommandExecutor(stdout: id);
+            using var temp = new Integration.TempDirectory();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            await repo.MergeAsync("feature");
+            Assert.Equal(new[] { "rev-parse", "--verify", "feature^{commit}" }, recorder.Requests[1].Arguments);
+            Assert.Equal(new[] { "merge-base", "--is-ancestor", id, id }, recorder.Requests[4].Arguments);
+        }
+
+        [Fact]
         public async Task Credentials_AreLimitedToRemoteCommands()
         {
             var recorder = new RecordingGitCommandExecutor();
@@ -116,10 +128,10 @@ namespace GitWrapper.Tests.Execution
                     FastForwardStrategy = FastForwardStrategy.FastForwardOnly
                 });
 
-            Assert.True(recorder.Requests.Count >= 1);
+            Assert.True(recorder.Requests.Count >= 2);
             Assert.Equal(
                 new[] { "pull", "--rebase", "--prune", "--ff-only", "--", "origin", "main" },
-                recorder.Requests[0].Arguments);
+                recorder.Requests[1].Arguments);
         }
 
         [Fact]
@@ -406,7 +418,7 @@ namespace GitWrapper.Tests.Execution
 
             recorder.Requests.Clear();
             await repo.RebaseAsync("main", new RebaseOptions { AutoStash = true, Onto = "base" });
-            Assert.Equal(new[] { "rebase", "--autostash", "--onto", "base", "main" }, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "rebase", "--autostash", "--onto", "base", "main" }, recorder.Requests[1].Arguments);
 
             recorder.Requests.Clear();
             var cleaned = await repo.Maintenance.CleanAsync(new CleanOptions { IncludeDirectories = true, OnlyIgnored = true, DryRun = true, PathSpec = new[] { "out/" } });
