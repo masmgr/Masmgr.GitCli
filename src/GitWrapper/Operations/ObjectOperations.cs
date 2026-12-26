@@ -59,12 +59,14 @@ namespace GitWrapper.Operations
             return result.StandardOutput;
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ReadFileBytesAsync"/>.</summary>
         public byte[]? ReadFileBytes(string revisionSpec, string filePath) =>
             SyncRunner.Run(() => ReadFileBytesAsync(revisionSpec, filePath));
 
         /// <summary>
         /// Reads text content of a file at the specified revision using UTF-8 (or the supplied encoding).
-        /// Returns null if the path does not exist at that revision.
+        /// Byte order marks (BOM) are automatically detected and stripped.
+        /// Returns <see langword="null"/> if the path does not exist at that revision.
         /// </summary>
         public async Task<string?> ReadFileTextAsync(
             string revisionSpec,
@@ -83,6 +85,7 @@ namespace GitWrapper.Operations
             return reader.ReadToEnd();
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ReadFileTextAsync"/>.</summary>
         public string? ReadFileText(string revisionSpec, string filePath, Encoding? encoding = null) =>
             SyncRunner.Run(() => ReadFileTextAsync(revisionSpec, filePath, encoding));
 
@@ -123,6 +126,7 @@ namespace GitWrapper.Operations
             return CatFileBatchParser.Parse(result.StandardOutput, uniquePaths);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ReadFilesBatchAsync"/>.</summary>
         public IReadOnlyDictionary<string, byte[]?> ReadFilesBatch(string revisionSpec, IEnumerable<string> filePaths) =>
             SyncRunner.Run(() => ReadFilesBatchAsync(revisionSpec, filePaths));
 
@@ -152,6 +156,7 @@ namespace GitWrapper.Operations
             return result.StandardOutput.Split(ParserPrimitives.NullSeparator, StringSplitOptions.RemoveEmptyEntries);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ListTreeAsync"/>.</summary>
         public IReadOnlyList<string> ListTree(string revisionSpec, string? subPath = null) =>
             SyncRunner.Run(() => ListTreeAsync(revisionSpec, subPath));
 

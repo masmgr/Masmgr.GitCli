@@ -10,6 +10,7 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class DiffParser
     {
+        /// <summary>Parses <c>git diff --name-status -z</c> output into <see cref="DiffEntry"/> items.</summary>
         public static IReadOnlyList<DiffEntry> ParseNameStatusZ(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -59,6 +60,7 @@ namespace GitWrapper.Parsers
             return entries;
         }
 
+        /// <summary>Parses <c>git diff --numstat -z</c> output into <see cref="DiffEntry"/> items with line statistics.</summary>
         public static IReadOnlyList<DiffEntry> ParseNumStatZ(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -116,6 +118,7 @@ namespace GitWrapper.Parsers
             return entries;
         }
 
+        /// <summary>Merges name-status entries with line statistics from numstat entries by file path.</summary>
         public static IReadOnlyList<DiffEntry> Merge(
             IReadOnlyList<DiffEntry> nameStatusEntries,
             IReadOnlyList<DiffEntry> numStatEntries)

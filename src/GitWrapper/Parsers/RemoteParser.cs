@@ -9,6 +9,7 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class RemoteParser
     {
+        /// <summary>Parses <c>git remote -v</c> output into <see cref="Remote"/> instances.</summary>
         public static IReadOnlyList<Remote> Parse(string output)
         {
             if (string.IsNullOrEmpty(output))

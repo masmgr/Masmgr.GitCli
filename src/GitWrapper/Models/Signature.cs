@@ -4,16 +4,20 @@ namespace GitWrapper.Models
 {
     /// <summary>
     /// Represents a Git author, committer, or tagger identity with timestamp.
-    /// Equivalent to LibGit2Sharp.Signature.
+    /// Equivalent to <c>LibGit2Sharp.Signature</c>.
     /// </summary>
     public sealed class Signature : IEquatable<Signature>
     {
+        /// <summary>Gets the display name.</summary>
         public string Name { get; }
 
+        /// <summary>Gets the email address.</summary>
         public string Email { get; }
 
+        /// <summary>Gets the timestamp with UTC offset.</summary>
         public DateTimeOffset When { get; }
 
+        /// <summary>Initializes a new instance of <see cref="Signature"/>.</summary>
         public Signature(string name, string email, DateTimeOffset when)
         {
             Name = name ?? throw new ArgumentNullException(nameof(name));
@@ -21,6 +25,7 @@ namespace GitWrapper.Models
             When = when;
         }
 
+        /// <inheritdoc />
         public bool Equals(Signature? other)
         {
             if (ReferenceEquals(null, other))
@@ -38,8 +43,10 @@ namespace GitWrapper.Models
                    When.Equals(other.When);
         }
 
+        /// <inheritdoc />
         public override bool Equals(object? obj) => Equals(obj as Signature);
 
+        /// <inheritdoc />
         public override int GetHashCode()
         {
             unchecked
@@ -52,6 +59,7 @@ namespace GitWrapper.Models
             }
         }
 
+        /// <inheritdoc />
         public override string ToString() => $"{Name} <{Email}> {When:O}";
     }
 }

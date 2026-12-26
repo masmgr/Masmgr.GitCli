@@ -9,6 +9,9 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class ConfigParser
     {
+        /// <summary>
+        /// Parses NUL-delimited <c>git config --list --null</c> output into <see cref="ConfigurationEntry"/> items.
+        /// </summary>
         public static IReadOnlyList<ConfigurationEntry> ParseNullDelimited(
             string output,
             ConfigurationLevel? level = null)

@@ -23,6 +23,7 @@ namespace GitWrapper.Operations
             _context = context;
         }
 
+        /// <summary>Lists all tags in the repository.</summary>
         public async Task<IReadOnlyList<Tag>> ListAsync(CancellationToken cancellationToken = default)
         {
             var result = await _context.RunAsync(
@@ -32,8 +33,10 @@ namespace GitWrapper.Operations
             return RefParser.ParseTags(result.StandardOutput);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ListAsync"/>.</summary>
         public IReadOnlyList<Tag> List() => SyncRunner.Run(() => ListAsync());
 
+        /// <summary>Gets a single tag by name, or <see langword="null"/> if not found.</summary>
         public async Task<Tag?> GetAsync(string tagName, CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
@@ -50,8 +53,10 @@ namespace GitWrapper.Operations
             return tags.Count > 0 ? tags[0] : null;
         }
 
+        /// <summary>Synchronous wrapper for <see cref="GetAsync"/>.</summary>
         public Tag? Get(string tagName) => SyncRunner.Run(() => GetAsync(tagName));
 
+        /// <summary>Creates a lightweight tag pointing to the target commit (or <c>HEAD</c>).</summary>
         public async Task<Tag> AddAsync(
             string tagName,
             TagOptions? options = null,
@@ -76,9 +81,11 @@ namespace GitWrapper.Operations
             return await FindTagOrThrowAsync(tagName, cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="AddAsync"/>.</summary>
         public Tag Add(string tagName, TagOptions? options = null) =>
             SyncRunner.Run(() => AddAsync(tagName, options));
 
+        /// <summary>Creates an annotated tag with a message and optional tagger signature.</summary>
         public async Task<Tag> AddAnnotatedAsync(
             string tagName,
             string message,
@@ -113,15 +120,18 @@ namespace GitWrapper.Operations
             return await FindTagOrThrowAsync(tagName, cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="AddAnnotatedAsync"/>.</summary>
         public Tag AddAnnotated(string tagName, string message, Signature? tagger = null, TagOptions? options = null) =>
             SyncRunner.Run(() => AddAnnotatedAsync(tagName, message, tagger, options));
 
+        /// <summary>Deletes a local tag (<c>git tag -d</c>).</summary>
         public Task RemoveAsync(string tagName, CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
             return _context.RunAsync(new[] { "tag", "-d", tagName }, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="RemoveAsync"/>.</summary>
         public void Remove(string tagName) => SyncRunner.Run(() => RemoveAsync(tagName));
 
         private async Task<Tag> FindTagOrThrowAsync(string tagName, CancellationToken cancellationToken)

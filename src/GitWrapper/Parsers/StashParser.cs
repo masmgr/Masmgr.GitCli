@@ -10,8 +10,10 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class StashParser
     {
+        /// <summary>The <c>git stash list --format</c> string expected by <see cref="Parse"/>.</summary>
         public const string FormatString = "%gd%x1f%H%x1f%aI%x1f%gs";
 
+        /// <summary>Parses NUL-delimited <c>git stash list</c> output formatted with <see cref="FormatString"/>.</summary>
         public static IReadOnlyList<Stash> Parse(string output)
         {
             if (string.IsNullOrEmpty(output))

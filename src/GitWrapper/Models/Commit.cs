@@ -8,20 +8,28 @@ namespace GitWrapper.Models
     /// </summary>
     public sealed class Commit
     {
+        /// <summary>Gets the commit object identifier.</summary>
         public ObjectId Id { get; }
 
+        /// <summary>Gets the lowercase hexadecimal SHA string of the commit.</summary>
         public string Sha => Id.Sha;
 
+        /// <summary>Gets the list of parent commit IDs (empty for root commits, 2+ for merge commits).</summary>
         public IReadOnlyList<ObjectId> Parents { get; }
 
+        /// <summary>Gets the author signature and timestamp.</summary>
         public Signature Author { get; }
 
+        /// <summary>Gets the committer signature and timestamp.</summary>
         public Signature Committer { get; }
 
+        /// <summary>Gets the first line (subject) of the commit message.</summary>
         public string MessageShort { get; }
 
+        /// <summary>Gets the full commit message including subject and body.</summary>
         public string Message { get; }
 
+        /// <summary>Initializes a new instance of <see cref="Commit"/>.</summary>
         public Commit(
             ObjectId id,
             IReadOnlyList<ObjectId> parents,
@@ -38,6 +46,7 @@ namespace GitWrapper.Models
             Message = message ?? string.Empty;
         }
 
+        /// <inheritdoc />
         public override string ToString() => $"{Id.ShortSha} {MessageShort}";
     }
 }

@@ -10,12 +10,15 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class RefParser
     {
+        /// <summary>The <c>git for-each-ref --format</c> string expected by <see cref="ParseBranches"/>.</summary>
         public const string BranchFormat =
             "%(refname)%09%(refname:short)%09%(objectname)%09%(HEAD)%09%(upstream:short)%09%(upstream:track,nobracket)";
 
+        /// <summary>The <c>git for-each-ref --format</c> string expected by <see cref="ParseTags"/>.</summary>
         public const string TagFormat =
             "%(refname)%1f%(refname:short)%1f%(objecttype)%1f%(objectname)%1f%(*objectname)%1f%(taggername)%1f%(taggeremail)%1f%(taggerdate:iso-strict)%1f%(contents)%1e";
 
+        /// <summary>Parses branch reference output formatted with <see cref="BranchFormat"/>.</summary>
         public static IReadOnlyList<Branch> ParseBranches(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -68,6 +71,7 @@ namespace GitWrapper.Parsers
             return branches;
         }
 
+        /// <summary>Parses tag reference output formatted with <see cref="TagFormat"/>.</summary>
         public static IReadOnlyList<Tag> ParseTags(string output)
         {
             if (string.IsNullOrEmpty(output))

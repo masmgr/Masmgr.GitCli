@@ -23,6 +23,7 @@ namespace GitWrapper.Operations
             _context = context;
         }
 
+        /// <summary>Lists all stash entries (<c>git stash list</c>).</summary>
         public async Task<IReadOnlyList<Stash>> ListAsync(CancellationToken cancellationToken = default)
         {
             var result = await _context.RunAsync(
@@ -32,8 +33,10 @@ namespace GitWrapper.Operations
             return StashParser.Parse(result.StandardOutput);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ListAsync"/>.</summary>
         public IReadOnlyList<Stash> List() => SyncRunner.Run(() => ListAsync());
 
+        /// <summary>Saves local modifications to a new stash entry, or returns <see langword="null"/> if there are no changes to save.</summary>
         public async Task<Stash?> AddAsync(
             string? message = null,
             StashOptions? options = null,
@@ -73,9 +76,11 @@ namespace GitWrapper.Operations
             return list.Count > 0 ? list[0] : null;
         }
 
+        /// <summary>Synchronous wrapper for <see cref="AddAsync"/>.</summary>
         public Stash? Add(string? message = null, StashOptions? options = null) =>
             SyncRunner.Run(() => AddAsync(message, options));
 
+        /// <summary>Applies a stash entry to the working tree without removing it from the stash list.</summary>
         public Task ApplyAsync(int index = 0, bool restoreIndex = false, CancellationToken cancellationToken = default)
         {
             var args = new List<string> { "stash", "apply" };
@@ -88,9 +93,11 @@ namespace GitWrapper.Operations
             return _context.RunAsync(args, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ApplyAsync"/>.</summary>
         public void Apply(int index = 0, bool restoreIndex = false) =>
             SyncRunner.Run(() => ApplyAsync(index, restoreIndex));
 
+        /// <summary>Applies a stash entry and removes it from the stash list (<c>git stash pop</c>).</summary>
         public Task PopAsync(int index = 0, bool restoreIndex = false, CancellationToken cancellationToken = default)
         {
             var args = new List<string> { "stash", "pop" };
@@ -103,9 +110,11 @@ namespace GitWrapper.Operations
             return _context.RunAsync(args, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="PopAsync"/>.</summary>
         public void Pop(int index = 0, bool restoreIndex = false) =>
             SyncRunner.Run(() => PopAsync(index, restoreIndex));
 
+        /// <summary>Drops a single stash entry (<c>git stash drop</c>).</summary>
         public Task RemoveAsync(int index = 0, CancellationToken cancellationToken = default)
         {
             return _context.RunAsync(
@@ -113,13 +122,16 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="RemoveAsync"/>.</summary>
         public void Remove(int index = 0) => SyncRunner.Run(() => RemoveAsync(index));
 
+        /// <summary>Removes all stash entries (<c>git stash clear</c>).</summary>
         public Task ClearAsync(CancellationToken cancellationToken = default)
         {
             return _context.RunAsync(StashClearArgs, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ClearAsync"/>.</summary>
         public void Clear() => SyncRunner.Run(() => ClearAsync());
     }
 }

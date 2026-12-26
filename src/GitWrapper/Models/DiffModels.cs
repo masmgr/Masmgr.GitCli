@@ -5,21 +5,41 @@ using System.Linq;
 namespace GitWrapper.Models
 {
     /// <summary>
-    /// Kind of change applied to a file in a diff.
-    /// Aligned with LibGit2Sharp.ChangeKind.
+    /// Kind of change applied to a file in a diff, aligned with <c>LibGit2Sharp.ChangeKind</c>.
     /// </summary>
     public enum ChangeKind
     {
+        /// <summary>No changes detected.</summary>
         Unmodified,
+
+        /// <summary>File was added.</summary>
         Added,
+
+        /// <summary>File was deleted.</summary>
         Deleted,
+
+        /// <summary>File contents were modified.</summary>
         Modified,
+
+        /// <summary>File was renamed.</summary>
         Renamed,
+
+        /// <summary>File was copied from another path.</summary>
         Copied,
+
+        /// <summary>File is ignored.</summary>
         Ignored,
+
+        /// <summary>File is untracked.</summary>
         Untracked,
+
+        /// <summary>File mode or type changed (for example, regular file to symlink).</summary>
         TypeChanged,
+
+        /// <summary>File could not be read.</summary>
         Unreadable,
+
+        /// <summary>File has unresolved merge conflicts.</summary>
         Conflicted
     }
 
@@ -28,20 +48,28 @@ namespace GitWrapper.Models
     /// </summary>
     public sealed class DiffEntry
     {
+        /// <summary>Gets the current or destination relative file path.</summary>
         public string Path { get; }
 
+        /// <summary>Gets the original relative file path for renamed or copied files, if applicable.</summary>
         public string? OldPath { get; }
 
+        /// <summary>Gets the kind of change detected for this file.</summary>
         public ChangeKind Status { get; }
 
+        /// <summary>Gets the similarity percentage (0-100) for renames or copies, if available.</summary>
         public int? SimilarityPercentage { get; }
 
+        /// <summary>Gets the number of added lines (0 for binary files or name-status-only diffs).</summary>
         public int LinesAdded { get; }
 
+        /// <summary>Gets the number of deleted lines (0 for binary files or name-status-only diffs).</summary>
         public int LinesDeleted { get; }
 
+        /// <summary>Gets a value indicating whether Git classified this file as binary.</summary>
         public bool IsBinary { get; }
 
+        /// <summary>Initializes a new instance of <see cref="DiffEntry"/>.</summary>
         public DiffEntry(
             string path,
             ChangeKind status,
@@ -60,20 +88,25 @@ namespace GitWrapper.Models
             IsBinary = isBinary;
         }
 
+        /// <inheritdoc />
         public override string ToString() => $"{Status}: {Path} (+{LinesAdded}/-{LinesDeleted})";
     }
 
     /// <summary>
-    /// Aggregated diff summary across multiple files.
+    /// Aggregated diff summary across multiple changed files.
     /// </summary>
     public sealed class PatchStats
     {
+        /// <summary>Gets the list of changed file entries.</summary>
         public IReadOnlyList<DiffEntry> Files { get; }
 
+        /// <summary>Gets the total number of lines added across all files.</summary>
         public int TotalLinesAdded => Files.Sum(f => f.LinesAdded);
 
+        /// <summary>Gets the total number of lines deleted across all files.</summary>
         public int TotalLinesDeleted => Files.Sum(f => f.LinesDeleted);
 
+        /// <summary>Initializes a new instance of <see cref="PatchStats"/>.</summary>
         public PatchStats(IReadOnlyList<DiffEntry> files)
         {
             Files = files ?? throw new ArgumentNullException(nameof(files));

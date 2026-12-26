@@ -10,6 +10,9 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class CountObjectsParser
     {
+        /// <summary>
+        /// Parses <c>git count-objects -v</c> output into an <see cref="ObjectStorageStats"/> instance.
+        /// </summary>
         public static ObjectStorageStats Parse(string output)
         {
             var values = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);

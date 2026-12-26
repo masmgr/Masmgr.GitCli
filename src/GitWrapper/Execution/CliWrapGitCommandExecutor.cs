@@ -20,16 +20,24 @@ namespace GitWrapper.Execution
     {
         private static readonly Encoding Utf8NoBom = new UTF8Encoding(false);
 
+        /// <summary>Gets the resolved path to the <c>git</c> executable.</summary>
         public string GitExecutablePath { get; }
 
+        /// <summary>Gets the optional default command timeout.</summary>
         public TimeSpan? DefaultTimeout { get; }
 
+        /// <summary>
+        /// Initializes a new instance of <see cref="CliWrapGitCommandExecutor"/>.
+        /// </summary>
+        /// <param name="gitExecutablePath">Optional explicit path to the <c>git</c> executable.</param>
+        /// <param name="defaultTimeout">Optional default timeout applied when a request does not specify one.</param>
         public CliWrapGitCommandExecutor(string? gitExecutablePath = null, TimeSpan? defaultTimeout = null)
         {
             GitExecutablePath = GitExecutableResolver.Resolve(gitExecutablePath);
             DefaultTimeout = defaultTimeout;
         }
 
+        /// <inheritdoc />
         public async Task<GitCommandResult> ExecuteAsync(
             GitCommandRequest request,
             CancellationToken cancellationToken = default)
@@ -64,6 +72,7 @@ namespace GitWrapper.Execution
                 cancellationToken).ConfigureAwait(false);
         }
 
+        /// <inheritdoc />
         public async Task<GitBinaryCommandResult> ExecuteBinaryAsync(
             GitCommandRequest request,
             CancellationToken cancellationToken = default)

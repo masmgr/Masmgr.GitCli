@@ -26,6 +26,7 @@ namespace GitWrapper.Operations
             _context = context;
         }
 
+        /// <summary>Retrieves the working tree and index status (<c>git status --porcelain=v2 --branch -z</c>).</summary>
         public async Task<RepositoryStatus> RetrieveStatusAsync(
             StatusOptions? options = null,
             CancellationToken cancellationToken = default)
@@ -57,18 +58,22 @@ namespace GitWrapper.Operations
             return StatusPorcelainV2Parser.Parse(result.StandardOutput);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="RetrieveStatusAsync"/>.</summary>
         public RepositoryStatus RetrieveStatus(StatusOptions? options = null) =>
             SyncRunner.Run(() => RetrieveStatusAsync(options));
 
+        /// <summary>Stages a single file path (<c>git add</c>).</summary>
         public Task StageAsync(string path, StageOptions? options = null, CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(path, nameof(path), "Path cannot be empty.");
             return StageAsync(new[] { path }, options, cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="StageAsync(string, StageOptions?, CancellationToken)"/>.</summary>
         public void Stage(string path, StageOptions? options = null) =>
             SyncRunner.Run(() => StageAsync(path, options));
 
+        /// <summary>Stages multiple file paths (<c>git add</c>).</summary>
         public async Task StageAsync(
             IEnumerable<string> paths,
             StageOptions? options = null,
@@ -101,24 +106,30 @@ namespace GitWrapper.Operations
             await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="StageAsync(IEnumerable{string}, StageOptions?, CancellationToken)"/>.</summary>
         public void Stage(IEnumerable<string> paths, StageOptions? options = null) =>
             SyncRunner.Run(() => StageAsync(paths, options));
 
+        /// <summary>Stages all new, modified, and deleted files (<c>git add --all</c>).</summary>
         public Task StageAllAsync(CancellationToken cancellationToken = default)
         {
             return _context.RunAsync(AddAllArgs, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="StageAllAsync"/>.</summary>
         public void StageAll() => SyncRunner.Run(() => StageAllAsync());
 
+        /// <summary>Unstages a single file path from the index.</summary>
         public Task UnstageAsync(string path, CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(path, nameof(path), "Path cannot be empty.");
             return UnstageAsync(new[] { path }, cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="UnstageAsync(string, CancellationToken)"/>.</summary>
         public void Unstage(string path) => SyncRunner.Run(() => UnstageAsync(path));
 
+        /// <summary>Unstages multiple file paths from the index (uses <c>git rm --cached</c> on unborn branches).</summary>
         public async Task UnstageAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default)
         {
             Guard.NotNull(paths, nameof(paths));
@@ -155,8 +166,10 @@ namespace GitWrapper.Operations
             await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="UnstageAsync(IEnumerable{string}, CancellationToken)"/>.</summary>
         public void Unstage(IEnumerable<string> paths) => SyncRunner.Run(() => UnstageAsync(paths));
 
+        /// <summary>Removes files from the index and optionally from the working directory (<c>git rm</c>).</summary>
         public async Task RemoveAsync(
             IEnumerable<string> paths,
             bool removeFromWorkingDirectory = true,
@@ -188,9 +201,11 @@ namespace GitWrapper.Operations
             await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="RemoveAsync"/>.</summary>
         public void Remove(IEnumerable<string> paths, bool removeFromWorkingDirectory = true, bool force = false) =>
             SyncRunner.Run(() => RemoveAsync(paths, removeFromWorkingDirectory, force));
 
+        /// <summary>Moves or renames a tracked file (<c>git mv</c>).</summary>
         public async Task MoveAsync(
             string sourcePath,
             string destinationPath,
@@ -213,6 +228,7 @@ namespace GitWrapper.Operations
             await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="MoveAsync"/>.</summary>
         public void Move(string sourcePath, string destinationPath, bool force = false) =>
             SyncRunner.Run(() => MoveAsync(sourcePath, destinationPath, force));
     }

@@ -9,72 +9,134 @@ using GitWrapper.Options;
 namespace GitWrapper
 {
     /// <summary>
-    /// High-level abstraction over a Git repository, aligned with LibGit2Sharp.IRepository.
+    /// High-level abstraction over a Git repository, aligned with <c>LibGit2Sharp.IRepository</c>.
     /// </summary>
     public interface IGitRepository
     {
+        /// <summary>Gets the full path to the repository working directory (or bare repository path).</summary>
         string WorkingDirectory { get; }
 
+        /// <summary>Gets index and working-tree operations (status, stage, unstage, remove, move).</summary>
         IndexOperations Index { get; }
 
+        /// <summary>Gets commit creation, history query, and revision lookup operations.</summary>
         CommitOperations Commits { get; }
 
+        /// <summary>Gets branch management operations.</summary>
         BranchOperations Branches { get; }
 
+        /// <summary>Gets tag management operations.</summary>
         TagOperations Tags { get; }
 
+        /// <summary>Gets diff comparison operations.</summary>
         DiffOperations Diff { get; }
 
+        /// <summary>Gets stash management operations.</summary>
         StashOperations Stashes { get; }
 
+        /// <summary>Gets remote configuration operations.</summary>
         RemoteOperations Remotes { get; }
 
+        /// <summary>Gets network operations (fetch, pull, push, ls-remote).</summary>
         NetworkOperations Network { get; }
 
+        /// <summary>Gets Git configuration read/write operations.</summary>
         ConfigOperations Config { get; }
 
+        /// <summary>Gets object and blob reading operations (<c>cat-file</c>, <c>ls-tree</c>).</summary>
         ObjectOperations Objects { get; }
 
+        /// <summary>Gets repository maintenance operations (<c>gc</c>, <c>prune</c>, <c>repack</c>, <c>fsck</c>, <c>commit-graph</c>).</summary>
         MaintenanceOperations Maintenance { get; }
 
+        /// <summary>Retrieves repository metadata such as git directory, bare state, and HEAD state.</summary>
         Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="GetInfoAsync"/>.</summary>
         RepositoryInformation GetInfo();
 
+        /// <summary>Gets the current <c>HEAD</c> branch (or detached HEAD representation), or <see langword="null"/> if unborn.</summary>
         Task<Branch?> GetHeadAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="GetHeadAsync"/>.</summary>
         Branch? GetHead();
 
+        /// <summary>Retrieves the working tree and index status.</summary>
         Task<RepositoryStatus> RetrieveStatusAsync(StatusOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="RetrieveStatusAsync"/>.</summary>
         RepositoryStatus RetrieveStatus(StatusOptions? options = null);
 
+        /// <summary>Stages a single file path.</summary>
         Task StageAsync(string path, StageOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="StageAsync(string, StageOptions?, CancellationToken)"/>.</summary>
         void Stage(string path, StageOptions? options = null);
+
+        /// <summary>Stages multiple file paths.</summary>
         Task StageAsync(IEnumerable<string> paths, StageOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="StageAsync(IEnumerable{string}, StageOptions?, CancellationToken)"/>.</summary>
         void Stage(IEnumerable<string> paths, StageOptions? options = null);
+
+        /// <summary>Stages all working tree changes.</summary>
         Task StageAllAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="StageAllAsync"/>.</summary>
         void StageAll();
 
+        /// <summary>Unstages a single file path.</summary>
         Task UnstageAsync(string path, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="UnstageAsync(string, CancellationToken)"/>.</summary>
         void Unstage(string path);
+
+        /// <summary>Unstages multiple file paths.</summary>
         Task UnstageAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="UnstageAsync(IEnumerable{string}, CancellationToken)"/>.</summary>
         void Unstage(IEnumerable<string> paths);
 
+        /// <summary>Creates a new commit from staged changes.</summary>
         Task<Commit> CommitAsync(string message, Signature? author = null, Signature? committer = null, CommitOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="CommitAsync"/>.</summary>
         Commit Commit(string message, Signature? author = null, Signature? committer = null, CommitOptions? options = null);
 
+        /// <summary>Checks out a branch, tag, or commit.</summary>
         Task CheckoutAsync(string branchOrCommit, CheckoutOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="CheckoutAsync"/>.</summary>
         void Checkout(string branchOrCommit, CheckoutOptions? options = null);
+
+        /// <summary>Restores specific file paths from a given committish or branch.</summary>
         Task CheckoutPathsAsync(string committishOrBranchSpec, IEnumerable<string> paths, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="CheckoutPathsAsync"/>.</summary>
         void CheckoutPaths(string committishOrBranchSpec, IEnumerable<string> paths);
 
+        /// <summary>Merges the specified branch or commit into the current <c>HEAD</c>.</summary>
         Task<MergeResult> MergeAsync(string branchOrCommit, Signature? merger = null, MergeOptions? options = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="MergeAsync"/>.</summary>
         MergeResult Merge(string branchOrCommit, Signature? merger = null, MergeOptions? options = null);
+
+        /// <summary>Aborts an in-progress conflicted merge (<c>git merge --abort</c>).</summary>
         Task AbortMergeAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="AbortMergeAsync"/>.</summary>
         void AbortMerge();
 
+        /// <summary>Resets <c>HEAD</c> (and optionally index/working tree) according to <paramref name="resetMode"/>.</summary>
         Task ResetAsync(ResetMode resetMode, string? committish = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="ResetAsync"/>.</summary>
         void Reset(ResetMode resetMode, string? committish = null);
 
+        /// <summary>Executes an arbitrary raw Git CLI command within this repository.</summary>
         Task<GitCommandResult> ExecuteRawAsync(IReadOnlyList<string> arguments, bool throwOnNonZeroExitCode = true, CancellationToken cancellationToken = default);
+
+        /// <summary>Synchronous wrapper for <see cref="ExecuteRawAsync"/>.</summary>
         GitCommandResult ExecuteRaw(IReadOnlyList<string> arguments, bool throwOnNonZeroExitCode = true);
     }
 }

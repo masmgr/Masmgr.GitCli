@@ -11,6 +11,9 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class CatFileBatchParser
     {
+        /// <summary>
+        /// Parses raw <c>git cat-file --batch</c> output into a dictionary mapping each requested key to its payload bytes (or <see langword="null"/> if missing).
+        /// </summary>
         public static IReadOnlyDictionary<string, byte[]?> Parse(
             byte[] rawOutput,
             IReadOnlyList<string> requestedKeys)

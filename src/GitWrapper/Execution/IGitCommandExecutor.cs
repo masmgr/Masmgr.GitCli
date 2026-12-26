@@ -8,10 +8,22 @@ namespace GitWrapper.Execution
     /// </summary>
     public interface IGitCommandExecutor
     {
+        /// <summary>
+        /// Executes a Git command and captures UTF-8 text output.
+        /// </summary>
+        /// <param name="request">The command invocation parameters.</param>
+        /// <param name="cancellationToken">A token to cancel the operation.</param>
+        /// <returns>The buffered text command result.</returns>
         Task<GitCommandResult> ExecuteAsync(
             GitCommandRequest request,
             CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Executes a Git command and captures raw binary standard output.
+        /// </summary>
+        /// <param name="request">The command invocation parameters.</param>
+        /// <param name="cancellationToken">A token to cancel the operation.</param>
+        /// <returns>The raw binary command result.</returns>
         Task<GitBinaryCommandResult> ExecuteBinaryAsync(
             GitCommandRequest request,
             CancellationToken cancellationToken = default);

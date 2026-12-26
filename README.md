@@ -1,0 +1,148 @@
+# GitWrapper
+
+A `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Git CLI, powered by [CliWrap](https://github.com/Tyrrrz/CliWrap) and designed as a practical replacement for **LibGit2Sharp**.
+
+## Key Features
+
+- **Broad Target Compatibility**: Targets `netstandard2.0` so it runs seamlessly on `.NET Framework 4.8` as well as `.NET 6 / 8 / 9 / 10+`.
+- **Async-First with Safe Sync Wrappers**: Every operation provides an `*Async(..., CancellationToken)` method alongside a synchronous counterpart executed through a deadlock-safe runner (`SynchronizationContext`-aware for WPF / WinForms / ASP.NET Classic).
+- **LibGit2Sharp-Inspired API**: Familiar domain models (`Commit`, `Branch`, `Tag`, `Signature`, `ObjectId`, `RepositoryStatus`, `FileStatus`, `MergeResult`, `PatchStats`) and repository facades.
+- **High-Performance Diff & Batch Blob Reading**:
+  - Opt-out rename detection (`RenameDetectionMode.Disabled` → `--no-renames`) and lightweight diff modes (`CompareFileChangesAsync`, `CompareFileNamesAsync`).
+  - Single-process batch file retrieval via `git cat-file --batch` (`Objects.ReadFilesBatchAsync`) with binary-safe raw `byte[]` streaming.
+- **Repository Maintenance**: Built-in support for `count-objects`, `gc`, `prune`, `repack`, `fsck`, and `commit-graph write`.
+- **Secure Credential Handling**: HTTPS authentication via temporary `GIT_ASKPASS` helper scripts (reading secrets from child-process environment variables rather than disk or command-line arguments), SSH authentication via `GIT_SSH_COMMAND` with single-quote escaping, and automatic URL credential masking in exceptions.
+- **Robust Output Parsing**: Uses machine-readable Git flags (`--porcelain=v2 -z`, `for-each-ref`, `--list --null`, `core.quotepath=false`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`) to handle Unicode/Japanese paths, spaces, renames, and multiline commit messages reliably.
+
+## Requirements
+
+- **Git CLI**: Git **2.23+** available on `PATH` (or explicitly configured via `GitRepositoryOptions.GitExecutablePath`).
+  - `Maintenance.WriteCommitGraphAsync()` (`--changed-paths`) requires **Git 2.27+**.
+  - `RepackOptions.Geometric` (`--geometric=2`) requires **Git 2.31+**.
+- **Runtime**: `.NET Framework 4.8+` or `.NET Core 2.0+` / `.NET 6+`.
+
+## Quick Start
+
+### Basic Repository Workflow
+
+```csharp
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using GitWrapper;
+using GitWrapper.Models;
+using GitWrapper.Options;
+
+// Initialize a repository
+var repo = await GitRepository.InitAsync(
+    @"C:\work\my-repo",
+    new InitOptions { InitialBranchName = "main" });
+
+// Create a file, stage, and commit
+File.WriteAllText(Path.Combine(repo.WorkingDirectory, "hello.txt"), "Hello, GitWrapper!\n");
+await repo.StageAllAsync();
+var author = new Signature("Alice", "alice@example.com", DateTimeOffset.Now);
+var commit = await repo.CommitAsync("Initial commit", author, author);
+
+// Inspect status (sync wrapper is also available and safe under UI SynchronizationContexts)
+var status = repo.RetrieveStatus();
+Console.WriteLine($"Dirty: {status.IsDirty}, Head: {commit.Id.ShortSha}");
+```
+
+### Fast Tag/Commit Diff & Batch File Content Retrieval
+
+```csharp
+using GitWrapper.Options;
+
+// 1. Get only added/modified file names between two tags without rename detection overhead
+var changedFiles = await repo.Diff.CompareFileNamesAsync("v1.0", "v2.0", new DiffOptions
+{
+    RenameDetection = RenameDetectionMode.Disabled,
+    DiffFilter = "AM"
+});
+
+// 2. Read raw bytes of all changed files at v2.0 in a single `git cat-file --batch` process
+var fileContents = await repo.Objects.ReadFilesBatchAsync("v2.0", changedFiles);
+foreach (var kvp in fileContents)
+{
+    if (kvp.Value != null)
+    {
+        Console.WriteLine($"{kvp.Key}: {kvp.Value.Length} bytes");
+    }
+}
+```
+
+### Repository Maintenance
+
+```csharp
+using GitWrapper.Options;
+
+var storage = await repo.Maintenance.CountObjectsAsync();
+if (storage.LooseObjectCount > 1000)
+{
+    await repo.Maintenance.GcAsync(new GcOptions { Auto = true });
+    await repo.Maintenance.WriteCommitGraphAsync();
+}
+
+var fsck = await repo.Maintenance.FsckAsync(new FsckOptions { Full = true });
+if (!fsck.IsHealthy)
+{
+    Console.WriteLine(string.Join(Environment.NewLine, fsck.Findings));
+}
+```
+
+### Authentication
+
+```csharp
+using GitWrapper.Credentials;
+using GitWrapper.Options;
+
+// HTTPS (PAT / username & password) via temporary GIT_ASKPASS scope
+var httpsCreds = new UsernamePasswordCredentials("x-access-token", personalAccessToken);
+await GitRepository.CloneAsync(
+    "https://github.com/org/repo.git",
+    @"C:\work\repo",
+    new CloneOptions { Credentials = httpsCreds });
+
+// SSH private key via GIT_SSH_COMMAND
+var sshCreds = new SshKeyCredentials(@"C:\Users\alice\.ssh\id_ed25519");
+await repo.Network.FetchAsync("origin", new FetchOptions { Credentials = sshCreds });
+```
+
+## LibGit2Sharp Migration Mapping
+
+| LibGit2Sharp | GitWrapper (Async / Sync) |
+| :--- | :--- |
+| `Repository.Init(path)` | `GitRepository.InitAsync(path)` / `Init(path)` |
+| `Repository.Clone(url, path, opts)` | `GitRepository.CloneAsync(url, path, opts)` / `Clone(...)` |
+| `Repository.Discover(path)` | `GitRepository.DiscoverAsync(path)` / `Discover(path)` |
+| `Repository.IsValid(path)` | `GitRepository.IsValidAsync(path)` / `IsValid(path)` |
+| `repo.RetrieveStatus(opts)` | `repo.RetrieveStatusAsync(opts)` / `RetrieveStatus(opts)` |
+| `Commands.Stage` / `Unstage` / `Remove` / `Move` | `repo.StageAsync` / `UnstageAsync` / `Index.RemoveAsync` / `Index.MoveAsync` |
+| `repo.Commit(msg, author, committer)` | `repo.CommitAsync(msg, author, committer, opts)` |
+| `repo.Commits.QueryBy(filter)` / `Lookup` | `repo.Commits.QueryByAsync(opts)` / `LookupAsync(rev)` / `ResolveIdAsync(rev)` |
+| `repo.Branches` / `CreateBranch` | `repo.Branches.ListAsync()` / `AddAsync()` / `RenameAsync()` / `RemoveAsync()` / `SetUpstreamAsync()` |
+| `Commands.Checkout` | `repo.CheckoutAsync(...)` / `CheckoutPathsAsync(...)` |
+| `repo.Diff.Compare<Patch>(...)` | `repo.Diff.CompareAsync(...)` / `CompareFileChangesAsync(...)` / `CompareFileNamesAsync(...)` / `ComparePatchAsync(...)` |
+| `repo.Merge(...)` / `repo.Reset(...)` | `repo.MergeAsync(...)` / `AbortMergeAsync()` / `ResetAsync(...)` |
+| `repo.Tags` / `ApplyTag` | `repo.Tags.ListAsync()` / `GetAsync()` / `AddAsync()` / `AddAnnotatedAsync()` / `RemoveAsync()` |
+| `repo.Stashes` | `repo.Stashes.ListAsync()` / `AddAsync()` / `ApplyAsync()` / `PopAsync()` / `RemoveAsync()` / `ClearAsync()` |
+| `repo.Network.Remotes` / `Fetch` / `Pull` / `Push` | `repo.Remotes.*` / `repo.Network.FetchAsync()` / `PullAsync()` / `PushAsync()` / `ListReferencesAsync()` |
+| `repo.Config` | `repo.Config.GetAsync()` / `SetAsync()` / `UnsetAsync()` / `ListAsync()` |
+| `commit[path].Target as Blob` | `repo.Objects.ReadFileBytesAsync()` / `ReadFileTextAsync()` / `ReadFilesBatchAsync()` / `ListTreeAsync()` |
+| *(CLI Maintenance)* | `repo.Maintenance.CountObjectsAsync()` / `GcAsync()` / `PruneAsync()` / `RepackAsync()` / `FsckAsync()` / `WriteCommitGraphAsync()` |
+
+> **Note on Constructor Validation**: Unlike `new LibGit2Sharp.Repository(path)`, `new GitRepository(path)` validates only that the directory exists and defers Git repository validation until command execution (throwing `RepositoryNotFoundException` if not a repository). Use `GitRepository.IsValidAsync(path)` upfront if eager validation is needed.
+
+## Building, Testing, and Coverage
+
+```powershell
+# Build (enforces analyzers, code style, complexity metrics, and XML documentation)
+dotnet build GitWrapper.sln -c Release
+
+# Run unit, FsCheck property-based, and Git CLI integration tests
+dotnet test GitWrapper.sln -c Release
+
+# Collect Cobertura code coverage
+dotnet test GitWrapper.sln --collect:"XPlat Code Coverage" --settings coverlet.runsettings --results-directory TestResults
+```

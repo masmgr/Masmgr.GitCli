@@ -24,14 +24,17 @@ namespace GitWrapper.Operations
             _context = context;
         }
 
+        /// <summary>Collects object database storage statistics (<c>git count-objects -v</c>).</summary>
         public async Task<ObjectStorageStats> CountObjectsAsync(CancellationToken cancellationToken = default)
         {
             var result = await _context.RunAsync(CountObjectsArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
             return CountObjectsParser.Parse(result.StandardOutput);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="CountObjectsAsync"/>.</summary>
         public ObjectStorageStats CountObjects() => SyncRunner.Run(() => CountObjectsAsync());
 
+        /// <summary>Runs Git garbage collection (<c>git gc</c>).</summary>
         public Task GcAsync(GcOptions? options = null, CancellationToken cancellationToken = default)
         {
             options ??= new GcOptions();
@@ -59,8 +62,10 @@ namespace GitWrapper.Operations
             return _context.RunAsync(args, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="GcAsync"/>.</summary>
         public void Gc(GcOptions? options = null) => SyncRunner.Run(() => GcAsync(options));
 
+        /// <summary>Prunes unreachable loose objects (<c>git prune</c>).</summary>
         public Task PruneAsync(PruneOptions? options = null, CancellationToken cancellationToken = default)
         {
             options ??= new PruneOptions();
@@ -79,8 +84,10 @@ namespace GitWrapper.Operations
             return _context.RunAsync(args, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="PruneAsync"/>.</summary>
         public void Prune(PruneOptions? options = null) => SyncRunner.Run(() => PruneAsync(options));
 
+        /// <summary>Repacks repository objects into optimized packfiles (<c>git repack</c>).</summary>
         public Task RepackAsync(RepackOptions? options = null, CancellationToken cancellationToken = default)
         {
             options ??= new RepackOptions();
@@ -109,8 +116,10 @@ namespace GitWrapper.Operations
             return _context.RunAsync(args, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="RepackAsync"/>.</summary>
         public void Repack(RepackOptions? options = null) => SyncRunner.Run(() => RepackAsync(options));
 
+        /// <summary>Verifies object database connectivity and integrity (<c>git fsck</c>).</summary>
         public async Task<FsckResult> FsckAsync(FsckOptions? options = null, CancellationToken cancellationToken = default)
         {
             options ??= new FsckOptions();
@@ -149,6 +158,7 @@ namespace GitWrapper.Operations
             return new FsckResult(result.IsSuccess, findings, combined);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="FsckAsync"/>.</summary>
         public FsckResult Fsck(FsckOptions? options = null) => SyncRunner.Run(() => FsckAsync(options));
 
         /// <summary>
@@ -159,6 +169,7 @@ namespace GitWrapper.Operations
             return _context.RunAsync(CommitGraphWriteArgs, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="WriteCommitGraphAsync"/>.</summary>
         public void WriteCommitGraph() => SyncRunner.Run(() => WriteCommitGraphAsync());
     }
 }

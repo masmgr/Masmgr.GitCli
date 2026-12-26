@@ -18,6 +18,7 @@ namespace GitWrapper.Parsers
         private const int RenamedHeaderSpaces = 9;
         private const int UnmergedHeaderSpaces = 10;
 
+        /// <summary>Parses <c>git status --porcelain=v2 --branch -z</c> output into a <see cref="RepositoryStatus"/>.</summary>
         public static RepositoryStatus Parse(string output)
         {
             if (string.IsNullOrEmpty(output))

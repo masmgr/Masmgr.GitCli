@@ -17,6 +17,7 @@ namespace GitWrapper.Credentials
         private const string UsernameEnvVar = "GITWRAPPER_ASKPASS_USERNAME";
         private const string PasswordEnvVar = "GITWRAPPER_ASKPASS_PASSWORD";
 
+        /// <summary>Gets the file path of the temporary askpass helper script.</summary>
         public string ScriptPath { get; }
 
         private bool _disposed;
@@ -26,6 +27,13 @@ namespace GitWrapper.Credentials
             ScriptPath = scriptPath;
         }
 
+        /// <summary>
+        /// Creates a temporary askpass script and registers the required environment variables.
+        /// </summary>
+        /// <param name="username">The username to return for username prompts.</param>
+        /// <param name="password">The password or token to return for password prompts.</param>
+        /// <param name="environment">The child process environment dictionary to populate.</param>
+        /// <returns>A disposable scope that deletes the temporary script when disposed.</returns>
         public static GitAskPassScope Create(
             string username,
             string password,
@@ -99,6 +107,7 @@ namespace GitWrapper.Credentials
             }
         }
 
+        /// <summary>Deletes the temporary askpass script from disk.</summary>
         public void Dispose()
         {
             if (_disposed)

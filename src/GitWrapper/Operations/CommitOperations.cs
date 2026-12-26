@@ -23,6 +23,7 @@ namespace GitWrapper.Operations
             _context = context;
         }
 
+        /// <summary>Creates a new commit from staged changes (<c>git commit -F -</c>).</summary>
         public async Task<Commit> CommitAsync(
             string message,
             Signature? author = null,
@@ -62,6 +63,7 @@ namespace GitWrapper.Operations
             return headCommit ?? throw new InvalidOperationException("Commit succeeded but HEAD could not be resolved.");
         }
 
+        /// <summary>Synchronous wrapper for <see cref="CommitAsync"/>.</summary>
         public Commit Commit(
             string message,
             Signature? author = null,
@@ -69,6 +71,7 @@ namespace GitWrapper.Operations
             CommitOptions? options = null) =>
             SyncRunner.Run(() => CommitAsync(message, author, committer, options));
 
+        /// <summary>Queries commit history matching the specified <see cref="LogOptions"/>.</summary>
         public async Task<IReadOnlyList<Commit>> QueryByAsync(
             LogOptions? options = null,
             CancellationToken cancellationToken = default)
@@ -162,9 +165,11 @@ namespace GitWrapper.Operations
             }
         }
 
+        /// <summary>Synchronous wrapper for <see cref="QueryByAsync"/>.</summary>
         public IReadOnlyList<Commit> QueryBy(LogOptions? options = null) =>
             SyncRunner.Run(() => QueryByAsync(options));
 
+        /// <summary>Looks up a single commit by revision spec (SHA, branch, tag), or returns <see langword="null"/> if not found.</summary>
         public async Task<Commit?> LookupAsync(
             string revisionSpec,
             CancellationToken cancellationToken = default)
@@ -185,6 +190,7 @@ namespace GitWrapper.Operations
             return parsed.Count > 0 ? parsed[0] : null;
         }
 
+        /// <summary>Synchronous wrapper for <see cref="LookupAsync"/>.</summary>
         public Commit? Lookup(string revisionSpec) =>
             SyncRunner.Run(() => LookupAsync(revisionSpec));
 
@@ -207,6 +213,7 @@ namespace GitWrapper.Operations
                 : null;
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ResolveIdAsync"/>.</summary>
         public ObjectId? ResolveId(string revisionSpec) =>
             SyncRunner.Run(() => ResolveIdAsync(revisionSpec));
     }

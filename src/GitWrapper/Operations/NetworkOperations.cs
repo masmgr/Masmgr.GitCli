@@ -18,6 +18,7 @@ namespace GitWrapper.Operations
     {
         private readonly GitRepositoryContext _context;
 
+        /// <summary>Gets remote management operations.</summary>
         public RemoteOperations Remotes { get; }
 
         internal NetworkOperations(GitRepositoryContext context, RemoteOperations remotes)
@@ -26,6 +27,7 @@ namespace GitWrapper.Operations
             Remotes = remotes;
         }
 
+        /// <summary>Fetches refs and objects from a remote repository (<c>git fetch</c>).</summary>
         public Task FetchAsync(
             string? remoteName = "origin",
             FetchOptions? options = null,
@@ -68,9 +70,11 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="FetchAsync"/>.</summary>
         public void Fetch(string? remoteName = "origin", FetchOptions? options = null) =>
             SyncRunner.Run(() => FetchAsync(remoteName, options));
 
+        /// <summary>Fetches from and integrates with a remote repository (<c>git pull</c>).</summary>
         public async Task<MergeResult> PullAsync(
             string? remoteName = null,
             string? branchName = null,
@@ -116,6 +120,7 @@ namespace GitWrapper.Operations
                 .ConfigureAwait(false);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="PullAsync"/>.</summary>
         public MergeResult Pull(
             string? remoteName = null,
             string? branchName = null,
@@ -123,6 +128,7 @@ namespace GitWrapper.Operations
             PullOptions? options = null) =>
             SyncRunner.Run(() => PullAsync(remoteName, branchName, merger, options));
 
+        /// <summary>Updates remote refs along with associated objects (<c>git push</c>).</summary>
         public Task PushAsync(
             string remoteName = "origin",
             string? refSpec = null,
@@ -170,9 +176,11 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="PushAsync"/>.</summary>
         public void Push(string remoteName = "origin", string? refSpec = null, PushOptions? options = null) =>
             SyncRunner.Run(() => PushAsync(remoteName, refSpec, options));
 
+        /// <summary>Lists references available in a remote repository (<c>git ls-remote</c>).</summary>
         public async Task<IReadOnlyDictionary<string, ObjectId>> ListReferencesAsync(
             string remoteOrUrl,
             Credentials.GitCredentials? credentials = null,
@@ -206,6 +214,7 @@ namespace GitWrapper.Operations
             return refs;
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ListReferencesAsync"/>.</summary>
         public IReadOnlyDictionary<string, ObjectId> ListReferences(
             string remoteOrUrl,
             Credentials.GitCredentials? credentials = null) =>

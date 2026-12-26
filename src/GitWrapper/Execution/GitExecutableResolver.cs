@@ -10,6 +10,12 @@ namespace GitWrapper.Execution
     /// </summary>
     public static class GitExecutableResolver
     {
+        /// <summary>
+        /// Resolves the full path to the <c>git</c> executable from an explicit path, <c>PATH</c>, or standard install locations.
+        /// </summary>
+        /// <param name="explicitPath">Optional explicit path to the <c>git</c> executable.</param>
+        /// <returns>The resolved path to the <c>git</c> executable.</returns>
+        /// <exception cref="GitNotFoundException">Thrown when <c>git</c> cannot be found.</exception>
         public static string Resolve(string? explicitPath = null)
         {
             if (!string.IsNullOrWhiteSpace(explicitPath))

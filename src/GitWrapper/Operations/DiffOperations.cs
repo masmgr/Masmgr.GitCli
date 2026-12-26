@@ -45,6 +45,7 @@ namespace GitWrapper.Operations
             return new PatchStats(merged);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="CompareAsync"/>.</summary>
         public PatchStats Compare(
             string? fromCommittish = null,
             string? toCommittish = null,
@@ -66,6 +67,7 @@ namespace GitWrapper.Operations
             return DiffParser.ParseNameStatusZ(result.StandardOutput);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="CompareFileChangesAsync"/>.</summary>
         public IReadOnlyList<DiffEntry> CompareFileChanges(
             string? fromCommittish = null,
             string? toCommittish = null,
@@ -91,12 +93,14 @@ namespace GitWrapper.Operations
             return result.StandardOutput.Split(ParserPrimitives.NullSeparator, StringSplitOptions.RemoveEmptyEntries);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="CompareFileNamesAsync"/>.</summary>
         public IReadOnlyList<string> CompareFileNames(
             string? fromCommittish = null,
             string? toCommittish = null,
             DiffOptions? options = null) =>
             SyncRunner.Run(() => CompareFileNamesAsync(fromCommittish, toCommittish, options));
 
+        /// <summary>Generates a unified diff patch string (<c>git diff --patch</c>).</summary>
         public async Task<string> ComparePatchAsync(
             string? fromCommittish = null,
             string? toCommittish = null,
@@ -108,6 +112,7 @@ namespace GitWrapper.Operations
             return result.StandardOutput;
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ComparePatchAsync"/>.</summary>
         public string ComparePatch(
             string? fromCommittish = null,
             string? toCommittish = null,

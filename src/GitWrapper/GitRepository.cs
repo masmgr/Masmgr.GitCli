@@ -29,30 +29,48 @@ namespace GitWrapper
         private readonly GitRepositoryContext _context;
         private readonly WorktreeOperations _worktree;
 
+        /// <inheritdoc />
         public string WorkingDirectory => _context.WorkingDirectory;
 
+        /// <inheritdoc />
         public IndexOperations Index { get; }
 
+        /// <inheritdoc />
         public CommitOperations Commits { get; }
 
+        /// <inheritdoc />
         public BranchOperations Branches { get; }
 
+        /// <inheritdoc />
         public TagOperations Tags { get; }
 
+        /// <inheritdoc />
         public DiffOperations Diff { get; }
 
+        /// <inheritdoc />
         public StashOperations Stashes { get; }
 
+        /// <inheritdoc />
         public RemoteOperations Remotes { get; }
 
+        /// <inheritdoc />
         public NetworkOperations Network { get; }
 
+        /// <inheritdoc />
         public ConfigOperations Config { get; }
 
+        /// <inheritdoc />
         public ObjectOperations Objects { get; }
 
+        /// <inheritdoc />
         public MaintenanceOperations Maintenance { get; }
 
+        /// <summary>
+        /// Opens a <see cref="GitRepository"/> rooted at <paramref name="repositoryPath"/>.
+        /// Validates that the directory exists; Git repository validity is checked lazily on command execution.
+        /// </summary>
+        /// <param name="repositoryPath">Path to the repository working directory or bare repository.</param>
+        /// <param name="options">Optional configuration for git executable path, timeout, credentials, or custom executor.</param>
         public GitRepository(string repositoryPath, GitRepositoryOptions? options = null)
         {
             Guard.NotNullOrWhiteSpace(repositoryPath, nameof(repositoryPath), "Repository path cannot be empty.");
@@ -84,6 +102,7 @@ namespace GitWrapper
 
         #region Static Factory & Discovery Methods
 
+        /// <summary>Initializes a new Git repository at <paramref name="path"/> (<c>git init</c>).</summary>
         public static async Task<GitRepository> InitAsync(
             string path,
             InitOptions? initOptions = null,
@@ -115,12 +134,14 @@ namespace GitWrapper
             return new GitRepository(fullPath, repositoryOptions);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="InitAsync"/>.</summary>
         public static GitRepository Init(
             string path,
             InitOptions? initOptions = null,
             GitRepositoryOptions? repositoryOptions = null) =>
             SyncRunner.Run(() => InitAsync(path, initOptions, repositoryOptions));
 
+        /// <summary>Clones a remote or local Git repository into <paramref name="workdirPath"/> (<c>git clone</c>).</summary>
         public static async Task<GitRepository> CloneAsync(
             string sourceUrl,
             string workdirPath,
@@ -175,6 +196,7 @@ namespace GitWrapper
             return new GitRepository(fullPath, repositoryOptions);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="CloneAsync"/>.</summary>
         public static GitRepository Clone(
             string sourceUrl,
             string workdirPath,
@@ -182,6 +204,7 @@ namespace GitWrapper
             GitRepositoryOptions? repositoryOptions = null) =>
             SyncRunner.Run(() => CloneAsync(sourceUrl, workdirPath, cloneOptions, repositoryOptions));
 
+        /// <summary>Discovers the enclosing <c>.git</c> directory starting from <paramref name="startingPath"/>, or returns <see langword="null"/> if none is found.</summary>
         public static async Task<string?> DiscoverAsync(
             string startingPath,
             GitRepositoryOptions? repositoryOptions = null,
@@ -222,9 +245,11 @@ namespace GitWrapper
             return ResolveRelativePath(fullPath, gitDir);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="DiscoverAsync"/>.</summary>
         public static string? Discover(string startingPath, GitRepositoryOptions? repositoryOptions = null) =>
             SyncRunner.Run(() => DiscoverAsync(startingPath, repositoryOptions));
 
+        /// <summary>Determines whether <paramref name="path"/> points to or resides inside a valid Git repository.</summary>
         public static async Task<bool> IsValidAsync(
             string path,
             GitRepositoryOptions? repositoryOptions = null,
@@ -234,6 +259,7 @@ namespace GitWrapper
             return discovered != null;
         }
 
+        /// <summary>Synchronous wrapper for <see cref="IsValidAsync"/>.</summary>
         public static bool IsValid(string path, GitRepositoryOptions? repositoryOptions = null) =>
             SyncRunner.Run(() => IsValidAsync(path, repositoryOptions));
 
@@ -241,6 +267,7 @@ namespace GitWrapper
 
         #region Repository Info & Head
 
+        /// <inheritdoc />
         public async Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default)
         {
             var infoRes = await _context.RunAsync(
@@ -286,8 +313,10 @@ namespace GitWrapper
             return new RepositoryInformation(gitDir, workDir, isBare, isHeadDetached, isHeadUnborn);
         }
 
+        /// <inheritdoc />
         public RepositoryInformation GetInfo() => SyncRunner.Run(() => GetInfoAsync());
 
+        /// <inheritdoc />
         public async Task<Branch?> GetHeadAsync(CancellationToken cancellationToken = default)
         {
             var branches = await Branches.ListAsync(includeRemote: false, cancellationToken).ConfigureAwait(false);
@@ -304,45 +333,59 @@ namespace GitWrapper
                 : null;
         }
 
+        /// <inheritdoc />
         public Branch? GetHead() => SyncRunner.Run(() => GetHeadAsync());
 
         #endregion
 
         #region Convenience Shortcuts (LibGit2Sharp-style)
 
+        /// <inheritdoc />
         public Task<RepositoryStatus> RetrieveStatusAsync(StatusOptions? options = null, CancellationToken cancellationToken = default) =>
             Index.RetrieveStatusAsync(options, cancellationToken);
 
+        /// <inheritdoc />
         public RepositoryStatus RetrieveStatus(StatusOptions? options = null) =>
             Index.RetrieveStatus(options);
 
+        /// <inheritdoc />
         public Task StageAsync(string path, StageOptions? options = null, CancellationToken cancellationToken = default) =>
             Index.StageAsync(path, options, cancellationToken);
 
+        /// <inheritdoc />
         public void Stage(string path, StageOptions? options = null) =>
             Index.Stage(path, options);
 
+        /// <inheritdoc />
         public Task StageAsync(IEnumerable<string> paths, StageOptions? options = null, CancellationToken cancellationToken = default) =>
             Index.StageAsync(paths, options, cancellationToken);
 
+        /// <inheritdoc />
         public void Stage(IEnumerable<string> paths, StageOptions? options = null) =>
             Index.Stage(paths, options);
 
+        /// <inheritdoc />
         public Task StageAllAsync(CancellationToken cancellationToken = default) =>
             Index.StageAllAsync(cancellationToken);
 
+        /// <inheritdoc />
         public void StageAll() => Index.StageAll();
 
+        /// <inheritdoc />
         public Task UnstageAsync(string path, CancellationToken cancellationToken = default) =>
             Index.UnstageAsync(path, cancellationToken);
 
+        /// <inheritdoc />
         public void Unstage(string path) => Index.Unstage(path);
 
+        /// <inheritdoc />
         public Task UnstageAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default) =>
             Index.UnstageAsync(paths, cancellationToken);
 
+        /// <inheritdoc />
         public void Unstage(IEnumerable<string> paths) => Index.Unstage(paths);
 
+        /// <inheritdoc />
         public Task<Commit> CommitAsync(
             string message,
             Signature? author = null,
@@ -351,6 +394,7 @@ namespace GitWrapper
             CancellationToken cancellationToken = default) =>
             Commits.CommitAsync(message, author, committer, options, cancellationToken);
 
+        /// <inheritdoc />
         public Commit Commit(
             string message,
             Signature? author = null,
@@ -358,24 +402,29 @@ namespace GitWrapper
             CommitOptions? options = null) =>
             Commits.Commit(message, author, committer, options);
 
+        /// <inheritdoc />
         public Task CheckoutAsync(
             string branchOrCommit,
             CheckoutOptions? options = null,
             CancellationToken cancellationToken = default) =>
             _worktree.CheckoutAsync(branchOrCommit, options, cancellationToken);
 
+        /// <inheritdoc />
         public void Checkout(string branchOrCommit, CheckoutOptions? options = null) =>
             SyncRunner.Run(() => CheckoutAsync(branchOrCommit, options));
 
+        /// <inheritdoc />
         public Task CheckoutPathsAsync(
             string committishOrBranchSpec,
             IEnumerable<string> paths,
             CancellationToken cancellationToken = default) =>
             _worktree.CheckoutPathsAsync(committishOrBranchSpec, paths, cancellationToken);
 
+        /// <inheritdoc />
         public void CheckoutPaths(string committishOrBranchSpec, IEnumerable<string> paths) =>
             SyncRunner.Run(() => CheckoutPathsAsync(committishOrBranchSpec, paths));
 
+        /// <inheritdoc />
         public Task<MergeResult> MergeAsync(
             string branchOrCommit,
             Signature? merger = null,
@@ -383,23 +432,29 @@ namespace GitWrapper
             CancellationToken cancellationToken = default) =>
             _worktree.MergeAsync(branchOrCommit, merger, options, cancellationToken);
 
+        /// <inheritdoc />
         public MergeResult Merge(string branchOrCommit, Signature? merger = null, MergeOptions? options = null) =>
             SyncRunner.Run(() => MergeAsync(branchOrCommit, merger, options));
 
+        /// <inheritdoc />
         public Task AbortMergeAsync(CancellationToken cancellationToken = default) =>
             _worktree.AbortMergeAsync(cancellationToken);
 
+        /// <inheritdoc />
         public void AbortMerge() => SyncRunner.Run(() => AbortMergeAsync());
 
+        /// <inheritdoc />
         public Task ResetAsync(
             ResetMode resetMode,
             string? committish = null,
             CancellationToken cancellationToken = default) =>
             _worktree.ResetAsync(resetMode, committish, cancellationToken);
 
+        /// <inheritdoc />
         public void Reset(ResetMode resetMode, string? committish = null) =>
             SyncRunner.Run(() => ResetAsync(resetMode, committish));
 
+        /// <inheritdoc />
         public Task<GitCommandResult> ExecuteRawAsync(
             IReadOnlyList<string> arguments,
             bool throwOnNonZeroExitCode = true,
@@ -409,6 +464,7 @@ namespace GitWrapper
                 throwOnNonZeroExitCode: throwOnNonZeroExitCode,
                 cancellationToken: cancellationToken);
 
+        /// <inheritdoc />
         public GitCommandResult ExecuteRaw(IReadOnlyList<string> arguments, bool throwOnNonZeroExitCode = true) =>
             SyncRunner.Run(() => ExecuteRawAsync(arguments, throwOnNonZeroExitCode));
 

@@ -7,6 +7,14 @@ namespace GitWrapper.Exceptions
     /// </summary>
     public static class GitExceptionClassifier
     {
+        /// <summary>
+        /// Classifies a failed Git CLI invocation into the most specific <see cref="GitException"/> subclass.
+        /// </summary>
+        /// <param name="exitCode">The non-zero exit code returned by Git.</param>
+        /// <param name="standardOutput">The captured standard output.</param>
+        /// <param name="standardError">The captured standard error.</param>
+        /// <param name="commandDisplay">The sanitized command string for diagnostics.</param>
+        /// <returns>A classified <see cref="GitException"/> instance.</returns>
         public static GitException Classify(
             int exitCode,
             string standardOutput,

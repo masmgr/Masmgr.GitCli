@@ -24,14 +24,17 @@ namespace GitWrapper.Operations
             _context = context;
         }
 
+        /// <summary>Lists all configured remotes and their fetch/push URLs.</summary>
         public async Task<IReadOnlyList<Remote>> ListAsync(CancellationToken cancellationToken = default)
         {
             var result = await _context.RunAsync(RemoteVerboseArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
             return RemoteParser.Parse(result.StandardOutput);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ListAsync"/>.</summary>
         public IReadOnlyList<Remote> List() => SyncRunner.Run(() => ListAsync());
 
+        /// <summary>Gets a configured remote by name, or <see langword="null"/> if not found.</summary>
         public async Task<Remote?> GetAsync(string name, CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(name, nameof(name), "Remote name cannot be empty.");
@@ -40,8 +43,10 @@ namespace GitWrapper.Operations
             return remotes.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal));
         }
 
+        /// <summary>Synchronous wrapper for <see cref="GetAsync"/>.</summary>
         public Remote? Get(string name) => SyncRunner.Run(() => GetAsync(name));
 
+        /// <summary>Adds a new remote (<c>git remote add</c>).</summary>
         public async Task<Remote> AddAsync(string name, string url, CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(name, nameof(name), "Remote name cannot be empty.");
@@ -51,16 +56,20 @@ namespace GitWrapper.Operations
             return new Remote(name, url, url);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="AddAsync"/>.</summary>
         public Remote Add(string name, string url) => SyncRunner.Run(() => AddAsync(name, url));
 
+        /// <summary>Removes an existing remote (<c>git remote remove</c>).</summary>
         public Task RemoveAsync(string name, CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(name, nameof(name), "Remote name cannot be empty.");
             return _context.RunAsync(new[] { "remote", "remove", name }, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="RemoveAsync"/>.</summary>
         public void Remove(string name) => SyncRunner.Run(() => RemoveAsync(name));
 
+        /// <summary>Updates the fetch or push URL of an existing remote (<c>git remote set-url</c>).</summary>
         public Task UpdateUrlAsync(
             string name,
             string newUrl,
@@ -82,6 +91,7 @@ namespace GitWrapper.Operations
             return _context.RunAsync(args, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="UpdateUrlAsync"/>.</summary>
         public void UpdateUrl(string name, string newUrl, bool pushUrlOnly = false) =>
             SyncRunner.Run(() => UpdateUrlAsync(name, newUrl, pushUrlOnly));
     }

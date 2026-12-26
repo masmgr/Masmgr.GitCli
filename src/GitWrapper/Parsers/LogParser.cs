@@ -9,8 +9,10 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class LogParser
     {
+        /// <summary>The <c>git log --format</c> string expected by <see cref="Parse"/>.</summary>
         public const string FormatString = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%cn%x1f%ce%x1f%cI%x1f%s%x1f%B";
 
+        /// <summary>Parses NUL-delimited <c>git log</c> output formatted with <see cref="FormatString"/>.</summary>
         public static IReadOnlyList<Commit> Parse(string output)
         {
             if (string.IsNullOrEmpty(output))

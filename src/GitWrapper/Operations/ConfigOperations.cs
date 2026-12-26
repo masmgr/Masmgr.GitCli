@@ -21,6 +21,7 @@ namespace GitWrapper.Operations
             _context = context;
         }
 
+        /// <summary>Gets a Git configuration value by key, or <see langword="null"/> if not set.</summary>
         public async Task<string?> GetAsync(
             string key,
             ConfigurationLevel? level = null,
@@ -52,9 +53,11 @@ namespace GitWrapper.Operations
             return result.StandardOutput.TrimEnd('\r', '\n');
         }
 
+        /// <summary>Synchronous wrapper for <see cref="GetAsync"/>.</summary>
         public string? Get(string key, ConfigurationLevel? level = null) =>
             SyncRunner.Run(() => GetAsync(key, level));
 
+        /// <summary>Sets a Git configuration value at the specified scope level.</summary>
         public Task SetAsync(
             string key,
             string value,
@@ -72,9 +75,11 @@ namespace GitWrapper.Operations
             return _context.RunAsync(args, cancellationToken: cancellationToken);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="SetAsync"/>.</summary>
         public void Set(string key, string value, ConfigurationLevel level = ConfigurationLevel.Local) =>
             SyncRunner.Run(() => SetAsync(key, value, level));
 
+        /// <summary>Removes a Git configuration key at the specified scope level (idempotent if absent).</summary>
         public async Task UnsetAsync(
             string key,
             ConfigurationLevel level = ConfigurationLevel.Local,
@@ -99,9 +104,11 @@ namespace GitWrapper.Operations
             }
         }
 
+        /// <summary>Synchronous wrapper for <see cref="UnsetAsync"/>.</summary>
         public void Unset(string key, ConfigurationLevel level = ConfigurationLevel.Local) =>
             SyncRunner.Run(() => UnsetAsync(key, level));
 
+        /// <summary>Lists all Git configuration entries at the specified (or effective) scope level.</summary>
         public async Task<IReadOnlyList<ConfigurationEntry>> ListAsync(
             ConfigurationLevel? level = null,
             CancellationToken cancellationToken = default)
@@ -115,6 +122,7 @@ namespace GitWrapper.Operations
             return ConfigParser.ParseNullDelimited(result.StandardOutput, level);
         }
 
+        /// <summary>Synchronous wrapper for <see cref="ListAsync"/>.</summary>
         public IReadOnlyList<ConfigurationEntry> List(ConfigurationLevel? level = null) =>
             SyncRunner.Run(() => ListAsync(level));
 

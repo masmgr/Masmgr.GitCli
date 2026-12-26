@@ -9,23 +9,37 @@ namespace GitWrapper.Execution
     /// </summary>
     public sealed class GitCommandRequest
     {
+        /// <summary>Gets the Git subcommand and argument list.</summary>
         public IReadOnlyList<string> Arguments { get; }
 
+        /// <summary>Gets the optional working directory for the process.</summary>
         public string? WorkingDirectory { get; }
 
+        /// <summary>Gets the optional UTF-8 text written to standard input.</summary>
         public string? StandardInput { get; }
 
+        /// <summary>Gets optional additional environment variables for the child process.</summary>
         public IReadOnlyDictionary<string, string?>? EnvironmentVariables { get; }
 
+        /// <summary>Gets optional credentials applied to the command execution environment.</summary>
         public GitCredentials? Credentials { get; }
 
         /// <summary>
-        /// When true, non-zero exit codes throw a classified <see cref="Exceptions.GitException"/>.
+        /// Gets a value indicating whether non-zero exit codes throw a classified <see cref="Exceptions.GitException"/>.
         /// </summary>
         public bool ThrowOnNonZeroExitCode { get; }
 
+        /// <summary>Gets the optional per-command timeout overriding the executor default.</summary>
         public TimeSpan? Timeout { get; }
 
+        /// <summary>Initializes a new instance of <see cref="GitCommandRequest"/>.</summary>
+        /// <param name="arguments">The Git subcommand and arguments.</param>
+        /// <param name="workingDirectory">Optional working directory.</param>
+        /// <param name="standardInput">Optional standard input text.</param>
+        /// <param name="environmentVariables">Optional extra environment variables.</param>
+        /// <param name="credentials">Optional credentials for remote operations.</param>
+        /// <param name="throwOnNonZeroExitCode">Whether to throw on non-zero exit codes.</param>
+        /// <param name="timeout">Optional per-command timeout.</param>
         public GitCommandRequest(
             IReadOnlyList<string> arguments,
             string? workingDirectory = null,

@@ -3,20 +3,30 @@ using System;
 namespace GitWrapper.Execution
 {
     /// <summary>
-    /// Captures the result of executing a Git CLI command.
+    /// Captures the text result of executing a Git CLI command.
     /// </summary>
     public sealed class GitCommandResult
     {
+        /// <summary>Gets the process exit code.</summary>
         public int ExitCode { get; }
 
+        /// <summary>Gets the standard output decoded as UTF-8.</summary>
         public string StandardOutput { get; }
 
+        /// <summary>Gets the standard error decoded as UTF-8.</summary>
         public string StandardError { get; }
 
+        /// <summary>Gets the elapsed execution time of the command.</summary>
         public TimeSpan Duration { get; }
 
+        /// <summary>Gets a value indicating whether the command exited with code 0.</summary>
         public bool IsSuccess => ExitCode == 0;
 
+        /// <summary>Initializes a new instance of <see cref="GitCommandResult"/>.</summary>
+        /// <param name="exitCode">The process exit code.</param>
+        /// <param name="standardOutput">The captured standard output text.</param>
+        /// <param name="standardError">The captured standard error text.</param>
+        /// <param name="duration">The command execution duration.</param>
         public GitCommandResult(int exitCode, string standardOutput, string standardError, TimeSpan duration)
         {
             ExitCode = exitCode;
