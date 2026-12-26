@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
 using GitWrapper.Parsers;
@@ -38,10 +39,7 @@ namespace GitWrapper.Operations
             TagOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(tagName))
-            {
-                throw new ArgumentException("Tag name cannot be empty.", nameof(tagName));
-            }
+            Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
 
             options ??= new TagOptions();
             var args = new List<string> { "tag" };
@@ -70,15 +68,8 @@ namespace GitWrapper.Operations
             TagOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(tagName))
-            {
-                throw new ArgumentException("Tag name cannot be empty.", nameof(tagName));
-            }
-
-            if (message == null)
-            {
-                throw new ArgumentNullException(nameof(message));
-            }
+            Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
+            Guard.NotNull(message, nameof(message));
 
             options ??= new TagOptions();
             var args = new List<string> { "tag", "-a", "-F", "-" };
@@ -109,11 +100,7 @@ namespace GitWrapper.Operations
 
         public Task RemoveAsync(string tagName, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(tagName))
-            {
-                throw new ArgumentException("Tag name cannot be empty.", nameof(tagName));
-            }
-
+            Guard.NotNullOrWhiteSpace(tagName, nameof(tagName), "Tag name cannot be empty.");
             return _context.RunAsync(new[] { "tag", "-d", tagName }, cancellationToken: cancellationToken);
         }
 

@@ -16,12 +16,6 @@ namespace GitWrapper.Parsers
         public const string TagFormat =
             "%(refname)%1f%(refname:short)%1f%(objecttype)%1f%(objectname)%1f%(*objectname)%1f%(taggername)%1f%(taggeremail)%1f%(taggerdate:iso-strict)%1f%(contents)%1e";
 
-        private static readonly char[] LineSeparators = { '\r', '\n' };
-        private static readonly char[] TabSeparator = { '\t' };
-        private static readonly char[] RecordSeparator = { '\x1e' };
-        private static readonly char[] FieldSeparator = { '\x1f' };
-        private static readonly char[] CommaSeparator = { ',' };
-
         public static IReadOnlyList<Branch> ParseBranches(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -29,12 +23,12 @@ namespace GitWrapper.Parsers
                 return Array.Empty<Branch>();
             }
 
-            var lines = output.Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+            var lines = output.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
             var branches = new List<Branch>(lines.Length);
 
             foreach (var line in lines)
             {
-                var fields = line.Split(TabSeparator, StringSplitOptions.None);
+                var fields = line.Split(ParserPrimitives.TabSeparator, StringSplitOptions.None);
                 if (fields.Length < 4)
                 {
                     continue;
@@ -81,7 +75,7 @@ namespace GitWrapper.Parsers
                 return Array.Empty<Tag>();
             }
 
-            var records = output.Split(RecordSeparator, StringSplitOptions.RemoveEmptyEntries);
+            var records = output.Split(ParserPrimitives.RecordSeparator, StringSplitOptions.RemoveEmptyEntries);
             var tags = new List<Tag>(records.Length);
 
             foreach (var rawRecord in records)
@@ -92,7 +86,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var fields = record.Split(FieldSeparator, StringSplitOptions.None);
+                var fields = record.Split(ParserPrimitives.FieldSeparator, StringSplitOptions.None);
                 if (fields.Length < 9)
                 {
                     continue;
@@ -124,8 +118,7 @@ namespace GitWrapper.Parsers
                     Signature? tagger = null;
                     if (!string.IsNullOrEmpty(taggerName) || !string.IsNullOrEmpty(taggerEmail))
                     {
-                        DateTimeOffset.TryParse(taggerDateStr, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date);
-                        tagger = new Signature(taggerName, taggerEmail, date);
+                        tagger = new Signature(taggerName, taggerEmail, ParserPrimitives.ParseIsoDateOrDefault(taggerDateStr));
                     }
 
                     tags.Add(new Tag(
@@ -165,7 +158,7 @@ namespace GitWrapper.Parsers
                 return;
             }
 
-            var parts = trackInfo.Split(CommaSeparator, StringSplitOptions.RemoveEmptyEntries);
+            var parts = trackInfo.Split(ParserPrimitives.CommaSeparator, StringSplitOptions.RemoveEmptyEntries);
             foreach (var rawPart in parts)
             {
                 var part = rawPart.Trim();

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
 
@@ -25,10 +26,7 @@ namespace GitWrapper.Operations
             ConfigurationLevel? level = null,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                throw new ArgumentException("Configuration key cannot be empty.", nameof(key));
-            }
+            Guard.NotNullOrWhiteSpace(key, nameof(key), "Configuration key cannot be empty.");
 
             var args = new List<string> { "config" };
             AppendLevelFlag(args, level);
@@ -48,11 +46,7 @@ namespace GitWrapper.Operations
 
             if (!result.IsSuccess)
             {
-                throw Exceptions.GitExceptionClassifier.Classify(
-                    result.ExitCode,
-                    result.StandardOutput,
-                    result.StandardError,
-                    "git " + string.Join(" ", args));
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
             return result.StandardOutput.TrimEnd('\r', '\n');
@@ -67,15 +61,8 @@ namespace GitWrapper.Operations
             ConfigurationLevel level = ConfigurationLevel.Local,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                throw new ArgumentException("Configuration key cannot be empty.", nameof(key));
-            }
-
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
+            Guard.NotNullOrWhiteSpace(key, nameof(key), "Configuration key cannot be empty.");
+            Guard.NotNull(value, nameof(value));
 
             var args = new List<string> { "config" };
             AppendLevelFlag(args, level);
@@ -93,10 +80,7 @@ namespace GitWrapper.Operations
             ConfigurationLevel level = ConfigurationLevel.Local,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                throw new ArgumentException("Configuration key cannot be empty.", nameof(key));
-            }
+            Guard.NotNullOrWhiteSpace(key, nameof(key), "Configuration key cannot be empty.");
 
             var args = new List<string> { "config" };
             AppendLevelFlag(args, level);
@@ -111,11 +95,7 @@ namespace GitWrapper.Operations
             // Exit code 5 means key was not present — treat Unset as idempotent.
             if (!result.IsSuccess && result.ExitCode != 5)
             {
-                throw Exceptions.GitExceptionClassifier.Classify(
-                    result.ExitCode,
-                    result.StandardOutput,
-                    result.StandardError,
-                    "git " + string.Join(" ", args));
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
         }
 

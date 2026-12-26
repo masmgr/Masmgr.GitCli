@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
 
@@ -46,10 +47,7 @@ namespace GitWrapper.Operations
 
         public async Task<Branch?> GetAsync(string branchName, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(branchName))
-            {
-                throw new ArgumentException("Branch name cannot be empty.", nameof(branchName));
-            }
+            Guard.NotNullOrWhiteSpace(branchName, nameof(branchName), "Branch name cannot be empty.");
 
             var branches = await ListAsync(includeRemote: true, cancellationToken).ConfigureAwait(false);
             return branches.FirstOrDefault(b =>
@@ -65,10 +63,7 @@ namespace GitWrapper.Operations
             bool allowOverwrite = false,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                throw new ArgumentException("Branch name cannot be empty.", nameof(name));
-            }
+            Guard.NotNullOrWhiteSpace(name, nameof(name), "Branch name cannot be empty.");
 
             var args = new List<string> { "branch" };
             if (allowOverwrite)
@@ -95,10 +90,7 @@ namespace GitWrapper.Operations
             bool force = false,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                throw new ArgumentException("Branch name cannot be empty.", nameof(name));
-            }
+            Guard.NotNullOrWhiteSpace(name, nameof(name), "Branch name cannot be empty.");
 
             return _context.RunAsync(
                 new[] { "branch", force ? "-D" : "-d", name },
@@ -114,15 +106,8 @@ namespace GitWrapper.Operations
             bool allowOverwrite = false,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(currentName))
-            {
-                throw new ArgumentException("Current branch name cannot be empty.", nameof(currentName));
-            }
-
-            if (string.IsNullOrWhiteSpace(newName))
-            {
-                throw new ArgumentException("New branch name cannot be empty.", nameof(newName));
-            }
+            Guard.NotNullOrWhiteSpace(currentName, nameof(currentName), "Current branch name cannot be empty.");
+            Guard.NotNullOrWhiteSpace(newName, nameof(newName), "New branch name cannot be empty.");
 
             await _context.RunAsync(
                 new[] { "branch", allowOverwrite ? "-M" : "-m", currentName, newName },
@@ -140,15 +125,8 @@ namespace GitWrapper.Operations
             string upstreamBranchName,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(localBranchName))
-            {
-                throw new ArgumentException("Local branch name cannot be empty.", nameof(localBranchName));
-            }
-
-            if (string.IsNullOrWhiteSpace(upstreamBranchName))
-            {
-                throw new ArgumentException("Upstream branch name cannot be empty.", nameof(upstreamBranchName));
-            }
+            Guard.NotNullOrWhiteSpace(localBranchName, nameof(localBranchName), "Local branch name cannot be empty.");
+            Guard.NotNullOrWhiteSpace(upstreamBranchName, nameof(upstreamBranchName), "Upstream branch name cannot be empty.");
 
             return _context.RunAsync(
                 new[] { "branch", "--set-upstream-to=" + upstreamBranchName, localBranchName },

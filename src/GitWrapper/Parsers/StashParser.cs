@@ -12,9 +12,6 @@ namespace GitWrapper.Parsers
     {
         public const string FormatString = "%gd%x1f%H%x1f%aI%x1f%gs";
 
-        private static readonly char[] NullSeparator = { '\0' };
-        private static readonly char[] FieldSeparator = { '\x1f' };
-
         public static IReadOnlyList<Stash> Parse(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -22,7 +19,7 @@ namespace GitWrapper.Parsers
                 return Array.Empty<Stash>();
             }
 
-            var records = output.Split(NullSeparator, StringSplitOptions.RemoveEmptyEntries);
+            var records = output.Split(ParserPrimitives.NullSeparator, StringSplitOptions.RemoveEmptyEntries);
             var stashes = new List<Stash>(records.Length);
 
             foreach (var rawRecord in records)
@@ -33,7 +30,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var fields = record.Split(FieldSeparator, StringSplitOptions.None);
+                var fields = record.Split(ParserPrimitives.FieldSeparator, StringSplitOptions.None);
                 if (fields.Length < 4)
                 {
                     continue;
@@ -45,7 +42,7 @@ namespace GitWrapper.Parsers
                 }
 
                 var index = ParseStashIndex(fields[0], stashes.Count);
-                DateTimeOffset.TryParse(fields[2], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date);
+                var date = ParserPrimitives.ParseIsoDateOrDefault(fields[2]);
                 var message = fields[3].TrimEnd('\r', '\n');
 
                 stashes.Add(new Stash(index, id, message, date));

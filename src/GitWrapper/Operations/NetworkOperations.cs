@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using GitWrapper.Exceptions;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
+using GitWrapper.Parsers;
 
 namespace GitWrapper.Operations
 {
@@ -15,11 +16,6 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class NetworkOperations
     {
-        private static readonly char[] LineSeparators = { '\r', '\n' };
-        private static readonly char[] NullSeparator = { '\0' };
-        private static readonly string[] ConflictedDiffArgs = { "diff", "--name-only", "--diff-filter=U", "-z" };
-        private static readonly string[] VerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
-
         private readonly GitRepositoryContext _context;
 
         public RemoteOperations Remotes { get; }
@@ -95,15 +91,7 @@ namespace GitWrapper.Operations
                 args.Add("--prune");
             }
 
-            switch (options.FastForwardStrategy)
-            {
-                case FastForwardStrategy.FastForwardOnly:
-                    args.Add("--ff-only");
-                    break;
-                case FastForwardStrategy.NoFastForward:
-                    args.Add("--no-ff");
-                    break;
-            }
+            GitRepositoryContext.AppendFastForwardStrategy(args, options.FastForwardStrategy);
 
             if (!string.IsNullOrWhiteSpace(remoteName))
             {
@@ -123,7 +111,9 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            return await InterpretMergeOrPullResultAsync(result, args, cancellationToken).ConfigureAwait(false);
+            return await MergeResultInterpreter
+                .InterpretAsync(_context, result, args, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         public MergeResult Pull(
@@ -139,10 +129,7 @@ namespace GitWrapper.Operations
             PushOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(remoteName))
-            {
-                throw new ArgumentException("Remote name cannot be empty.", nameof(remoteName));
-            }
+            Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName), "Remote name cannot be empty.");
 
             options ??= new PushOptions();
             var args = new List<string> { "push" };
@@ -191,10 +178,7 @@ namespace GitWrapper.Operations
             Credentials.GitCredentials? credentials = null,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(remoteOrUrl))
-            {
-                throw new ArgumentException("Remote or URL cannot be empty.", nameof(remoteOrUrl));
-            }
+            Guard.NotNullOrWhiteSpace(remoteOrUrl, nameof(remoteOrUrl), "Remote or URL cannot be empty.");
 
             var result = await _context.RunAsync(
                 new[] { "ls-remote", "--", remoteOrUrl },
@@ -202,7 +186,7 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var refs = new Dictionary<string, ObjectId>(StringComparer.Ordinal);
-            var lines = result.StandardOutput.Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+            var lines = result.StandardOutput.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
             foreach (var line in lines)
             {
                 var tabIndex = line.IndexOf('\t');
@@ -226,76 +210,5 @@ namespace GitWrapper.Operations
             string remoteOrUrl,
             Credentials.GitCredentials? credentials = null) =>
             SyncRunner.Run(() => ListReferencesAsync(remoteOrUrl, credentials));
-
-        internal async Task<MergeResult> InterpretMergeOrPullResultAsync(
-            GitCommandResult result,
-            IReadOnlyList<string> args,
-            CancellationToken cancellationToken)
-        {
-            var combined = string.IsNullOrWhiteSpace(result.StandardError)
-                ? result.StandardOutput
-                : result.StandardOutput + "\n" + result.StandardError;
-
-            if (!result.IsSuccess)
-            {
-                var conflicts = await GetConflictedFilesAsync(cancellationToken).ConfigureAwait(false);
-                if (conflicts.Count > 0 ||
-                    combined.IndexOf("CONFLICT (", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return new MergeResult(MergeStatus.Conflicts, null, conflicts, combined);
-                }
-
-                throw GitExceptionClassifier.Classify(
-                    result.ExitCode,
-                    result.StandardOutput,
-                    result.StandardError,
-                    "git " + string.Join(" ", args));
-            }
-
-            var headId = await TryGetHeadIdAsync(cancellationToken).ConfigureAwait(false);
-
-            if (combined.IndexOf("Already up to date", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                combined.IndexOf("Already up-to-date", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return new MergeResult(MergeStatus.UpToDate, headId, null, combined);
-            }
-
-            if (combined.IndexOf("Fast-forward", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return new MergeResult(MergeStatus.FastForward, headId, null, combined);
-            }
-
-            return new MergeResult(MergeStatus.NonFastForward, headId, null, combined);
-        }
-
-        private async Task<IReadOnlyList<string>> GetConflictedFilesAsync(CancellationToken cancellationToken)
-        {
-            var diffResult = await _context.RunAsync(
-                ConflictedDiffArgs,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            if (!diffResult.IsSuccess || string.IsNullOrEmpty(diffResult.StandardOutput))
-            {
-                return Array.Empty<string>();
-            }
-
-            return diffResult.StandardOutput.Split(NullSeparator, StringSplitOptions.RemoveEmptyEntries);
-        }
-
-        private async Task<ObjectId?> TryGetHeadIdAsync(CancellationToken cancellationToken)
-        {
-            var revResult = await _context.RunAsync(
-                VerifyHeadArgs,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            if (revResult.IsSuccess && ObjectId.TryParse(revResult.StandardOutput.Trim(), out var id))
-            {
-                return id;
-            }
-
-            return null;
-        }
     }
 }

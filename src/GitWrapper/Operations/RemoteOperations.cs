@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
 
@@ -33,10 +34,7 @@ namespace GitWrapper.Operations
 
         public async Task<Remote?> GetAsync(string name, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                throw new ArgumentException("Remote name cannot be empty.", nameof(name));
-            }
+            Guard.NotNullOrWhiteSpace(name, nameof(name), "Remote name cannot be empty.");
 
             var remotes = await ListAsync(cancellationToken).ConfigureAwait(false);
             return remotes.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal));
@@ -46,15 +44,8 @@ namespace GitWrapper.Operations
 
         public async Task<Remote> AddAsync(string name, string url, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                throw new ArgumentException("Remote name cannot be empty.", nameof(name));
-            }
-
-            if (string.IsNullOrWhiteSpace(url))
-            {
-                throw new ArgumentException("Remote URL cannot be empty.", nameof(url));
-            }
+            Guard.NotNullOrWhiteSpace(name, nameof(name), "Remote name cannot be empty.");
+            Guard.NotNullOrWhiteSpace(url, nameof(url), "Remote URL cannot be empty.");
 
             await _context.RunAsync(new[] { "remote", "add", name, url }, cancellationToken: cancellationToken).ConfigureAwait(false);
             return new Remote(name, url, url);
@@ -64,11 +55,7 @@ namespace GitWrapper.Operations
 
         public Task RemoveAsync(string name, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                throw new ArgumentException("Remote name cannot be empty.", nameof(name));
-            }
-
+            Guard.NotNullOrWhiteSpace(name, nameof(name), "Remote name cannot be empty.");
             return _context.RunAsync(new[] { "remote", "remove", name }, cancellationToken: cancellationToken);
         }
 
@@ -80,15 +67,8 @@ namespace GitWrapper.Operations
             bool pushUrlOnly = false,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                throw new ArgumentException("Remote name cannot be empty.", nameof(name));
-            }
-
-            if (string.IsNullOrWhiteSpace(newUrl))
-            {
-                throw new ArgumentException("New URL cannot be empty.", nameof(newUrl));
-            }
+            Guard.NotNullOrWhiteSpace(name, nameof(name), "Remote name cannot be empty.");
+            Guard.NotNullOrWhiteSpace(newUrl, nameof(newUrl), "New URL cannot be empty.");
 
             var args = new List<string> { "remote", "set-url" };
             if (pushUrlOnly)

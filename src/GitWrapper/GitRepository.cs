@@ -6,9 +6,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Operations;
 using GitWrapper.Options;
+using GitWrapper.Parsers;
 
 namespace GitWrapper
 {
@@ -23,10 +25,9 @@ namespace GitWrapper
         private static readonly string[] RevParseTopLevelArgs = { "rev-parse", "--show-toplevel" };
         private static readonly string[] RevParseVerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
         private static readonly string[] SymbolicRefHeadArgs = { "symbolic-ref", "-q", "HEAD" };
-        private static readonly string[] MergeAbortArgs = { "merge", "--abort" };
-        private static readonly char[] LineSeparators = { '\r', '\n' };
 
         private readonly GitRepositoryContext _context;
+        private readonly WorktreeOperations _worktree;
 
         public string WorkingDirectory => _context.WorkingDirectory;
 
@@ -50,10 +51,7 @@ namespace GitWrapper
 
         public GitRepository(string repositoryPath, GitRepositoryOptions? options = null)
         {
-            if (string.IsNullOrWhiteSpace(repositoryPath))
-            {
-                throw new ArgumentException("Repository path cannot be empty.", nameof(repositoryPath));
-            }
+            Guard.NotNullOrWhiteSpace(repositoryPath, nameof(repositoryPath), "Repository path cannot be empty.");
 
             var fullPath = Path.GetFullPath(repositoryPath);
             if (!Directory.Exists(fullPath))
@@ -62,10 +60,10 @@ namespace GitWrapper
             }
 
             options ??= new GitRepositoryOptions();
-            var executor = options.CommandExecutor ??
-                           new CliWrapGitCommandExecutor(options.GitExecutablePath, options.DefaultTimeout);
+            var executor = CreateExecutor(options);
 
             _context = new GitRepositoryContext(fullPath, executor, options.DefaultCredentials);
+            _worktree = new WorktreeOperations(_context);
 
             Index = new IndexOperations(_context);
             Commits = new CommitOperations(_context);
@@ -86,10 +84,7 @@ namespace GitWrapper
             GitRepositoryOptions? repositoryOptions = null,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new ArgumentException("Path cannot be empty.", nameof(path));
-            }
+            Guard.NotNullOrWhiteSpace(path, nameof(path), "Path cannot be empty.");
 
             var fullPath = Path.GetFullPath(path);
             Directory.CreateDirectory(fullPath);
@@ -127,15 +122,8 @@ namespace GitWrapper
             GitRepositoryOptions? repositoryOptions = null,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(sourceUrl))
-            {
-                throw new ArgumentException("Source URL cannot be empty.", nameof(sourceUrl));
-            }
-
-            if (string.IsNullOrWhiteSpace(workdirPath))
-            {
-                throw new ArgumentException("Working directory path cannot be empty.", nameof(workdirPath));
-            }
+            Guard.NotNullOrWhiteSpace(sourceUrl, nameof(sourceUrl), "Source URL cannot be empty.");
+            Guard.NotNullOrWhiteSpace(workdirPath, nameof(workdirPath), "Working directory path cannot be empty.");
 
             var fullPath = Path.GetFullPath(workdirPath);
             cloneOptions ??= new CloneOptions();
@@ -225,9 +213,7 @@ namespace GitWrapper
                 return null;
             }
 
-            return Path.IsPathRooted(gitDir)
-                ? Path.GetFullPath(gitDir)
-                : Path.GetFullPath(Path.Combine(fullPath, gitDir));
+            return ResolveRelativePath(fullPath, gitDir);
         }
 
         public static string? Discover(string startingPath, GitRepositoryOptions? repositoryOptions = null) =>
@@ -255,11 +241,9 @@ namespace GitWrapper
                 RevParseRepoInfoArgs,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var infoLines = infoRes.StandardOutput.Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+            var infoLines = infoRes.StandardOutput.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
             var gitDirRaw = infoLines.Length > 0 ? infoLines[0].Trim() : ".git";
-            var gitDir = Path.IsPathRooted(gitDirRaw)
-                ? Path.GetFullPath(gitDirRaw)
-                : Path.GetFullPath(Path.Combine(WorkingDirectory, gitDirRaw));
+            var gitDir = ResolveRelativePath(WorkingDirectory, gitDirRaw);
 
             var isBare = infoLines.Length > 1 &&
                          string.Equals(infoLines[1].Trim(), "true", StringComparison.OrdinalIgnoreCase);
@@ -309,12 +293,9 @@ namespace GitWrapper
 
             // Detached HEAD fallback
             var headCommit = await Commits.LookupAsync("HEAD", cancellationToken).ConfigureAwait(false);
-            if (headCommit != null)
-            {
-                return new Branch("(no branch)", "HEAD", headCommit.Id, isRemote: false, isCurrentRepositoryHead: true);
-            }
-
-            return null;
+            return headCommit != null
+                ? new Branch("(no branch)", "HEAD", headCommit.Id, isRemote: false, isCurrentRepositoryHead: true)
+                : null;
         }
 
         public Branch? GetHead() => SyncRunner.Run(() => GetHeadAsync());
@@ -374,37 +355,8 @@ namespace GitWrapper
         public Task CheckoutAsync(
             string branchOrCommit,
             CheckoutOptions? options = null,
-            CancellationToken cancellationToken = default)
-        {
-            if (string.IsNullOrWhiteSpace(branchOrCommit))
-            {
-                throw new ArgumentException("Target branch or commit cannot be empty.", nameof(branchOrCommit));
-            }
-
-            options ??= new CheckoutOptions();
-            var args = new List<string> { "checkout" };
-
-            if (options.Force)
-            {
-                args.Add("--force");
-            }
-
-            if (options.CreateBranch)
-            {
-                args.Add("-b");
-                args.Add(branchOrCommit);
-                if (!string.IsNullOrWhiteSpace(options.StartPoint))
-                {
-                    args.Add(options.StartPoint!);
-                }
-            }
-            else
-            {
-                args.Add(branchOrCommit);
-            }
-
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
-        }
+            CancellationToken cancellationToken = default) =>
+            _worktree.CheckoutAsync(branchOrCommit, options, cancellationToken);
 
         public void Checkout(string branchOrCommit, CheckoutOptions? options = null) =>
             SyncRunner.Run(() => CheckoutAsync(branchOrCommit, options));
@@ -412,114 +364,32 @@ namespace GitWrapper
         public Task CheckoutPathsAsync(
             string committishOrBranchSpec,
             IEnumerable<string> paths,
-            CancellationToken cancellationToken = default)
-        {
-            if (string.IsNullOrWhiteSpace(committishOrBranchSpec))
-            {
-                throw new ArgumentException("Committish cannot be empty.", nameof(committishOrBranchSpec));
-            }
-
-            if (paths == null)
-            {
-                throw new ArgumentNullException(nameof(paths));
-            }
-
-            var pathList = paths.ToList();
-            if (pathList.Count == 0)
-            {
-                return Task.CompletedTask;
-            }
-
-            var args = new List<string> { "checkout", committishOrBranchSpec, "--" };
-            args.AddRange(pathList);
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
-        }
+            CancellationToken cancellationToken = default) =>
+            _worktree.CheckoutPathsAsync(committishOrBranchSpec, paths, cancellationToken);
 
         public void CheckoutPaths(string committishOrBranchSpec, IEnumerable<string> paths) =>
             SyncRunner.Run(() => CheckoutPathsAsync(committishOrBranchSpec, paths));
 
-        public async Task<MergeResult> MergeAsync(
+        public Task<MergeResult> MergeAsync(
             string branchOrCommit,
             Signature? merger = null,
             MergeOptions? options = null,
-            CancellationToken cancellationToken = default)
-        {
-            if (string.IsNullOrWhiteSpace(branchOrCommit))
-            {
-                throw new ArgumentException("Branch or commit cannot be empty.", nameof(branchOrCommit));
-            }
-
-            options ??= new MergeOptions();
-            var args = new List<string> { "merge" };
-
-            switch (options.FastForwardStrategy)
-            {
-                case FastForwardStrategy.FastForwardOnly:
-                    args.Add("--ff-only");
-                    break;
-                case FastForwardStrategy.NoFastForward:
-                    args.Add("--no-ff");
-                    break;
-            }
-
-            if (!options.CommitOnSuccess)
-            {
-                args.Add("--no-commit");
-            }
-
-            if (options.Squash)
-            {
-                args.Add("--squash");
-            }
-
-            if (!string.IsNullOrWhiteSpace(options.Message))
-            {
-                args.Add("-m");
-                args.Add(options.Message!);
-            }
-
-            args.Add(branchOrCommit);
-
-            var env = GitRepositoryContext.BuildSignatureEnv(merger, merger);
-
-            var result = await _context.RunAsync(
-                args,
-                environmentVariables: env.Count > 0 ? env : null,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return await Network.InterpretMergeOrPullResultAsync(result, args, cancellationToken).ConfigureAwait(false);
-        }
+            CancellationToken cancellationToken = default) =>
+            _worktree.MergeAsync(branchOrCommit, merger, options, cancellationToken);
 
         public MergeResult Merge(string branchOrCommit, Signature? merger = null, MergeOptions? options = null) =>
             SyncRunner.Run(() => MergeAsync(branchOrCommit, merger, options));
 
         public Task AbortMergeAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(MergeAbortArgs, cancellationToken: cancellationToken);
+            _worktree.AbortMergeAsync(cancellationToken);
 
         public void AbortMerge() => SyncRunner.Run(() => AbortMergeAsync());
 
         public Task ResetAsync(
             ResetMode resetMode,
             string? committish = null,
-            CancellationToken cancellationToken = default)
-        {
-            var modeFlag = resetMode switch
-            {
-                ResetMode.Soft => "--soft",
-                ResetMode.Mixed => "--mixed",
-                ResetMode.Hard => "--hard",
-                _ => throw new ArgumentOutOfRangeException(nameof(resetMode), resetMode, null)
-            };
-
-            var args = new List<string> { "reset", modeFlag };
-            if (!string.IsNullOrWhiteSpace(committish))
-            {
-                args.Add(committish!);
-            }
-
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
-        }
+            CancellationToken cancellationToken = default) =>
+            _worktree.ResetAsync(resetMode, committish, cancellationToken);
 
         public void Reset(ResetMode resetMode, string? committish = null) =>
             SyncRunner.Run(() => ResetAsync(resetMode, committish));
@@ -527,18 +397,23 @@ namespace GitWrapper
         public Task<GitCommandResult> ExecuteRawAsync(
             IReadOnlyList<string> arguments,
             bool throwOnNonZeroExitCode = true,
-            CancellationToken cancellationToken = default)
-        {
-            return _context.RunAsync(
+            CancellationToken cancellationToken = default) =>
+            _context.RunAsync(
                 arguments,
                 throwOnNonZeroExitCode: throwOnNonZeroExitCode,
                 cancellationToken: cancellationToken);
-        }
 
         public GitCommandResult ExecuteRaw(IReadOnlyList<string> arguments, bool throwOnNonZeroExitCode = true) =>
             SyncRunner.Run(() => ExecuteRawAsync(arguments, throwOnNonZeroExitCode));
 
         #endregion
+
+        private static string ResolveRelativePath(string baseDir, string path)
+        {
+            return Path.IsPathRooted(path)
+                ? Path.GetFullPath(path)
+                : Path.GetFullPath(Path.Combine(baseDir, path));
+        }
 
         private static IGitCommandExecutor CreateExecutor(GitRepositoryOptions? options)
         {

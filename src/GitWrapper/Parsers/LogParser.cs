@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using GitWrapper.Models;
 
 namespace GitWrapper.Parsers
@@ -12,10 +11,6 @@ namespace GitWrapper.Parsers
     {
         public const string FormatString = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%cn%x1f%ce%x1f%cI%x1f%s%x1f%B";
 
-        private static readonly char[] NullSeparator = { '\0' };
-        private static readonly char[] FieldSeparator = { '\x1f' };
-        private static readonly char[] SpaceSeparator = { ' ' };
-
         public static IReadOnlyList<Commit> Parse(string output)
         {
             if (string.IsNullOrEmpty(output))
@@ -23,7 +18,7 @@ namespace GitWrapper.Parsers
                 return Array.Empty<Commit>();
             }
 
-            var records = output.Split(NullSeparator, StringSplitOptions.RemoveEmptyEntries);
+            var records = output.Split(ParserPrimitives.NullSeparator, StringSplitOptions.RemoveEmptyEntries);
             var commits = new List<Commit>(records.Length);
 
             foreach (var record in records)
@@ -34,7 +29,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var fields = trimmedRecord.Split(FieldSeparator, StringSplitOptions.None);
+                var fields = trimmedRecord.Split(ParserPrimitives.FieldSeparator, StringSplitOptions.None);
                 if (fields.Length < 10)
                 {
                     continue;
@@ -48,7 +43,7 @@ namespace GitWrapper.Parsers
                 var parents = new List<ObjectId>();
                 if (!string.IsNullOrWhiteSpace(fields[1]))
                 {
-                    var parentShas = fields[1].Split(SpaceSeparator, StringSplitOptions.RemoveEmptyEntries);
+                    var parentShas = fields[1].Split(ParserPrimitives.SpaceSeparator, StringSplitOptions.RemoveEmptyEntries);
                     foreach (var sha in parentShas)
                     {
                         if (ObjectId.TryParse(sha, out var parentId) && parentId != null)
@@ -58,12 +53,8 @@ namespace GitWrapper.Parsers
                     }
                 }
 
-                var authorDate = ParseDate(fields[4]);
-                var author = new Signature(fields[2], fields[3], authorDate);
-
-                var committerDate = ParseDate(fields[7]);
-                var committer = new Signature(fields[5], fields[6], committerDate);
-
+                var author = new Signature(fields[2], fields[3], ParserPrimitives.ParseIsoDateOrDefault(fields[4]));
+                var committer = new Signature(fields[5], fields[6], ParserPrimitives.ParseIsoDateOrDefault(fields[7]));
                 var subject = fields[8];
                 var fullMessage = fields[9].TrimEnd('\r', '\n');
 
@@ -71,16 +62,6 @@ namespace GitWrapper.Parsers
             }
 
             return commits;
-        }
-
-        private static DateTimeOffset ParseDate(string value)
-        {
-            if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dto))
-            {
-                return dto;
-            }
-
-            return DateTimeOffset.MinValue;
         }
     }
 }

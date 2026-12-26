@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
+using GitWrapper.Exceptions;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
+using GitWrapper.Options;
 
 namespace GitWrapper.Operations
 {
@@ -21,8 +24,8 @@ namespace GitWrapper.Operations
             IGitCommandExecutor executor,
             GitCredentials? defaultCredentials)
         {
-            WorkingDirectory = workingDirectory ?? throw new ArgumentNullException(nameof(workingDirectory));
-            Executor = executor ?? throw new ArgumentNullException(nameof(executor));
+            WorkingDirectory = Guard.NotNull(workingDirectory, nameof(workingDirectory));
+            Executor = Guard.NotNull(executor, nameof(executor));
             DefaultCredentials = defaultCredentials;
         }
 
@@ -43,6 +46,28 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode);
 
             return Executor.ExecuteAsync(request, cancellationToken);
+        }
+
+        public static GitException CreateClassifiedException(GitCommandResult result, IReadOnlyList<string> arguments)
+        {
+            return GitExceptionClassifier.Classify(
+                result.ExitCode,
+                GitCommandSanitizer.SanitizeText(result.StandardOutput),
+                GitCommandSanitizer.SanitizeText(result.StandardError),
+                GitCommandSanitizer.FormatCommandForDisplay(arguments));
+        }
+
+        public static void AppendFastForwardStrategy(List<string> args, FastForwardStrategy strategy)
+        {
+            switch (strategy)
+            {
+                case FastForwardStrategy.FastForwardOnly:
+                    args.Add("--ff-only");
+                    break;
+                case FastForwardStrategy.NoFastForward:
+                    args.Add("--no-ff");
+                    break;
+            }
         }
 
         public static Dictionary<string, string?> BuildSignatureEnv(Signature? author, Signature? committer)

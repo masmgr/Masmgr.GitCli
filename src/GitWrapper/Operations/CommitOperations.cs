@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
 using GitWrapper.Parsers;
@@ -29,10 +30,7 @@ namespace GitWrapper.Operations
             CommitOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            if (message == null)
-            {
-                throw new ArgumentNullException(nameof(message));
-            }
+            Guard.NotNull(message, nameof(message));
 
             options ??= new CommitOptions();
             var args = new List<string> { "commit", "-F", "-" };
@@ -147,11 +145,7 @@ namespace GitWrapper.Operations
                     return Array.Empty<Commit>();
                 }
 
-                throw Exceptions.GitExceptionClassifier.Classify(
-                    result.ExitCode,
-                    result.StandardOutput,
-                    result.StandardError,
-                    "git " + string.Join(" ", args));
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
             return LogParser.Parse(result.StandardOutput);
@@ -164,10 +158,7 @@ namespace GitWrapper.Operations
             string revisionSpec,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(revisionSpec))
-            {
-                throw new ArgumentException("Revision spec cannot be empty.", nameof(revisionSpec));
-            }
+            Guard.NotNullOrWhiteSpace(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
 
             var result = await _context.RunAsync(
                 new[] { "log", "-1", "--format=" + LogParser.FormatString, "-z", revisionSpec },

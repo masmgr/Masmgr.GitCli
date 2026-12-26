@@ -9,8 +9,6 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class ConfigParser
     {
-        private static readonly char[] NullSeparator = { '\0' };
-
         public static IReadOnlyList<ConfigurationEntry> ParseNullDelimited(
             string output,
             ConfigurationLevel? level = null)
@@ -20,7 +18,7 @@ namespace GitWrapper.Parsers
                 return Array.Empty<ConfigurationEntry>();
             }
 
-            var records = output.Split(NullSeparator, StringSplitOptions.RemoveEmptyEntries);
+            var records = output.Split(ParserPrimitives.NullSeparator, StringSplitOptions.RemoveEmptyEntries);
             var entries = new List<ConfigurationEntry>(records.Length);
 
             foreach (var record in records)

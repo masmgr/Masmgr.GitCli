@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
 using GitWrapper.Parsers;
@@ -61,11 +62,7 @@ namespace GitWrapper.Operations
 
         public Task StageAsync(string path, StageOptions? options = null, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new ArgumentException("Path cannot be empty.", nameof(path));
-            }
-
+            Guard.NotNullOrWhiteSpace(path, nameof(path), "Path cannot be empty.");
             return StageAsync(new[] { path }, options, cancellationToken);
         }
 
@@ -77,10 +74,7 @@ namespace GitWrapper.Operations
             StageOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            if (paths == null)
-            {
-                throw new ArgumentNullException(nameof(paths));
-            }
+            Guard.NotNull(paths, nameof(paths));
 
             var pathList = paths.ToList();
             if (pathList.Count == 0)
@@ -119,11 +113,7 @@ namespace GitWrapper.Operations
 
         public Task UnstageAsync(string path, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new ArgumentException("Path cannot be empty.", nameof(path));
-            }
-
+            Guard.NotNullOrWhiteSpace(path, nameof(path), "Path cannot be empty.");
             return UnstageAsync(new[] { path }, cancellationToken);
         }
 
@@ -131,10 +121,7 @@ namespace GitWrapper.Operations
 
         public async Task UnstageAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default)
         {
-            if (paths == null)
-            {
-                throw new ArgumentNullException(nameof(paths));
-            }
+            Guard.NotNull(paths, nameof(paths));
 
             var pathList = paths.ToList();
             if (pathList.Count == 0)
@@ -176,10 +163,7 @@ namespace GitWrapper.Operations
             bool force = false,
             CancellationToken cancellationToken = default)
         {
-            if (paths == null)
-            {
-                throw new ArgumentNullException(nameof(paths));
-            }
+            Guard.NotNull(paths, nameof(paths));
 
             var pathList = paths.ToList();
             if (pathList.Count == 0)
@@ -213,15 +197,8 @@ namespace GitWrapper.Operations
             bool force = false,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(sourcePath))
-            {
-                throw new ArgumentException("Source path cannot be empty.", nameof(sourcePath));
-            }
-
-            if (string.IsNullOrWhiteSpace(destinationPath))
-            {
-                throw new ArgumentException("Destination path cannot be empty.", nameof(destinationPath));
-            }
+            Guard.NotNullOrWhiteSpace(sourcePath, nameof(sourcePath), "Source path cannot be empty.");
+            Guard.NotNullOrWhiteSpace(destinationPath, nameof(destinationPath), "Destination path cannot be empty.");
 
             var args = new List<string> { "mv" };
             if (force)
