@@ -5,6 +5,8 @@ namespace GitWrapper.Models
     /// <summary>Describes the Git CLI used by the configured command executor.</summary>
     public sealed class GitEnvironmentInfo
     {
+        internal static Version MinimumSupportedVersion { get; } = new Version(2, 23);
+
         internal GitEnvironmentInfo(string? executablePath, Version version)
         {
             ExecutablePath = executablePath;
@@ -18,6 +20,6 @@ namespace GitWrapper.Models
         public Version Version { get; }
 
         /// <summary>Gets whether Git meets the minimum version for core operations.</summary>
-        public bool IsSupported => Version >= GitEnvironment.MinimumSupportedVersion;
+        public bool IsSupported => Version >= MinimumSupportedVersion;
     }
 }

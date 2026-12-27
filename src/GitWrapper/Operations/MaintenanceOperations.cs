@@ -31,8 +31,12 @@ namespace GitWrapper.Operations
         }
 
         /// <summary>Gets the installed Git version without vendor suffixes.</summary>
-        public Task<Version> GetGitVersionAsync(CancellationToken cancellationToken = default) =>
-            GitEnvironment.ReadVersionAsync(_context.Executor, _context.WorkingDirectory, cancellationToken);
+        public async Task<Version> GetGitVersionAsync(CancellationToken cancellationToken = default)
+        {
+            var result = await _context.RunAsync(GitVersionCommand.Arguments, throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            return GitVersionCommand.ReadVersion(result);
+        }
 
         /// <summary>Gets the installed Git version.</summary>
         public Version GetGitVersion() => SyncRunner.Run(() => GetGitVersionAsync());

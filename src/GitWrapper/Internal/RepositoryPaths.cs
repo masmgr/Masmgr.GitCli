@@ -6,6 +6,9 @@ namespace GitWrapper.Internal
 {
     internal static class RepositoryPaths
     {
+        internal static string ResolveRelativePath(string baseDir, string path) =>
+            Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(baseDir, path));
+
         // Main worktrees, their .git directories and linked worktrees share refs and objects.
         internal static string LockIdentity(string root)
         {

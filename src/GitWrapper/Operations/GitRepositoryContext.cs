@@ -24,7 +24,7 @@ namespace GitWrapper.Operations
 
         public string WorkingDirectory { get; }
 
-        public IGitCommandExecutor Executor { get; }
+        private IGitCommandExecutor Executor { get; }
 
         internal bool SupportsStreamingReads => Executor is IGitOutputReader;
 
@@ -77,7 +77,7 @@ namespace GitWrapper.Operations
             return new Lease(handle, this);
         }
 
-        internal async Task<FileStream?> EnterAsync(IReadOnlyList<string> arguments, CancellationToken token)
+        private async Task<FileStream?> EnterAsync(IReadOnlyList<string> arguments, CancellationToken token)
         {
             if (_gate == null)
             {
@@ -86,7 +86,7 @@ namespace GitWrapper.Operations
             return await _gate.EnterAsync(!RepositoryGate.IsRead(arguments), token).ConfigureAwait(false);
         }
 
-        public async Task<GitCommandResult> RunAsync(
+        public Task<GitCommandResult> RunAsync(
             IReadOnlyList<string> arguments,
             string? standardInput = null,
             IReadOnlyDictionary<string, string?>? environmentVariables = null,
@@ -104,7 +104,13 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode,
                 progress: progress);
 
-            using var lease = await EnterAsync(arguments, cancellationToken).ConfigureAwait(false);
+            return ExecuteAsync(request, cancellationToken);
+        }
+
+        // Discovery runs in the starting directory. Init and clone run outside the new repository.
+        internal async Task<GitCommandResult> ExecuteAsync(GitCommandRequest request, CancellationToken cancellationToken)
+        {
+            using var handle = await EnterAsync(request.Arguments, cancellationToken).ConfigureAwait(false);
             return await Executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
         }
 

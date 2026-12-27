@@ -171,7 +171,7 @@ namespace GitWrapper.Tests.Execution
         [InlineData("git version invalid", null)]
         [InlineData("", null)]
         public void ParseVersion_RecognizesGitOutput(string output, string? expected) =>
-            Assert.Equal(expected, GitEnvironment.ParseVersion(output)?.ToString());
+            Assert.Equal(expected, Operations.GitVersionCommand.ParseVersion(output)?.ToString());
 
         [Fact]
         public void GitExecutableResolver_ThrowsGitNotFoundExceptionForMissingExplicitPath()

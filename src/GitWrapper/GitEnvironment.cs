@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Exceptions;
@@ -13,10 +12,8 @@ namespace GitWrapper
     /// <summary>Checks the Git CLI installation without opening a repository.</summary>
     public static class GitEnvironment
     {
-        private static readonly string[] VersionArgs = { "--version" };
-
         /// <summary>Gets the minimum Git version required for core operations.</summary>
-        public static Version MinimumSupportedVersion { get; } = new Version(2, 23);
+        public static Version MinimumSupportedVersion => GitEnvironmentInfo.MinimumSupportedVersion;
 
         /// <summary>Runs Git once to identify its executable and version, including unsupported versions.</summary>
         /// <exception cref="GitNotFoundException">Git could not be located or started.</exception>
@@ -27,10 +24,10 @@ namespace GitWrapper
             GitRepositoryOptions? options = null, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var executor = GitRepository.CreateExecutor(options);
-            var path = executor is CliWrapGitCommandExecutor cli ? Path.GetFullPath(cli.GitExecutablePath) : null;
-            var version = await ReadVersionAsync(executor, null, cancellationToken).ConfigureAwait(false);
-            return new GitEnvironmentInfo(path, version);
+            var executor = GitExecutorFactory.Create(options);
+            var request = new GitCommandRequest(GitVersionCommand.Arguments, throwOnNonZeroExitCode: false);
+            var result = await executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+            return new GitEnvironmentInfo(GitExecutorFactory.GetExecutablePath(executor), GitVersionCommand.ReadVersion(result));
         }
 
         /// <summary>Synchronous wrapper for <see cref="GetInfoAsync"/>.</summary>
@@ -55,43 +52,5 @@ namespace GitWrapper
         /// <summary>Synchronous wrapper for <see cref="IsAvailableAsync"/>.</summary>
         public static bool IsAvailable(GitRepositoryOptions? options = null) =>
             SyncRunner.Run(() => IsAvailableAsync(options));
-
-        internal static async Task<Version> ReadVersionAsync(
-            IGitCommandExecutor executor, string? workingDirectory, CancellationToken cancellationToken)
-        {
-            var request = new GitCommandRequest(VersionArgs, workingDirectory, throwOnNonZeroExitCode: false);
-            var result = await executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
-            if (!result.IsSuccess)
-            {
-                throw GitRepositoryContext.CreateClassifiedException(result, VersionArgs);
-            }
-
-            return ParseVersion(result.StandardOutput) ?? throw new FormatException("Unrecognized Git version.");
-        }
-
-        internal static Version? ParseVersion(string output)
-        {
-            const string prefix = "git version ";
-            if (!output.StartsWith(prefix, StringComparison.Ordinal))
-            {
-                return null;
-            }
-            int end = prefix.Length;
-            int dots = 0;
-            while (end < output.Length)
-            {
-                char c = output[end];
-                if (c == '.' && dots < 2)
-                {
-                    dots++;
-                }
-                else if (c < '0' || c > '9')
-                {
-                    break;
-                }
-                end++;
-            }
-            return Version.TryParse(output.Substring(prefix.Length, end - prefix.Length), out var version) ? version : null;
-        }
     }
 }
