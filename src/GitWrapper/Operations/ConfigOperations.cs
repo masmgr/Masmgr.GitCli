@@ -21,6 +21,20 @@ namespace GitWrapper.Operations
             _context = context;
         }
 
+        /// <summary>Builds a signature from effective user.name and user.email, or returns null if either is missing or blank.</summary>
+        public async Task<Signature?> BuildSignatureAsync(DateTimeOffset when, CancellationToken cancellationToken = default)
+        {
+            var name = await GetAsync("user.name", cancellationToken: cancellationToken).ConfigureAwait(false);
+            var email = await GetAsync("user.email", cancellationToken: cancellationToken).ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email)
+                ? null
+                : new Signature(name!, email!, when);
+        }
+
+        /// <summary>Synchronous wrapper for <see cref="BuildSignatureAsync"/>.</summary>
+        public Signature? BuildSignature(DateTimeOffset when) =>
+            SyncRunner.Run(() => BuildSignatureAsync(when));
+
         /// <summary>Gets a Git configuration value by key, or <see langword="null"/> if not set.</summary>
         public async Task<string?> GetAsync(
             string key,

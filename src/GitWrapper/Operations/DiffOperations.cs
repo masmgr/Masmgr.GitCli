@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -161,10 +162,7 @@ namespace GitWrapper.Operations
 
             AppendRenameDetectionFlags(args, options);
 
-            if (!string.IsNullOrWhiteSpace(options.DiffFilter))
-            {
-                args.Add("--diff-filter=" + options.DiffFilter);
-            }
+            AppendDiffFilter(args, options);
 
             AppendRevisionArguments(args, fromCommittish, toCommittish, options.UseMergeBase);
 
@@ -175,6 +173,44 @@ namespace GitWrapper.Operations
             }
 
             return args;
+        }
+
+        private static void AppendDiffFilter(List<string> args, DiffOptions options)
+        {
+            var kinds = options.ChangeKinds;
+            if (!string.IsNullOrWhiteSpace(options.DiffFilter))
+            {
+                if (kinds != DiffFilter.None)
+                {
+                    throw new ArgumentException("Specify either DiffFilter or ChangeKinds.", nameof(options));
+                }
+
+                args.Add("--diff-filter=" + options.DiffFilter);
+                return;
+            }
+
+            if (kinds == DiffFilter.None)
+            {
+                return;
+            }
+
+            // Each letter corresponds to one bit of DiffFilter, starting with Added.
+            const string codes = "ACDMRTUXB";
+            if ((uint)kinds >= (1u << codes.Length))
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), kinds, "Invalid change types.");
+            }
+
+            var filter = new StringBuilder("--diff-filter=");
+            for (var i = 0; i < codes.Length; i++)
+            {
+                if (((int)kinds & (1 << i)) != 0)
+                {
+                    filter.Append(codes[i]);
+                }
+            }
+
+            args.Add(filter.ToString());
         }
 
         private static void AppendRenameDetectionFlags(List<string> args, DiffOptions options)

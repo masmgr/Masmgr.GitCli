@@ -61,7 +61,7 @@ namespace GitWrapper
         /// <summary>Synchronous wrapper for <see cref="GetInfoAsync"/>.</summary>
         RepositoryInformation GetInfo();
 
-        /// <summary>Gets the current <c>HEAD</c> branch (or detached HEAD representation), or <see langword="null"/> if unborn.</summary>
+        /// <summary>Gets the current branch or detached HEAD. Before the first commit the branch has a null tip.</summary>
         Task<Branch?> GetHeadAsync(CancellationToken cancellationToken = default);
 
         /// <summary>Synchronous wrapper for <see cref="GetHeadAsync"/>.</summary>

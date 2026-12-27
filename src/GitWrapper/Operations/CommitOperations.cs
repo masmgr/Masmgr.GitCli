@@ -74,6 +74,41 @@ namespace GitWrapper.Operations
             CommitOptions? options = null) =>
             SyncRunner.Run(() => CommitAsync(message, author, committer, options));
 
+        /// <summary>Gets up to the specified number of commits from HEAD, newest first.</summary>
+        public Task<IReadOnlyList<Commit>> GetRecentAsync(int count, CancellationToken cancellationToken = default)
+        {
+            if (count < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), count, "Count must be non-negative.");
+            }
+
+            return QueryByAsync(new LogOptions { MaxCount = count }, cancellationToken);
+        }
+
+        /// <summary>Synchronous wrapper for <see cref="GetRecentAsync"/>.</summary>
+        public IReadOnlyList<Commit> GetRecent(int count) => SyncRunner.Run(() => GetRecentAsync(count));
+
+        /// <summary>Gets commits reachable from the end revision but not from the start revision (<c>from..to</c>).</summary>
+        public Task<IReadOnlyList<Commit>> GetRangeAsync(string from, string to, CancellationToken cancellationToken = default) =>
+            QueryByAsync(new LogOptions
+            {
+                ExcludeReachableFrom = Guard.Operand(from, nameof(from)),
+                IncludeReachableFrom = Guard.Operand(to, nameof(to))
+            }, cancellationToken);
+
+        /// <summary>Synchronous wrapper for <see cref="GetRangeAsync"/>.</summary>
+        public IReadOnlyList<Commit> GetRange(string from, string to) => SyncRunner.Run(() => GetRangeAsync(from, to));
+
+        /// <summary>Gets history at a literal repository-relative path without following renames.</summary>
+        public Task<IReadOnlyList<Commit>> GetFileHistoryAsync(string filePath, CancellationToken cancellationToken = default)
+        {
+            Guard.NotNullOrWhiteSpace(filePath, nameof(filePath));
+            return QueryByAsync(new LogOptions { PathSpec = new[] { ":(literal)" + filePath } }, cancellationToken);
+        }
+
+        /// <summary>Synchronous wrapper for <see cref="GetFileHistoryAsync"/>.</summary>
+        public IReadOnlyList<Commit> GetFileHistory(string filePath) => SyncRunner.Run(() => GetFileHistoryAsync(filePath));
+
         /// <summary>Queries commit history matching the specified <see cref="LogOptions"/>.</summary>
         public async Task<IReadOnlyList<Commit>> QueryByAsync(
             LogOptions? options = null,

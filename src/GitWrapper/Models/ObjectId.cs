@@ -5,7 +5,7 @@ namespace GitWrapper.Models
     /// <summary>
     /// Represents a Git object identifier (SHA-1 or SHA-256 hexadecimal hash).
     /// </summary>
-    public sealed class ObjectId : IEquatable<ObjectId>
+    public sealed class ObjectId : IEquatable<ObjectId>, ICommitReference
     {
         /// <summary>Gets the normalized lowercase hexadecimal SHA string.</summary>
         public string Sha { get; }

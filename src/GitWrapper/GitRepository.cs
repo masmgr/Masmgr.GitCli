@@ -367,11 +367,12 @@ namespace GitWrapper
         /// <inheritdoc />
         public async Task<Branch?> GetHeadAsync(CancellationToken cancellationToken = default)
         {
-            var symbolic = await _context.RunAsync(SymbolicRefHeadArgs, throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (symbolic.IsSuccess)
+            var name = await this.GetCurrentBranchNameAsync(cancellationToken).ConfigureAwait(false);
+            if (name != null)
             {
-                return await Branches.GetAsync(symbolic.StandardOutput.Trim(), cancellationToken).ConfigureAwait(false);
+                var canonical = "refs/heads/" + name;
+                return await Branches.GetAsync(canonical, cancellationToken).ConfigureAwait(false)
+                    ?? new Branch(name, canonical, null, isRemote: false, isCurrentRepositoryHead: true);
             }
 
             // Detached HEAD fallback

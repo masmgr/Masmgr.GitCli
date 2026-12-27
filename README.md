@@ -79,6 +79,75 @@ var status = repo.RetrieveStatus();
 Console.WriteLine($"Dirty: {status.IsDirty}, Head: {commit.Id.ShortSha}");
 ```
 
+### Branches, commits and file history
+
+Import `GitWrapper` to enable the extension methods on both `GitRepository` and
+`IGitRepository`. Existing string overloads still accept revision expressions such as
+`HEAD~2`. The examples below use an open repository named `repo`.
+
+```csharp
+using GitWrapper;
+using GitWrapper.Options;
+
+var branchName = await repo.GetCurrentBranchNameAsync();
+var head = await repo.GetHeadCommitAsync();
+var baseline = await repo.LookupCommitAsync("v1.0");
+if (baseline != null && head != null)
+{
+    var changes = await repo.Diff.CompareAsync(baseline, head);
+    var readme = await repo.Objects.ReadFileTextAsync(head.Id, "README.md");
+    var commits = await repo.Commits.GetRangeAsync(baseline, head);
+}
+
+var latest = await repo.Commits.GetRecentAsync(10);
+var history = await repo.Commits.GetFileHistoryAsync("src/Program.cs");
+```
+
+| HEAD state | `GetHead()` | `GetCurrentBranchName()` | `GetHeadCommit()` |
+| :--- | :--- | :--- | :--- |
+| Before the first commit | Named branch with a null `TipId` | Branch name | `null` |
+| On a local branch | Current branch | Branch name | Current commit |
+| Detached | Branch with canonical name `HEAD` | `null` | Checked-out commit |
+
+**Migration change:** Before the first commit, check `repo.GetHead()?.TipId == null`
+or `repo.GetInfo().IsHeadUnborn`. Earlier GitWrapper versions returned a null branch.
+
+- `GetRecent(count)` passes the limit to Git. Zero returns no commits. Negative counts are invalid.
+- `GetRange(from, to)` uses `from..to`, including commits reachable from `to` and excluding those reachable from `from`.
+- `GetFileHistory(path)` treats the root-relative path literally and does not follow renames.
+
+Pass a `Branch` to `Checkout` or `Merge` to use its current ref. Checking out a local
+branch attaches HEAD. A remote-tracking branch or a commit produces a detached HEAD.
+To create a new branch, call `repo.Branches.Add("topic", head)` with a non-null commit
+and pass the returned branch to `repo.Checkout`.
+
+`Commit`, `CommitSummary` and `ObjectId` implement `ICommitReference`. Use a commit ID
+to pin a revision for checkout, merge, reset, cherry-pick, revert, branch or tag creation,
+diffs, history ranges and file reads. Passing an object does not trigger another lookup.
+
+### Staging paths and reading the configured identity
+
+```csharp
+using System;
+using GitWrapper;
+
+var signature = await repo.GetDefaultSignatureAsync();
+if (signature != null)
+{
+    await repo.StageAsync("README.md", "src/Program.cs");
+    await repo.CommitAsync("Update documentation and example", signature, signature);
+}
+```
+
+`GetDefaultSignature()` uses the current local time. For a specific timestamp, use
+`repo.Config.BuildSignature(when)`. Both read the effective `user.name` and `user.email`
+and return `null` if either value is missing or blank.
+
+`Stage`, `Unstage` and `Index.Remove` accept individual paths or multiple arguments.
+Use the collection overloads for cancellation or staging options.
+`repo.Index.Remove("old.txt")` also deletes the working file. Pass
+`removeFromWorkingDirectory: false` to keep it on disk.
+
 ### Fast Tag/Commit Diff & Batch File Content Retrieval
 
 ```csharp
@@ -88,7 +157,7 @@ using GitWrapper.Options;
 var changedFiles = await repo.Diff.CompareFileNamesAsync("v1.0", "v2.0", new DiffOptions
 {
     RenameDetection = RenameDetectionMode.Disabled,
-    DiffFilter = "AM"
+    ChangeKinds = DiffFilter.Added | DiffFilter.Modified
 });
 
 // 2. Read raw bytes of all changed files at v2.0 in a single `git cat-file --batch` process
@@ -101,6 +170,11 @@ foreach (var kvp in fileContents)
     }
 }
 ```
+
+`ChangeKinds` accepts combinations of `DiffFilter` flags. The default `DiffFilter.None`
+leaves all change types visible. For raw Git syntax such as lowercase exclusions,
+use `new DiffOptions { DiffFilter = "d" }`. Combining a raw filter with nonzero flags
+throws `ArgumentException`.
 
 ### Raw diffs and blob IDs
 
@@ -200,6 +274,9 @@ await repo.Network.FetchAsync("origin", new FetchOptions { Credentials = sshCred
 | `Repository.Clone(url, path, opts)` | `GitRepository.CloneAsync(url, path, opts)` / `Clone(...)` |
 | `Repository.Discover(path)` | `GitRepository.DiscoverAsync(path)` / `Discover(path)` |
 | `Repository.IsValid(path)` | `GitRepository.IsValidAsync(path)` / `IsValid(path)` |
+| `repo.Head.FriendlyName` / `repo.Head.Tip` | `repo.GetCurrentBranchName()` / `repo.GetHeadCommit()` |
+| `repo.Lookup<Commit>(rev)` / `repo.Commits.Take(n)` | `repo.LookupCommit(rev)` / `repo.Commits.GetRecent(n)` |
+| `repo.Config.BuildSignature(when)` | `repo.Config.BuildSignature(when)` / `repo.GetDefaultSignature()` for the current time |
 | `repo.RetrieveStatus(opts)` | `repo.RetrieveStatusAsync(opts)` / `RetrieveStatus(opts)` |
 | `Commands.Stage` / `Unstage` / `Remove` / `Move` | `repo.StageAsync` / `UnstageAsync` / `Index.RemoveAsync` / `Index.MoveAsync` |
 | `repo.Commit(msg, author, committer)` | `repo.CommitAsync(msg, author, committer, opts)` |

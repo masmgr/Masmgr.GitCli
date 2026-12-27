@@ -178,6 +178,32 @@ namespace GitWrapper.Options
         Copies
     }
 
+    /// <summary>Change types to include in a diff.</summary>
+    [Flags]
+    public enum DiffFilter
+    {
+        /// <summary>Apply no filter.</summary>
+        None = 0,
+        /// <summary>Added paths (A).</summary>
+        Added = 1,
+        /// <summary>Copied paths (C).</summary>
+        Copied = 2,
+        /// <summary>Deleted paths (D).</summary>
+        Deleted = 4,
+        /// <summary>Modified paths (M).</summary>
+        Modified = 8,
+        /// <summary>Renamed paths (R).</summary>
+        Renamed = 16,
+        /// <summary>Paths whose type changed (T).</summary>
+        TypeChanged = 32,
+        /// <summary>Unmerged paths (U).</summary>
+        Unmerged = 64,
+        /// <summary>Unknown change types (X).</summary>
+        Unknown = 128,
+        /// <summary>Broken pairings (B).</summary>
+        Broken = 256
+    }
+
     /// <summary>Options for <c>git diff</c>.</summary>
     public sealed class DiffOptions
     {
@@ -201,6 +227,9 @@ namespace GitWrapper.Options
 
         /// <summary>Gets or sets an optional Git <c>--diff-filter</c> string (for example, <c>AM</c> or <c>ACMRT</c>).</summary>
         public string? DiffFilter { get; set; }
+
+        /// <summary>Gets or sets change types to include. Do not combine with a raw <see cref="DiffFilter"/> string.</summary>
+        public DiffFilter ChangeKinds { get; set; }
 
         /// <summary>
         /// Gets or sets a value indicating whether to use 3-dot merge-base syntax (<c>from...to</c>) when both revisions are specified.

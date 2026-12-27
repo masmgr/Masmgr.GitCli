@@ -516,6 +516,50 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "main^{commit}" }, recorder.Requests[1].Arguments);
         }
 
+        [Fact]
+        public async Task HistoryAndIdentity_UseBoundedQueriesAndEffectiveConfig()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            repo.Commits.GetRecent(3);
+            Assert.Contains("--max-count=3", recorder.Requests[0].Arguments);
+            await repo.Commits.GetFileHistoryAsync("a[1]");
+            Assert.Contains(":(literal)a[1]", recorder.Requests[1].Arguments);
+            repo.Commits.GetRange("v1", "v2");
+            Assert.Contains("v1..v2", recorder.Requests[2].Arguments);
+            Assert.Null(repo.GetDefaultSignature());
+            Assert.Equal(new[] { "config", "--null", "--get", "user.name" }, recorder.Requests[3].Arguments);
+            Assert.Equal(new[] { "config", "--null", "--get", "user.email" }, recorder.Requests[4].Arguments);
+            Assert.Throws<ArgumentOutOfRangeException>(() => repo.Commits.GetRecent(-1));
+            Assert.Throws<ArgumentException>(() => repo.Commits.GetRange("--all", "HEAD"));
+            Assert.Throws<ArgumentException>(() => repo.Commits.GetFileHistory(" "));
+            Assert.Equal(5, recorder.Requests.Count);
+        }
+
+        [Fact]
+        public async Task TypedDiffAndCheckout_ForwardOptionsAndRejectAmbiguousInput()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var id = new Models.ObjectId(new string('a', 40));
+            var remote = new Models.Branch("origin/topic", "refs/remotes/origin/topic", id, true, false);
+            await repo.CheckoutAsync(remote, new CheckoutOptions { Force = true });
+            Assert.Equal(new[] { "checkout", "--force", remote.CanonicalName, "--" }, recorder.Requests[0].Arguments);
+            Assert.Throws<ArgumentException>(() => repo.Checkout(id, new CheckoutOptions { CreateBranch = true }));
+            var options = new DiffOptions { ChangeKinds = DiffFilter.Added | DiffFilter.Modified };
+            repo.Diff.CompareFileNames(id, id, options);
+            Assert.Contains("--diff-filter=AM", recorder.Requests[1].Arguments);
+            options.DiffFilter = "D";
+            Assert.Throws<ArgumentException>(() => repo.Diff.CompareFileNames(id, id, options));
+            options.DiffFilter = null;
+            options.ChangeKinds = (DiffFilter)512;
+            Assert.Throws<ArgumentOutOfRangeException>(() => repo.Diff.CompareFileNames(null, null, options));
+            repo.Reset(ResetMode.Mixed, null);
+            Assert.Equal(3, recorder.Requests.Count);
+        }
+
         private sealed class RecordingGitCommandExecutor : IGitCommandExecutor
         {
             private readonly int _exitCode;

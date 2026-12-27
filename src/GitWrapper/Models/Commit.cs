@@ -6,7 +6,7 @@ namespace GitWrapper.Models
     /// <summary>
     /// Represents a Git commit object.
     /// </summary>
-    public sealed class Commit
+    public sealed class Commit : ICommitReference
     {
         /// <summary>Gets the commit object identifier.</summary>
         public ObjectId Id { get; }

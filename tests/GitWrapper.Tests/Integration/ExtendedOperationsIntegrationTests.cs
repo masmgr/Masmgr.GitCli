@@ -48,7 +48,12 @@ namespace GitWrapper.Tests.Integration
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            Assert.Null(await repo.GetHeadAsync());
+            var unborn = await repo.GetHeadAsync();
+            Assert.NotNull(unborn);
+            Assert.Null(unborn.TipId);
+            Assert.Equal("main", unborn.FriendlyName);
+            Assert.Equal("refs/heads/main", unborn.CanonicalName);
+            Assert.True(unborn.IsCurrentRepositoryHead);
             File.WriteAllText(Path.Combine(temp.Path, "file"), "content");
             await repo.StageAllAsync();
             await repo.CommitAsync("initial", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
