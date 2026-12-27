@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -34,43 +33,12 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             options ??= new FetchOptions();
-            ValidateFetch(remoteName, options);
-            var args = new List<string> { "fetch" };
+            return FetchCoreAsync(remoteName, options, options.AllRemotes, cancellationToken);
+        }
 
-            if (options.Prune)
-            {
-                args.Add("--prune");
-            }
-
-            if (options.FetchTags)
-            {
-                args.Add("--tags");
-            }
-
-            if (options.Depth.HasValue)
-            {
-                args.Add("--depth=" + options.Depth.Value.ToString(CultureInfo.InvariantCulture));
-            }
-
-            if (options.Progress != null)
-            {
-                args.Add("--progress");
-            }
-
-            if (options.AllRemotes)
-            {
-                args.Add("--all");
-            }
-            else if (!string.IsNullOrWhiteSpace(remoteName))
-            {
-                args.Add("--");
-                args.Add(remoteName!);
-                if (options.RefSpecs != null)
-                {
-                    args.AddRange(options.RefSpecs);
-                }
-            }
-
+        private Task<GitCommandResult> FetchCoreAsync(string? remoteName, FetchOptions options, bool allRemotes, CancellationToken cancellationToken)
+        {
+            var args = NetworkArguments.Fetch(remoteName, options, allRemotes);
             return _context.RunExclusiveAsync(
                 args,
                 credentials: options.Credentials ?? _context.DefaultCredentials,
@@ -91,31 +59,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             options ??= new PullOptions();
-            ValidatePull(remoteName, branchName, options);
-            var args = new List<string> { "pull" };
-
-            var operation = options.Rebase ? MergeOperation.PullWithRebase : MergeOperation.Pull;
-            if (operation == MergeOperation.PullWithRebase)
-            {
-                args.Add("--rebase");
-            }
-
-            if (options.Prune)
-            {
-                args.Add("--prune");
-            }
-
-            MergeCommand.AppendFastForwardStrategy(args, options.FastForwardStrategy);
-
-            if (!string.IsNullOrWhiteSpace(remoteName))
-            {
-                args.Add("--");
-                args.Add(remoteName!);
-                if (!string.IsNullOrWhiteSpace(branchName))
-                {
-                    args.Add(branchName!);
-                }
-            }
+            var (operation, args) = NetworkArguments.Pull(options, remoteName, branchName);
 
             return await MergeCommand.RunAsync(_context, operation, args, cancellationToken, author: merger, committer: merger,
                 credentials: options.Credentials ?? _context.DefaultCredentials).ConfigureAwait(false);
@@ -136,48 +80,9 @@ namespace GitWrapper.Operations
             PushOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName), "Remote name cannot be empty.");
-
             options ??= new PushOptions();
-            ValidatePush(refSpec, options);
-            var args = new List<string> { "push" };
-
-            if (options.Force)
-            {
-                args.Add("--force");
-            }
-            else if (options.ForceWithLease)
-            {
-                args.Add("--force-with-lease");
-            }
-
-            if (options.SetUpstream)
-            {
-                args.Add("--set-upstream");
-            }
-
-            if (options.PushTags)
-            {
-                args.Add("--tags");
-            }
-
-            if (options.Delete)
-            {
-                args.Add("--delete");
-            }
-
-            if (options.Progress != null)
-            {
-                args.Add("--progress");
-            }
-
-            args.Add("--");
-            args.Add(remoteName);
-            if (!string.IsNullOrWhiteSpace(refSpec))
-            {
-                args.Add(refSpec!);
-            }
-
+            var args = NetworkArguments.PushFlags(options, refSpec);
+            NetworkArguments.AppendRemote(args, remoteName, refSpec);
             return _context.RunExclusiveAsync(
                 args,
                 credentials: options.Credentials ?? _context.DefaultCredentials,
@@ -191,16 +96,7 @@ namespace GitWrapper.Operations
 
         /// <summary>Fetches all configured remotes.</summary>
         public Task FetchAllAsync(FetchOptions? options = null, CancellationToken cancellationToken = default) =>
-            FetchAsync(null, new FetchOptions
-            {
-                AllRemotes = true,
-                Prune = options?.Prune ?? false,
-                FetchTags = options?.FetchTags ?? false,
-                Depth = options?.Depth,
-                RefSpecs = options?.RefSpecs,
-                Credentials = options?.Credentials,
-                Progress = options?.Progress
-            }, cancellationToken);
+            FetchCoreAsync(null, options ?? new FetchOptions(), allRemotes: true, cancellationToken);
 
         /// <summary>Fetches all configured remotes.</summary>
         public void FetchAll(FetchOptions? options = null) => SyncRunner.Run(() => FetchAllAsync(options));
@@ -235,121 +131,35 @@ namespace GitWrapper.Operations
                 Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName));
             }
 
-            if (options != null)
-            {
-                ValidatePush(null, options);
-            }
+            options ??= new PushOptions();
+            var args = NetworkArguments.PushFlags(options, refSpec: null);
+            var credentials = options.Credentials ?? _context.DefaultCredentials;
+            var progress = options.Progress;
 
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
-            var operations = new NetworkOperations(lease.Context);
-            var target = await operations.GetTargetAsync(local, remoteName, cancellationToken).ConfigureAwait(false);
-            await operations.PushAsync(target.Remote, target.Local + ":" + target.Destination, options, cancellationToken).ConfigureAwait(false);
+            var target = await TrackingTargetResolver.ResolveAsync(lease, local, remoteName, cancellationToken).ConfigureAwait(false);
+            NetworkArguments.AppendRemote(args, target.Remote, target.Local + ":" + target.Destination);
+            await lease.Context.RunExclusiveAsync(args, credentials: credentials, progress: progress,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Pulls the configured upstream of the current local branch.</summary>
         public async Task<MergeResult> PullCurrentBranchAsync(Signature? merger = null, PullOptions? options = null, CancellationToken cancellationToken = default)
         {
-            if (options != null)
-            {
-                ValidatePull(null, null, options);
-            }
+            options ??= new PullOptions();
+            var (operation, args) = NetworkArguments.Pull(options);
+            var credentials = options.Credentials ?? _context.DefaultCredentials;
 
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
-            var operations = new NetworkOperations(lease.Context);
-            var target = await operations.GetTargetAsync(null, null, cancellationToken).ConfigureAwait(false);
-            return await operations.PullAsync(target.Remote, target.Destination, merger, options, cancellationToken).ConfigureAwait(false);
+            var target = await TrackingTargetResolver.ResolveAsync(lease, null, null, cancellationToken).ConfigureAwait(false);
+            NetworkArguments.AppendRemote(args, target.Remote, target.Destination);
+            return await MergeCommand.RunAsync(lease.Context, operation, args, cancellationToken, author: merger, committer: merger,
+                credentials: credentials).ConfigureAwait(false);
         }
 
         /// <summary>Pulls the configured upstream of the current local branch.</summary>
         public MergeResult PullCurrentBranch(Signature? merger = null, PullOptions? options = null) =>
             SyncRunner.Run(() => PullCurrentBranchAsync(merger, options));
-
-        private async Task<(string Local, string Remote, string Destination)> GetTargetAsync(
-            string? local, string? remoteName, CancellationToken cancellationToken)
-        {
-            const string fields = RemoteParser.TrackingFields;
-            var format = local == null ? "%(if)%(HEAD)%(then)" + fields + "%(end)" : fields;
-            var args = new[] { "for-each-ref", "--format=" + format, local ?? "refs/heads/" };
-            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            var target = RemoteParser.ParseTrackingTarget(result.StandardOutput, local)
-                ?? throw new InvalidOperationException("A local branch with a commit is required. Check for detached or unborn HEAD.");
-            if (remoteName != null)
-            {
-                return (target.Local, remoteName, target.Local);
-            }
-            if (target.Remote.Length == 0 || !target.Destination.StartsWith("refs/heads/", StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("No upstream branch configured. Set tracking or specify a remote for the first push.");
-            }
-            return target;
-        }
-
-        private static void ValidateFetch(string? remoteName, FetchOptions options)
-        {
-            if (remoteName != null)
-            {
-                Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName));
-                if (options.AllRemotes)
-                {
-                    throw new ArgumentException("Pass remoteName: null when fetching all remotes.", nameof(remoteName));
-                }
-            }
-
-            Guard.Positive(options.Depth, nameof(options.Depth));
-
-            if (options.RefSpecs != null && options.RefSpecs.Count > 0)
-            {
-                if (remoteName == null)
-                {
-                    throw new ArgumentException("Fetch refspecs require a single explicit remote.", nameof(remoteName));
-                }
-
-                foreach (var spec in options.RefSpecs)
-                {
-                    Guard.NotNullOrWhiteSpace(spec, nameof(options), "Fetch refspecs cannot be blank.");
-                }
-            }
-        }
-
-        private static void ValidatePull(string? remoteName, string? branchName, PullOptions options)
-        {
-            if (remoteName != null || branchName != null)
-            {
-                Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName), "Specify a remote when pulling a branch.");
-            }
-
-            if (branchName != null)
-            {
-                Guard.NotNullOrWhiteSpace(branchName, nameof(branchName));
-            }
-
-            if (options.Rebase && options.FastForwardStrategy == FastForwardStrategy.FastForwardOnly)
-            {
-                throw new ArgumentException("Fast-forward-only prevents rebasing a diverged branch.", nameof(options));
-            }
-        }
-
-        private static void ValidatePush(string? refSpec, PushOptions options)
-        {
-            if (refSpec != null)
-            {
-                Guard.NotNullOrWhiteSpace(refSpec, nameof(refSpec));
-            }
-
-            if (options.Force && options.ForceWithLease)
-            {
-                throw new ArgumentException("Choose either Force or ForceWithLease.", nameof(options));
-            }
-
-            if (options.Delete)
-            {
-                Guard.NotNullOrWhiteSpace(refSpec, nameof(refSpec), "Deletion requires a target ref.");
-                if (options.PushTags || options.SetUpstream || refSpec!.IndexOf(':') >= 0)
-                {
-                    throw new ArgumentException("Delete requires a single target without PushTags or SetUpstream.", nameof(options));
-                }
-            }
-        }
 
         /// <summary>Lists references available in a remote repository (<c>git ls-remote</c>).</summary>
         public async Task<IReadOnlyDictionary<string, ObjectId>> ListReferencesAsync(

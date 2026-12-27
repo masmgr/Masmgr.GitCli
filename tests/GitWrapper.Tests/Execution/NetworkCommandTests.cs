@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using GitWrapper.Credentials;
 using GitWrapper.Execution;
 using GitWrapper.Models;
 using GitWrapper.Options;
@@ -9,6 +10,41 @@ namespace GitWrapper.Tests.Execution
 {
     public class NetworkCommandTests
     {
+        [Fact]
+        public async Task InvalidTrackingOptions_AreRejectedBeforeReadingTheCurrentBranch()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var network = recorder.CreateRepository(temp.Path).Network;
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => network.PullCurrentBranchAsync(
+                options: new PullOptions { FastForwardStrategy = (FastForwardStrategy)42 }));
+            await Assert.ThrowsAsync<ArgumentException>(() => network.PushCurrentBranchAsync(options: new PushOptions { Delete = true }));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task PullCurrent_UsesTheTrackedRefAndScopesCredentialsToPull()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
+            recorder.CommandResults["for-each-ref"] = new GitCommandResult(0,
+                "refs/heads/local\tteam\trefs/heads/shared\n", "", TimeSpan.Zero);
+            var credentials = new UsernamePasswordCredentials("user", "token");
+            var network = recorder.CreateRepository(temp.Path).Network;
+
+            await network.PullCurrentBranchAsync(options: new PullOptions
+            {
+                Prune = true,
+                FastForwardStrategy = FastForwardStrategy.FastForwardOnly,
+                Credentials = credentials
+            });
+
+            var pull = Assert.Single(recorder.Requests, request => request.Arguments[0] == "pull");
+            Assert.Equal(new[] { "pull", "--prune", "--ff-only", "--", "team", "refs/heads/shared" }, pull.Arguments);
+            Assert.Same(credentials, pull.Credentials);
+            Assert.Single(recorder.Requests, request => request.Credentials != null);
+        }
+
         [Fact]
         public async Task FetchAsync_BuildsAllOptionFlags()
         {
