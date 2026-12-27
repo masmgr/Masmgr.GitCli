@@ -59,7 +59,7 @@ namespace GitWrapper.Operations
                 environmentVariables: env,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var headCommit = await ReadCommitAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
+            var headCommit = await ReadHeadCommitAsync(lease.Context, cancellationToken).ConfigureAwait(false);
             return headCommit ?? throw new InvalidOperationException("Commit succeeded but HEAD could not be resolved.");
         }
 
@@ -134,6 +134,7 @@ namespace GitWrapper.Operations
             CommitLogReader.StreamAsync(_context, options, cancellationToken);
 
         /// <summary>Looks up a single commit. Missing commits and revision sets return null.</summary>
+        /// <exception cref="System.IO.InvalidDataException">Git returned malformed data or a different commit.</exception>
         public async Task<Commit?> LookupAsync(
             string revisionSpec,
             CancellationToken cancellationToken = default)
@@ -145,19 +146,24 @@ namespace GitWrapper.Operations
 
             using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
             var id = await RevisionResolver.ResolveCommitAsync(lease.Context, revisionSpec, cancellationToken).ConfigureAwait(false);
-            return id == null ? null : await ReadCommitAsync(lease.Context, id.Sha, cancellationToken).ConfigureAwait(false);
+            return id == null ? null : await ReadCommitAsync(lease.Context, id, cancellationToken).ConfigureAwait(false);
         }
 
         internal async Task<Commit?> GetHeadCommitAsync(CancellationToken cancellationToken)
         {
             using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
-            var tip = await RevisionResolver.ResolveHeadTipAsync(lease.Context, cancellationToken).ConfigureAwait(false);
-            return tip == null ? null : await ReadCommitAsync(lease.Context, tip.Sha + "^{commit}", cancellationToken).ConfigureAwait(false);
+            return await ReadHeadCommitAsync(lease.Context, cancellationToken).ConfigureAwait(false);
         }
 
-        private static async Task<Commit?> ReadCommitAsync(GitRepositoryContext context, string revision, CancellationToken cancellationToken)
+        private static async Task<Commit?> ReadHeadCommitAsync(GitRepositoryContext context, CancellationToken cancellationToken)
         {
-            var args = new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", revision, "--" };
+            var id = await RevisionResolver.ResolveHeadTipAsync(context, cancellationToken, dereference: true).ConfigureAwait(false);
+            return id == null ? null : await ReadCommitAsync(context, id, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task<Commit> ReadCommitAsync(GitRepositoryContext context, ObjectId id, CancellationToken cancellationToken)
+        {
+            var args = new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", id.Sha + "^{commit}", "--" };
             var result = await context.QueryAsync(
                 args,
                 throwOnNonZeroExitCode: false,
@@ -168,8 +174,7 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
-            var parsed = LogParser.ParseWire(result.StandardOutput);
-            return parsed.Count > 0 ? parsed[0] : null;
+            return LogParser.ParseSingle(result.StandardOutput, id);
         }
 
         /// <summary>Synchronous wrapper for <see cref="LookupAsync"/>.</summary>

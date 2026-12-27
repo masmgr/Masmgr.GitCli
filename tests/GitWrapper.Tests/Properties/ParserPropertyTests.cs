@@ -6,6 +6,7 @@ using System.Text;
 using FsCheck;
 using FsCheck.Xunit;
 using GitWrapper.Parsers;
+using GitWrapper.Tests.Parsers;
 using Xunit;
 
 namespace GitWrapper.Tests.Properties
@@ -24,6 +25,15 @@ namespace GitWrapper.Tests.Properties
             Assert.NotNull(parse(input));
         }
 
+        private static void AssertValidOrMalformed(Action parse)
+        {
+            var error = Record.Exception(parse);
+            if (error != null)
+            {
+                Assert.IsType<InvalidDataException>(error);
+            }
+        }
+
         [Property]
         public void AllParsers_NeverCrashOnArbitraryStrings(NonNull<string> arbitraryInput)
         {
@@ -40,6 +50,9 @@ namespace GitWrapper.Tests.Properties
 
             Assert.NotNull(StatusPorcelainV2Parser.Parse(input));
             Assert.NotNull(LogParser.Parse(input));
+            var expected = new Models.ObjectId(ParserTestIds.Sha1A);
+            AssertValidOrMalformed(() => Assert.Equal(expected, LogParser.ParseSingle(input, expected).Id));
+            AssertValidOrMalformed(() => Assert.NotNull(RepositoryInfoParser.ParseDereferencedHead(input)));
             AssertLogFraming(input, 10, LogParser.ParseWire);
             AssertLogFraming(input, 4, LogParser.ParseSummaries);
             Assert.NotNull(TreeParser.ParseBlobs(input));

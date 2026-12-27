@@ -235,8 +235,11 @@ without running `git log`. Otherwise it passes the verified ID with `^{commit}`
 to Git under the same read lease. Explicit revisions and ranges go directly
 to `git log`. Every log failure propagates to the caller.
 
-Single-commit queries also retain a read lease across the HEAD checks.
-`LookupAsync` keeps that lease through the final log request for the resolved ID.
+Single-commit reads validate exactly one complete record against the resolved
+commit ID. `LookupAsync` resolves the revision with `rev-parse`. `GetHeadCommit`
+and the read after `CommitAsync` add `--dereference` to the exact HEAD query so
+an annotated tag supplies its peeled ID in the same command. The read after
+a commit stays under the write lease.
 
 `QueryByAsync` and `StreamAsync` use the same NUL-separated fields from `git log -z`.
 Each full record has ten NUL-terminated fields. Each summary has four.

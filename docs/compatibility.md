@@ -235,8 +235,12 @@ both terminate a line.
 `repo.Commits.Lookup(revision)` and `repo.Commits.ResolveId(revision)` return
 `null` when Git cannot resolve the commit, including an unborn HEAD with no
 other ref of that name.
-Lookup resolves one commit ID before reading its details. Use `ResolveId` alone if
-you only need the ID, or a history query to load many commits at once.
+Lookup resolves one commit ID before reading its details. Once resolved,
+`Lookup` and `GetHeadCommit` require a single complete record with that ID.
+An empty, truncated, extra or mismatched response raises `InvalidDataException`.
+For an annotated tag, the expected ID is the peeled commit ID.
+Use `ResolveId` if you only need the ID. Use a history query to load many
+commits at once.
 Git command failures such as running outside a repository now propagate as `GitException` subclasses.
 Catch `RepositoryNotFoundException` separately when the application can prompt for another directory.
 

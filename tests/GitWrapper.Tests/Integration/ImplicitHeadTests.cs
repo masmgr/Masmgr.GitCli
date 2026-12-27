@@ -69,5 +69,21 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(current.Id, (await repo.Tags.AddAnnotatedAsync("release", "message")).TargetId);
             Assert.Equal(current.Id, Assert.Single(await repo.Commits.GetRecentAsync(1)).Id);
         }
+
+        [Fact]
+        public async Task AnnotatedHead_ResolvesTheCommitWithoutChangingTheRefTip()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var current = await repo.CommitAsync("current", options: new CommitOptions { AllowEmptyCommit = true });
+            var tag = await repo.Tags.AddAnnotatedAsync("release", "message");
+            await repo.ExecuteRawAsync(new[] { "symbolic-ref", "HEAD", tag.CanonicalName });
+
+            Assert.Equal(tag.TagObjectId, (await repo.GetHeadAsync())!.TipId);
+            Assert.Equal(tag.TagObjectId, (await repo.GetSnapshotAsync()).Head!.TipId);
+            Assert.Equal(current.Id, (await repo.GetHeadCommitAsync())!.Id);
+            Assert.Equal(current.Id, (await repo.Commits.LookupAsync("release"))!.Id);
+            Assert.Equal(current.Id, Assert.Single(await repo.Commits.QueryByAsync()).Id);
+        }
     }
 }

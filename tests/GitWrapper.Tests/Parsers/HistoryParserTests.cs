@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
 using Xunit;
@@ -8,6 +9,22 @@ namespace GitWrapper.Tests.Parsers
 {
     public class HistoryParserTests
     {
+        [Fact]
+        public void SingleCommit_RequiresOneCompleteRecordWithTheExpectedId()
+        {
+            var expected = new ObjectId(Sha1A);
+            var wire = string.Join("\0", Sha1A, Sha1B, "A", "a@b", "", "C", "c@d", "", "title", "title\r\nbody", "");
+            var commit = LogParser.ParseSingle(wire, expected);
+            Assert.Equal(expected, commit.Id);
+            Assert.Equal(Sha1B, Assert.Single(commit.Parents).Sha);
+            Assert.Equal("title\r\nbody", commit.Message);
+            Assert.Throws<InvalidDataException>(() => LogParser.ParseSingle(wire, new ObjectId(Sha1B)));
+            Assert.Throws<InvalidDataException>(() => LogParser.ParseSingle(" " + wire, expected));
+            Assert.Throws<InvalidDataException>(() => LogParser.ParseSingle(wire.TrimEnd('\0'), expected));
+            Assert.Throws<InvalidDataException>(() => LogParser.ParseSingle(wire + "\0", expected));
+            Assert.Throws<InvalidDataException>(() => LogParser.ParseSingle("", expected));
+        }
+
         [Fact]
         public void LogParser_ParsesMultilineMessagesAndMergeCommits()
         {

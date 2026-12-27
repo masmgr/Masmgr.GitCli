@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using GitWrapper.Models;
 
 namespace GitWrapper.Parsers
 {
@@ -33,6 +34,31 @@ namespace GitWrapper.Parsers
             }
 
             return (header.Value.GitDirectory, header.Value.IsBare, workTree, head);
+        }
+
+        // show-ref --hash --dereference emits a bare ID and, for an annotated tag,
+        // a second line with the peeled ID followed by the literal " HEAD^{}".
+        internal static ObjectId ParseDereferencedHead(string output)
+        {
+            const string suffix = " HEAD^{}";
+            using var lines = new StringReader(output);
+            var first = lines.ReadLine();
+            if (first == null || !ObjectId.IsValidLength(first.Length))
+            {
+                throw new InvalidDataException("Git returned an invalid HEAD ID.");
+            }
+            var tip = ParserPrimitives.ParseObjectId(first);
+            var peeled = lines.ReadLine();
+            if (peeled == null)
+            {
+                return tip;
+            }
+            if (peeled.Length != first.Length + suffix.Length ||
+                !peeled.EndsWith(suffix, StringComparison.Ordinal) || lines.ReadLine() != null)
+            {
+                throw new InvalidDataException("Git returned an invalid peeled HEAD.");
+            }
+            return ParserPrimitives.ParseObjectId(peeled.Substring(0, first.Length));
         }
 
         internal static string? ParseSymbolicHead(string output)

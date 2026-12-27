@@ -13,6 +13,7 @@ namespace GitWrapper.Operations
     internal static class RevisionResolver
     {
         private static readonly string[] HeadTip = { "show-ref", "--verify", "--hash", "HEAD" };
+        private static readonly string[] PeeledHeadTip = { "show-ref", "--verify", "--hash", "--dereference", "HEAD" };
         internal static readonly string[] SymbolicHead = { "symbolic-ref", "-q", "HEAD" };
 
         internal static async Task<ResolvedHead> ResolveSymbolicHeadAsync(GitRepositoryContext context, CancellationToken token)
@@ -47,13 +48,17 @@ namespace GitWrapper.Operations
             ?? throw new InvalidOperationException("Cannot create a branch or tag before the first commit.");
 
         // show-ref --verify reads the exact HEAD ref without Git's revision name fallback.
-        internal static async Task<ObjectId?> ResolveHeadTipAsync(GitRepositoryContext context, CancellationToken token)
+        internal static async Task<ObjectId?> ResolveHeadTipAsync(
+            GitRepositoryContext context, CancellationToken token, bool dereference = false)
         {
-            var result = await context.QueryAsync(HeadTip, throwOnNonZeroExitCode: false,
+            var args = dereference ? PeeledHeadTip : HeadTip;
+            var result = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
                 cancellationToken: token).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                return ParserPrimitives.ParseObjectId(result.StandardOutput);
+                return dereference
+                    ? RepositoryInfoParser.ParseDereferencedHead(result.StandardOutput)
+                    : ParserPrimitives.ParseObjectId(result.StandardOutput);
             }
 
             var missing = result.IsQuietMiss ||
@@ -62,7 +67,7 @@ namespace GitWrapper.Operations
             {
                 return null;
             }
-            throw GitRepositoryContext.CreateClassifiedException(result, HeadTip);
+            throw GitRepositoryContext.CreateClassifiedException(result, args);
         }
 
         internal static async Task<ObjectId?> ResolveCommitAsync(

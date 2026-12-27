@@ -42,19 +42,68 @@ namespace GitWrapper.Tests.Execution
             Assert.Single(recorder.Requests);
         }
 
-        [Fact]
-        public async Task GetHeadCommit_LooksUpTheExactTipById()
+        private static string CommitRecord(string id) =>
+            string.Join("\0", id, "", "A", "a@b", "2026-01-01T10:20:30Z", "C", "c@d", "2026-01-01T10:20:30Z", "title", "title\n", "");
+
+        [Theory]
+        [InlineData(40, false)]
+        [InlineData(64, false)]
+        [InlineData(40, true)]
+        [InlineData(64, true)]
+        public async Task GetHeadCommit_LooksUpTheExactCommitById(int width, bool annotated)
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor();
-            var id = new string('a', 40);
-            recorder.CommandResults["show-ref"] = new GitCommandResult(0, id + "\n", "", TimeSpan.Zero);
+            var id = new string('a', width);
+            var output = annotated ? new string('b', width) + "\n" + id + " HEAD^{}\n" : id + "\n";
+            var recorder = new RecordingGitCommandExecutor(stdout: CommitRecord(id));
+            recorder.CommandResults["show-ref"] = new GitCommandResult(0, output, "", TimeSpan.Zero);
 
-            await recorder.CreateRepository(temp.Path).GetHeadCommitAsync();
+            var commit = await recorder.CreateRepository(temp.Path).GetHeadCommitAsync();
 
+            Assert.Equal(id, commit!.Sha);
             Assert.Collection(recorder.Requests,
-                r => Assert.Equal(new[] { "show-ref", "--verify", "--hash", "HEAD" }, r.Arguments),
-                r => Assert.Contains(id + "^{commit}", r.Arguments));
+                r => Assert.Equal(new[] { "show-ref", "--verify", "--hash", "--dereference", "HEAD" }, r.Arguments),
+                r => Assert.Equal(new[] { "log", "-1", "--format=" + GitWrapper.Parsers.LogParser.WireFormat, "-z", id + "^{commit}", "--" }, r.Arguments));
+        }
+
+        [Theory]
+        [InlineData("empty")]
+        [InlineData("wrong")]
+        [InlineData("invalid")]
+        [InlineData("multiple")]
+        [InlineData("invalid-extra")]
+        public async Task SingleCommitQueries_RejectUnexpectedSuccessfulResponses(string response)
+        {
+            using var temp = new Integration.TempDirectory();
+            var id = new string('a', 40);
+            var wire = response switch
+            {
+                "empty" => "",
+                "wrong" => CommitRecord(new string('b', 40)),
+                "invalid" => CommitRecord("invalid"),
+                "multiple" => CommitRecord(id) + CommitRecord(id),
+                "invalid-extra" => CommitRecord(id) + CommitRecord("invalid"),
+                _ => throw new ArgumentOutOfRangeException(nameof(response))
+            };
+            var recorder = new RecordingGitCommandExecutor(stdout: id + "\n");
+            recorder.CommandResults["log"] = new GitCommandResult(0, wire, "", TimeSpan.Zero);
+            var repo = recorder.CreateRepository(temp.Path);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Commits.LookupAsync("main"));
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.GetHeadCommitAsync());
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.CommitAsync("message"));
+        }
+
+        [Fact]
+        public async Task SingleCommitQueries_ClassifyGitFailuresBeforeParsingOutput()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
+            recorder.CommandResults["log"] = new GitCommandResult(128, "partial", "fatal: missing commit", TimeSpan.Zero);
+            var repo = recorder.CreateRepository(temp.Path);
+
+            await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Commits.LookupAsync("main"));
+            await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.GetHeadCommitAsync());
         }
 
         [Fact]

@@ -18,6 +18,8 @@ With a committed HEAD, a default history query runs two commands,
 `show-ref` and `log`. This includes file history, summaries and streams.
 An explicit revision or range uses one `log` command. An unborn branch takes
 three checks (`show-ref`, `symbolic-ref`, `show-ref`) and skips the log.
+A successful `CommitAsync` runs `commit`, `show-ref` and `log` to return the
+verified commit.
 
 For a [command tracing example](quick-start.md#opening-a-project-and-refreshing-a-view),
 measure after opening the repository. Record command counts and elapsed times on

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
@@ -8,6 +9,23 @@ namespace GitWrapper.Tests.Parsers
 {
     public class RepositoryMetadataParserTests
     {
+        [Theory]
+        [InlineData(Sha1A, Sha1A)]
+        [InlineData(Sha1A + "\n", Sha1A)]
+        [InlineData(Sha1A + "\r\n" + Sha1B + " HEAD^{}\r\n", Sha1B)]
+        public void DereferencedHead_ReturnsThePeeledIdWhenPresent(string output, string expected) =>
+            Assert.Equal(expected, RepositoryInfoParser.ParseDereferencedHead(output).Sha);
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("bad\n" + Sha1B + " HEAD^{}\n")]
+        [InlineData(Sha1A + "\ninvalid HEAD^{}\n")]
+        [InlineData(Sha1A + "\n" + Sha1B + " other^{}\n")]
+        [InlineData(Sha1A + "\n" + Sha1B + " HEAD^{}\nextra\n")]
+        [InlineData(Sha1A + "\n" + Sha1B + "0123456789abcdef01234567 HEAD^{}\n")]
+        public void DereferencedHead_RejectsMalformedOutput(string output) =>
+            Assert.Throws<InvalidDataException>(() => RepositoryInfoParser.ParseDereferencedHead(output));
+
         [Theory]
         [InlineData(".git\nfalse\n\n", ".git", false, "")]
         [InlineData("/repo/.git\r\nfalse\r\n../../\r\n", "/repo/.git", false, "../../")]

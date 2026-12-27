@@ -44,10 +44,7 @@ namespace GitWrapper.Parsers
             int offset = 0;
             while (offset < output.Length)
             {
-                for (int i = 0; i < fields.Length; i++)
-                {
-                    fields[i] = ReadField(output, ref offset);
-                }
+                ReadWireFields(output, ref offset, fields);
                 var commit = ParseFields(fields);
                 if (commit != null)
                 {
@@ -56,6 +53,32 @@ namespace GitWrapper.Parsers
             }
 
             return commits;
+        }
+
+        internal static Commit ParseSingle(string output, ObjectId expectedId)
+        {
+            var fields = new string[CommitFieldCount];
+            int offset = 0;
+            ReadWireFields(output, ref offset, fields);
+            // Check framing before parsing. The history parser skips records with invalid IDs.
+            if (offset != output.Length)
+            {
+                throw new InvalidDataException("Expected exactly one git log record.");
+            }
+            var commit = ParseFields(fields);
+            if (commit == null || commit.Id != expectedId || fields[0].Length != expectedId.Sha.Length)
+            {
+                throw new InvalidDataException("Git returned an unexpected commit ID.");
+            }
+            return commit;
+        }
+
+        private static void ReadWireFields(string output, ref int offset, string[] fields)
+        {
+            for (int i = 0; i < fields.Length; i++)
+            {
+                fields[i] = ReadField(output, ref offset);
+            }
         }
 
         // With -z every field has a terminator, even an empty final message.
