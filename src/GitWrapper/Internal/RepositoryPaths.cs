@@ -7,7 +7,7 @@ namespace GitWrapper.Internal
     internal static class RepositoryPaths
     {
         private static readonly bool IsWindows = Path.DirectorySeparatorChar == '\\';
-        private static readonly StringComparison PathComparison = IsWindows
+        internal static readonly StringComparison PathComparison = IsWindows
             ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
         private static bool IsGitMarker(string name) => string.Equals(name, ".git", PathComparison);
@@ -48,6 +48,18 @@ namespace GitWrapper.Internal
         private static bool IsSeparator(char value) => value is '/' or '\\';
 
         private static bool IsDriveLetter(char value) => value is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
+
+        // Porcelain and ls-files report worktree-relative names even for ./ paths or absolute inputs.
+        internal static string RelativeFilePath(string root, string path)
+        {
+            var prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var fullPath = Path.GetFullPath(Path.Combine(prefix, path));
+            if (!fullPath.StartsWith(prefix, PathComparison))
+            {
+                throw new ArgumentException("Expected a file inside the worktree.", nameof(path));
+            }
+            return fullPath.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar, '/').TrimEnd('/');
+        }
 
         internal static string? ReadGitFile(string root)
         {

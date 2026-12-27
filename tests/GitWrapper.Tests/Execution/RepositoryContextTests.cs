@@ -128,6 +128,26 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task GetFileStatus_ChecksForADirectoryOnlyAfterTheWriterFinishes()
+        {
+            using var temp = new TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var settings = new RepositorySettings(new GitRepositoryOptions { CommandExecutor = recorder });
+            var context = GitRepositoryContext.ForDiscovery(temp.Path, settings);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            Task<Models.FileStatus> pending;
+            using (await context.AcquireExclusiveAsync(deadline.Token))
+            {
+                pending = new GitRepository(context).GetFileStatusAsync("nested", deadline.Token);
+                Assert.False(pending.IsCompleted);
+                Directory.CreateDirectory(Path.Combine(temp.Path, "nested"));
+            }
+
+            await Assert.ThrowsAsync<ArgumentException>("path", () => pending);
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
         public async Task ExclusiveLease_BlocksVersionProbeUntilCancellation()
         {
             using var temp = new TempDirectory();

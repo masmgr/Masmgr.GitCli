@@ -198,6 +198,10 @@ untracked path returns `Nonexistent`, and an ignored file returns `Ignored`. A p
 filter can report a rename as a deletion or addition. Use `RetrieveStatus()` for
 rename pairs or to inspect many files in one call.
 
+`GetFileStatus` expects one file. It rejects directories, including moved
+directories whose tracked files still appear in Git's output. To inspect
+changes under a directory, use `RetrieveStatus` with `StatusOptions.PathSpec`.
+
 Only pass intended Git patterns to the pathspec helpers. Git expands patterns such as
 `*.cs` and interprets pathspec magic. The same helpers are available on `repo.Index`.
 

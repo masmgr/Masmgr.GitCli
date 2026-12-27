@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Models;
 using GitWrapper.Options;
 using Xunit;
 
@@ -9,6 +10,49 @@ namespace GitWrapper.Tests.Execution
 {
     public class IndexCommandTests
     {
+        [Theory]
+        [InlineData("status", "? nested/file\0")]
+        [InlineData("ls-files", "nested/file\0")]
+        public async Task GetFileStatus_RejectsDirectoryMatchesEvenWhenTheDirectoryIsGone(string command, string output)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            recorder.CommandResults[command] = new GitCommandResult(0, output, "", TimeSpan.Zero);
+
+            await Assert.ThrowsAsync<ArgumentException>("path", () => recorder.CreateRepository(temp.Path).GetFileStatusAsync("nested"));
+
+            var expected = command == "status"
+                ? new[] { "--literal-pathspecs", "status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignored", "--", "nested" }
+                : new[] { "--literal-pathspecs", "ls-files", "-z", "--", "nested" };
+            Assert.Equal(expected, recorder.SingleRequest(command).Arguments);
+        }
+
+        [Theory]
+        [InlineData("status", "? filename\0")]
+        [InlineData("ls-files", "filename\0")]
+        public async Task GetFileStatus_RejectsUnrelatedPathsWithACommonPrefix(string command, string output)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            recorder.CommandResults[command] = new GitCommandResult(0, output, "", TimeSpan.Zero);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => recorder.CreateRepository(temp.Path).GetFileStatusAsync("file"));
+        }
+
+        [Fact]
+        public async Task GetFileStatus_CombinesOnlyFlagsForTheRequestedFile()
+        {
+            using var temp = new Integration.TempDirectory();
+            var id = new string('a', 40);
+            var output = $"1 D. N... 100644 000000 000000 {id} {id} file\0? file\0! file/old\0";
+            var recorder = new RecordingGitCommandExecutor(stdout: output);
+
+            var state = await recorder.CreateRepository(temp.Path).GetFileStatusAsync("./file");
+
+            Assert.Equal(FileStatus.DeletedFromIndex | FileStatus.NewInWorkdir, state);
+            Assert.Single(recorder.Requests);
+        }
+
         [Fact]
         public async Task Unstage_ConfirmsUnbornBranchBeforeRemovingFromIndex()
         {

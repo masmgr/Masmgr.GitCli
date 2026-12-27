@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -39,14 +37,10 @@ namespace GitWrapper.Operations
             SyncRunner.Run(() => RetrieveStatusAsync(options));
 
         /// <summary>Gets combined flags for one literal worktree path, including ignored and missing files.</summary>
+        /// <exception cref="System.ArgumentException">The path is invalid or identifies a directory.</exception>
         public async Task<FileStatus> GetFileStatusAsync(string path, CancellationToken cancellationToken = default)
         {
             Guard.FilePath(path, nameof(path));
-            if (Directory.Exists(Path.Combine(_context.WorkingDirectory, path)))
-            {
-                throw new ArgumentException("Expected a single file, not a directory.", nameof(path));
-            }
-
             using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
             return await StatusQuery.ReadFileAsync(lease, path, cancellationToken).ConfigureAwait(false);
         }

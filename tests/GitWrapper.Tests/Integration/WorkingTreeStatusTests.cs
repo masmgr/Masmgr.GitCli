@@ -1,7 +1,9 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using GitWrapper.Exceptions;
+using GitWrapper.Models;
 using GitWrapper.Options;
 using Xunit;
 
@@ -10,6 +12,50 @@ namespace GitWrapper.Tests.Integration
     public class WorkingTreeStatusTests
     {
         private const string JapanesePath = "ドキュメント/日本語ファイル.txt";
+
+        [Fact]
+        public async Task GetFileStatus_RejectsATrackedDirectoryBeforeAndAfterItIsMoved()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithJapaneseFileAsync(temp.Path);
+            await repo.StageAllAsync();
+            await repo.CommitAsync("base");
+            const string directory = "ドキュメント";
+
+            await Assert.ThrowsAsync<ArgumentException>("path", () => repo.GetFileStatusAsync(directory));
+            Directory.Move(Path.Combine(temp.Path, directory), Path.Combine(temp.Path, "moved"));
+
+            await Assert.ThrowsAsync<ArgumentException>("path", () => repo.GetFileStatusAsync(directory));
+            Assert.Equal(FileStatus.DeletedFromWorkdir, await repo.GetFileStatusAsync(JapanesePath));
+        }
+
+        [Fact]
+        public async Task GetFileStatus_ReportsTheFileReplacingATrackedDirectory()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithJapaneseFileAsync(temp.Path);
+            await repo.StageAllAsync();
+            await repo.CommitAsync("base");
+            var directory = Path.Combine(temp.Path, "ドキュメント");
+            Directory.Move(directory, Path.Combine(temp.Path, "moved"));
+            File.WriteAllText(directory, "replacement");
+
+            Assert.Equal(FileStatus.NewInWorkdir, await repo.GetFileStatusAsync("ドキュメント"));
+        }
+
+        [Fact]
+        public async Task GetFileStatus_MatchesLiteralPathAliasesInStatusAndIndexOutput()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithJapaneseFileAsync(temp.Path);
+            var relative = Path.Combine(".", "ドキュメント", "日本語ファイル.txt");
+            Assert.Equal(FileStatus.NewInWorkdir, await repo.GetFileStatusAsync(relative));
+            await repo.StageAllAsync();
+            await repo.CommitAsync("base");
+
+            Assert.Equal(FileStatus.Unaltered, await repo.GetFileStatusAsync(relative));
+            Assert.Equal(FileStatus.Unaltered, repo.GetFileStatus(Path.Combine(temp.Path, JapanesePath)));
+        }
 
         [Fact]
         public async Task JapanesePath_StageAndUnstageBeforeFirstCommit()

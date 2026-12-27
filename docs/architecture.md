@@ -93,6 +93,12 @@ repository reads HEAD separately and skips status. Other Git clients and direct
 filesystem changes can still affect the result. See
 [repository concurrency](performance.md#repository-concurrency) for limits.
 
+For a single file, `StatusQuery` checks the directory on disk, runs
+`status` and, if needed, checks `ls-files` under one read lease. Both commands
+can match descendants of a directory that no longer exists. Only exact file
+matches contribute flags. A response containing only descendants identifies
+a directory, and an unrelated path raises `InvalidDataException`.
+
 The snapshot uses the detached and unborn flags from `RepositoryInfoReader`.
 Git also prints `# branch.head (detached)` for a real branch named `(detached)`.
 When a standalone status query sees this marker, it checks `symbolic-ref -q HEAD`
