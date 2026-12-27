@@ -95,8 +95,11 @@ namespace GitWrapper
                 throw new RepositoryNotFoundException($"No Git repository at '{fullPath}'. Use OpenFrom to search parent directories.");
             }
 
-            return new GitRepositoryContext(RepositoryPaths.WorkingRoot(fullPath), CreateExecutor(options), options?.DefaultCredentials);
+            return CreateContext(RepositoryPaths.WorkingRoot(fullPath), options);
         }
+
+        private static GitRepositoryContext CreateContext(string root, GitRepositoryOptions? options) =>
+            new GitRepositoryContext(root, CreateExecutor(options), options?.DefaultCredentials, options?.MaxConcurrentReads ?? 4);
 
         internal GitRepository(GitRepositoryContext context)
         {
@@ -146,10 +149,11 @@ namespace GitWrapper
 
             args.Add(fullPath);
 
-            var executor = CreateExecutor(repositoryOptions);
-            await executor.ExecuteAsync(new GitCommandRequest(args), cancellationToken).ConfigureAwait(false);
+            var context = CreateContext(fullPath, repositoryOptions);
+            using var lease = await context.EnterAsync(args, cancellationToken).ConfigureAwait(false);
+            await context.Executor.ExecuteAsync(new GitCommandRequest(args), cancellationToken).ConfigureAwait(false);
 
-            return new GitRepository(new GitRepositoryContext(fullPath, executor, repositoryOptions?.DefaultCredentials));
+            return new GitRepository(context);
         }
 
         /// <summary>Synchronous wrapper for <see cref="InitAsync"/>.</summary>
@@ -209,14 +213,15 @@ namespace GitWrapper
             args.Add(sourceUrl);
             args.Add(fullPath);
 
-            var executor = CreateExecutor(repositoryOptions);
+            var context = CreateContext(fullPath, repositoryOptions);
             var credentials = cloneOptions.Credentials ?? repositoryOptions?.DefaultCredentials;
 
-            await executor.ExecuteAsync(
+            using var lease = await context.EnterAsync(args, cancellationToken).ConfigureAwait(false);
+            await context.Executor.ExecuteAsync(
                 new GitCommandRequest(args, credentials: credentials, progress: cloneOptions.Progress),
                 cancellationToken).ConfigureAwait(false);
 
-            return new GitRepository(new GitRepositoryContext(fullPath, executor, repositoryOptions?.DefaultCredentials));
+            return new GitRepository(context);
         }
 
         /// <summary>Synchronous wrapper for <see cref="CloneAsync"/>.</summary>
@@ -249,8 +254,9 @@ namespace GitWrapper
                 return null;
             }
 
-            var executor = CreateExecutor(repositoryOptions);
-            var result = await executor.ExecuteAsync(
+            var context = CreateContext(RepositoryPaths.WorkingRoot(fullPath), repositoryOptions);
+            using var lease = await context.EnterAsync(RevParseGitDirArgs, cancellationToken).ConfigureAwait(false);
+            var result = await context.Executor.ExecuteAsync(
                 new GitCommandRequest(RevParseGitDirArgs, fullPath, throwOnNonZeroExitCode: false),
                 cancellationToken).ConfigureAwait(false);
 
@@ -301,7 +307,7 @@ namespace GitWrapper
 
             var path = File.Exists(startingPath) ? Path.GetDirectoryName(Path.GetFullPath(startingPath)) : startingPath;
             var root = RepositoryPaths.WorkingRoot(Path.GetFullPath(path ?? gitDir));
-            return new GitRepository(new GitRepositoryContext(root, CreateExecutor(repositoryOptions), repositoryOptions?.DefaultCredentials));
+            return new GitRepository(CreateContext(root, repositoryOptions));
         }
 
         /// <summary>Tries to open the enclosing repository from a file or directory.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
@@ -14,6 +15,7 @@ namespace GitWrapper.Operations
 {
     internal sealed class GitRepositoryContext
     {
+        private readonly RepositoryGate? _gate;
         public string WorkingDirectory { get; }
 
         public IGitCommandExecutor Executor { get; }
@@ -23,14 +25,54 @@ namespace GitWrapper.Operations
         public GitRepositoryContext(
             string workingDirectory,
             IGitCommandExecutor executor,
-            GitCredentials? defaultCredentials)
+            GitCredentials? defaultCredentials,
+            int maxConcurrentReads = 4)
         {
             WorkingDirectory = Guard.NotNull(workingDirectory, nameof(workingDirectory));
             Executor = Guard.NotNull(executor, nameof(executor));
             DefaultCredentials = defaultCredentials;
+            _gate = new RepositoryGate(workingDirectory, maxConcurrentReads);
         }
 
-        public Task<GitCommandResult> RunAsync(
+        // Only used inside a lease for a compound operation. Do not flow lock ownership
+        // through AsyncLocal: callbacks and unrelated child tasks must still coordinate.
+        private GitRepositoryContext(GitRepositoryContext parent)
+        {
+            WorkingDirectory = parent.WorkingDirectory;
+            Executor = parent.Executor;
+            DefaultCredentials = parent.DefaultCredentials;
+        }
+
+        internal sealed class Lease : IDisposable
+        {
+            private readonly FileStream? _handle;
+            internal GitRepositoryContext Context { get; }
+
+            internal Lease(FileStream? handle, GitRepositoryContext parent)
+            {
+                _handle = handle;
+                Context = new GitRepositoryContext(parent);
+            }
+
+            public void Dispose() => _handle?.Dispose();
+        }
+
+        internal async Task<Lease> LockAsync(bool exclusive, CancellationToken token)
+        {
+            var handle = _gate == null ? null : await _gate.EnterAsync(exclusive, token).ConfigureAwait(false);
+            return new Lease(handle, this);
+        }
+
+        internal async Task<FileStream?> EnterAsync(IReadOnlyList<string> arguments, CancellationToken token)
+        {
+            if (_gate == null)
+            {
+                return null;
+            }
+            return await _gate.EnterAsync(!RepositoryGate.IsRead(arguments), token).ConfigureAwait(false);
+        }
+
+        public async Task<GitCommandResult> RunAsync(
             IReadOnlyList<string> arguments,
             string? standardInput = null,
             IReadOnlyDictionary<string, string?>? environmentVariables = null,
@@ -48,10 +90,11 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode,
                 progress: progress);
 
-            return Executor.ExecuteAsync(request, cancellationToken);
+            using var lease = await EnterAsync(arguments, cancellationToken).ConfigureAwait(false);
+            return await Executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
-        public Task<GitBinaryCommandResult> RunBinaryAsync(
+        public async Task<GitBinaryCommandResult> RunBinaryAsync(
             IReadOnlyList<string> arguments,
             string? standardInput = null,
             IReadOnlyDictionary<string, string?>? environmentVariables = null,
@@ -67,10 +110,11 @@ namespace GitWrapper.Operations
                 credentials,
                 throwOnNonZeroExitCode);
 
-            return Executor.ExecuteBinaryAsync(request, cancellationToken);
+            using var lease = await EnterAsync(arguments, cancellationToken).ConfigureAwait(false);
+            return await Executor.ExecuteBinaryAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
-        public Task<GitCommandResult> RunToStreamAsync(
+        public async Task<GitCommandResult> RunToStreamAsync(
             IReadOnlyList<string> arguments,
             Stream destination,
             bool throwOnNonZeroExitCode = true,
@@ -81,20 +125,25 @@ namespace GitWrapper.Operations
                 WorkingDirectory,
                 throwOnNonZeroExitCode: throwOnNonZeroExitCode);
 
-            return Executor.ExecuteToStreamAsync(request, destination, cancellationToken);
+            using var lease = await EnterAsync(arguments, cancellationToken).ConfigureAwait(false);
+            return await Executor.ExecuteToStreamAsync(request, destination, cancellationToken).ConfigureAwait(false);
         }
 
-        public IAsyncEnumerable<string> StreamLinesAsync(
+        public async IAsyncEnumerable<string> StreamLinesAsync(
             IReadOnlyList<string> arguments,
             bool throwOnNonZeroExitCode = true,
-            CancellationToken cancellationToken = default)
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             var request = new GitCommandRequest(
                 arguments,
                 WorkingDirectory,
                 throwOnNonZeroExitCode: throwOnNonZeroExitCode);
 
-            return Executor.StreamLinesAsync(request, cancellationToken);
+            using var lease = await EnterAsync(arguments, cancellationToken).ConfigureAwait(false);
+            await foreach (var line in Executor.StreamLinesAsync(request, cancellationToken).WithCancellation(cancellationToken).ConfigureAwait(false))
+            {
+                yield return line;
+            }
         }
 
         public static GitException CreateClassifiedException(GitCommandResult result, IReadOnlyList<string> arguments)

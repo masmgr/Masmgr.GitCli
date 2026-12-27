@@ -37,8 +37,9 @@ namespace GitWrapper.Operations
             var nameStatusArgs = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--name-status", "-z");
             var numStatArgs = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--numstat", "-z");
 
-            var nameStatusResult = await _context.RunAsync(nameStatusArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
-            var numStatResult = await _context.RunAsync(numStatArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(false, cancellationToken).ConfigureAwait(false);
+            var nameStatusResult = await lease.Context.RunAsync(nameStatusArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var numStatResult = await lease.Context.RunAsync(numStatArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var nameEntries = DiffParser.ParseNameStatusZ(nameStatusResult.StandardOutput);
             var statEntries = DiffParser.ParseNumStatZ(numStatResult.StandardOutput);

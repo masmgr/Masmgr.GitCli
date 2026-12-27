@@ -56,13 +56,14 @@ namespace GitWrapper.Operations
 
             var env = GitRepositoryContext.BuildSignatureEnv(author, committer);
 
-            await _context.RunAsync(
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunAsync(
                 args,
                 standardInput: message,
                 environmentVariables: env.Count > 0 ? env : null,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var headCommit = await ReadCommitAsync("HEAD", cancellationToken).ConfigureAwait(false);
+            var headCommit = await ReadCommitAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
             return headCommit ?? throw new InvalidOperationException("Commit succeeded but HEAD could not be resolved.");
         }
 
@@ -293,13 +294,13 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             var id = await ResolveIdAsync(revisionSpec, cancellationToken).ConfigureAwait(false);
-            return id == null ? null : await ReadCommitAsync(id.Sha, cancellationToken).ConfigureAwait(false);
+            return id == null ? null : await ReadCommitAsync(_context, id.Sha, cancellationToken).ConfigureAwait(false);
         }
 
-        private async Task<Commit?> ReadCommitAsync(string revision, CancellationToken cancellationToken)
+        private static async Task<Commit?> ReadCommitAsync(GitRepositoryContext context, string revision, CancellationToken cancellationToken)
         {
             var args = new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", revision, "--" };
-            var result = await _context.RunAsync(
+            var result = await context.RunAsync(
                 args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);

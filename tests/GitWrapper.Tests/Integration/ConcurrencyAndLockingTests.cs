@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CliWrap;
 using CliWrap.Buffered;
@@ -15,6 +16,97 @@ namespace GitWrapper.Tests.Integration
     [Trait("Category", "Concurrency")]
     public class ConcurrencyAndLockingTests
     {
+        [Fact]
+        public async Task SharedReaderLimit_CoversBlobStreamsAndCancelledWaits()
+        {
+            using var temp = new TempDirectory();
+            var source = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+            await source.CommitAsync("base", sig, sig, new CommitOptions { AllowEmptyCommit = true });
+            File.WriteAllText(Path.Combine(temp.Path, "a.txt"), "value");
+            await source.StageAllAsync();
+            await source.CommitAsync("next", sig, sig);
+            var blob = Assert.Single(await source.Diff.CompareRawAsync("HEAD~", "HEAD")).NewObjectId!;
+            var options = new GitRepositoryOptions { MaxConcurrentReads = 2 };
+            var a = new GitRepository(temp.Path, options);
+            var b = new GitRepository(Path.Combine(temp.Path, ".git"), options);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var first = a.Objects.StreamBlobsAsync(new[] { blob }, deadline.Token).GetAsyncEnumerator();
+            var second = b.Objects.StreamBlobsAsync(new[] { blob }, deadline.Token).GetAsyncEnumerator();
+            try
+            {
+                Assert.True(await first.MoveNextAsync());
+                Assert.True(await second.MoveNextAsync());
+                using var stop = new CancellationTokenSource();
+                var queued = b.Objects.ReadFileBytesAsync("HEAD", "a.txt", stop.Token);
+                Assert.False(queued.IsCompleted);
+                stop.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
+            }
+            finally
+            {
+                await first.DisposeAsync();
+                await second.DisposeAsync();
+            }
+            Assert.Equal("value", await a.Objects.ReadFileTextAsync("HEAD", "a.txt", cancellationToken: deadline.Token));
+        }
+
+        [Fact]
+        public async Task ActiveLogStream_BlocksFetchAcrossInstancesUntilDisposed()
+        {
+            using var source = new TempDirectory();
+            using var target = new TempDirectory();
+            var origin = await TempDirectory.CreateInitializedRepoAsync(source.Path);
+            var sig = TempDirectory.DefaultSignature;
+            var empty = new CommitOptions { AllowEmptyCommit = true };
+            await origin.CommitAsync("base", sig, sig, empty);
+            var repo = await GitRepository.CloneAsync(source.Path, target.Path, new CloneOptions { IsBare = true });
+            var other = new GitRepository(target.Path);
+            var next = await origin.CommitAsync("next", sig, sig, empty);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var log = repo.Commits.StreamAsync(cancellationToken: timeout.Token).GetAsyncEnumerator();
+            Task fetch;
+            try
+            {
+                Assert.True(await log.MoveNextAsync());
+                fetch = other.Network.FetchAsync(options: new FetchOptions { RefSpecs = new[] { "+refs/heads/*:refs/heads/*" } },
+                    cancellationToken: timeout.Token);
+                Assert.False(fetch.IsCompleted);
+                using var stop = new CancellationTokenSource();
+                var queued = repo.Diff.CompareRawAsync("HEAD", "HEAD", cancellationToken: stop.Token);
+                Assert.False(queued.IsCompleted);
+                stop.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
+            }
+            finally
+            {
+                await log.DisposeAsync();
+            }
+            await fetch;
+            Assert.Equal(next.Id, await repo.Commits.ResolveIdAsync("HEAD", timeout.Token));
+            Assert.True((await repo.Maintenance.FsckAsync(cancellationToken: timeout.Token)).IsHealthy);
+        }
+
+        [Fact]
+        public async Task ParallelCommits_ReturnTheirOwnHeadAndLeaveHistoryIntact()
+        {
+            using var temp = new TempDirectory();
+            var first = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var second = new GitRepository(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var commits = await Task.WhenAll(Enumerable.Range(0, 8).Select(async i =>
+            {
+                var repo = i % 2 == 0 ? first : second;
+                var message = $"commit-{i}";
+                var commit = await repo.CommitAsync(message, sig, sig, new CommitOptions { AllowEmptyCommit = true }, timeout.Token);
+                Assert.Equal(message, commit.MessageShort);
+                return commit.Id;
+            }));
+            Assert.Equal(8, commits.Distinct().Count());
+            Assert.Equal(8, (await first.Commits.QueryByAsync()).Count);
+        }
+
         [Fact]
         public async Task ParallelReads_OnSingleGitRepositoryInstance_AreThreadSafeAndConsistent()
         {

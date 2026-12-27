@@ -116,18 +116,19 @@ namespace GitWrapper.Operations
                 }
             }
 
-            var previousHead = await MergeResultInterpreter.ResolveAsync(_context, "HEAD", cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
             var env = GitRepositoryContext.BuildSignatureEnv(merger, merger);
 
-            var result = await _context.RunAsync(
+            var result = await lease.Context.RunAsync(
                 args,
                 environmentVariables: env.Count > 0 ? env : null,
-                credentials: options.Credentials ?? _context.DefaultCredentials,
+                credentials: options.Credentials ?? lease.Context.DefaultCredentials,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await MergeResultInterpreter
-                .InterpretAsync(_context, result, args, cancellationToken, previousHead)
+                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead)
                 .ConfigureAwait(false);
         }
 
@@ -250,8 +251,10 @@ namespace GitWrapper.Operations
                 ValidatePush(null, options);
             }
 
-            var target = await GetTargetAsync(local, remoteName, cancellationToken).ConfigureAwait(false);
-            await PushAsync(target.Remote, target.Local + ":" + target.Destination, options, cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var operations = new NetworkOperations(lease.Context, Remotes);
+            var target = await operations.GetTargetAsync(local, remoteName, cancellationToken).ConfigureAwait(false);
+            await operations.PushAsync(target.Remote, target.Local + ":" + target.Destination, options, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Pulls the configured upstream of the current local branch.</summary>
@@ -262,8 +265,10 @@ namespace GitWrapper.Operations
                 ValidatePull(null, null, options);
             }
 
-            var target = await GetTargetAsync(null, null, cancellationToken).ConfigureAwait(false);
-            return await PullAsync(target.Remote, target.Destination, merger, options, cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var operations = new NetworkOperations(lease.Context, Remotes);
+            var target = await operations.GetTargetAsync(null, null, cancellationToken).ConfigureAwait(false);
+            return await operations.PullAsync(target.Remote, target.Destination, merger, options, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Pulls the configured upstream of the current local branch.</summary>

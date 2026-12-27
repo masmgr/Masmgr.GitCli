@@ -66,13 +66,14 @@ namespace GitWrapper.Operations
                 args.Add(message!);
             }
 
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var result = await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (result.StandardOutput.IndexOf("No local changes to save", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 return null;
             }
 
-            var list = await ListAsync(cancellationToken).ConfigureAwait(false);
+            var list = await new StashOperations(lease.Context).ListAsync(cancellationToken).ConfigureAwait(false);
             return list.Count > 0 ? list[0] : null;
         }
 

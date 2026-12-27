@@ -188,7 +188,8 @@ namespace GitWrapper.Operations
             }
 
             // Check if HEAD exists; on an unborn branch, use `git rm --cached`.
-            var headCheck = await _context.RunAsync(
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var headCheck = await lease.Context.RunAsync(
                 VerifyHeadArgs,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -210,7 +211,7 @@ namespace GitWrapper.Operations
                 args.AddRange(pathList);
             }
 
-            await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="UnstageAsync(IEnumerable{string}, CancellationToken)"/>.</summary>

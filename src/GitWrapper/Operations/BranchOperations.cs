@@ -89,8 +89,9 @@ namespace GitWrapper.Operations
             args.Add(name);
             args.Add(string.IsNullOrWhiteSpace(committish) ? "HEAD" : Guard.Operand(committish, nameof(committish)));
 
-            await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            var created = await GetAsync("refs/heads/" + name, cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var created = await new BranchOperations(lease.Context).GetAsync("refs/heads/" + name, cancellationToken).ConfigureAwait(false);
             return created ?? throw new InvalidOperationException($"Branch '{name}' was created but could not be found.");
         }
 
@@ -125,11 +126,12 @@ namespace GitWrapper.Operations
             Guard.Operand(currentName, nameof(currentName), "Current branch name cannot be empty.");
             Guard.Operand(newName, nameof(newName), "New branch name cannot be empty.");
 
-            await _context.RunAsync(
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunAsync(
                 new[] { "branch", allowOverwrite ? "-M" : "-m", currentName, newName },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var renamed = await GetAsync("refs/heads/" + newName, cancellationToken).ConfigureAwait(false);
+            var renamed = await new BranchOperations(lease.Context).GetAsync("refs/heads/" + newName, cancellationToken).ConfigureAwait(false);
             return renamed ?? throw new InvalidOperationException($"Branch '{newName}' could not be found after rename.");
         }
 

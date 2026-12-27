@@ -6,6 +6,30 @@ namespace GitWrapper.Internal
 {
     internal static class RepositoryPaths
     {
+        // Main worktrees, their .git directories and linked worktrees share refs and objects.
+        internal static string LockIdentity(string root)
+        {
+            var full = Path.GetFullPath(root);
+            var marker = Path.Combine(full, ".git");
+            if (File.Exists(marker))
+            {
+                const string prefix = "gitdir: ";
+                var reference = File.ReadAllText(marker).TrimEnd(ParserPrimitives.LineSeparators);
+                if (reference.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    var gitDir = Path.GetFullPath(Path.Combine(full, reference.Substring(prefix.Length)));
+                    var common = Path.Combine(gitDir, "commondir");
+                    full = File.Exists(common)
+                        ? Path.GetFullPath(Path.Combine(gitDir, File.ReadAllText(common).TrimEnd(ParserPrimitives.LineSeparators)))
+                        : gitDir;
+                }
+            }
+            var dir = new DirectoryInfo(full);
+            var key = dir.Name == ".git" && dir.Parent != null ? dir.Parent.FullName : full;
+            key = key.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return Path.DirectorySeparatorChar == '\\' ? key.ToUpperInvariant() : key;
+        }
+
         internal static bool SameDirectory(string left, string right) =>
             string.Equals(left.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
                 right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),

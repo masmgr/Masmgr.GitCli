@@ -79,6 +79,7 @@ namespace GitWrapper.Operations
                 {
                     complete = await BlobBatchReader.ReadAsync(output, ids, process, token).ConfigureAwait(false);
                 });
+                using var lease = await _context.EnterAsync(CatFileBatchArgs, cancellationToken).ConfigureAwait(false);
                 await executor.ExecutePipeAsync(request, target, cancellationToken).ConfigureAwait(false);
             }
             else

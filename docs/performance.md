@@ -18,6 +18,39 @@ For a [command tracing example](quick-start.md#opening-a-project-and-refreshing-
 measure after opening the repository. Record command counts and elapsed times on
 representative repositories. Keep trace output private as it can include local paths.
 
+## Repository concurrency
+
+`GitRepository` automatically coordinates synchronous and asynchronous commands.
+Up to four reads can run at once per repository by default. Fetch, checkout, commit,
+maintenance and other updates run exclusively. Once an update acquires the admission
+lock, it waits for active readers to finish and blocks new readers until it exits.
+Independent repositories can progress at the same time.
+
+```csharp
+var options = new GitWrapper.Options.GitRepositoryOptions { MaxConcurrentReads = 2 };
+var repo = new GitRepository(path, options);
+await repo.Network.FetchAsync(cancellationToken: cancellationToken);
+var changes = await repo.Diff.CompareRawAsync(oldSha, newSha, cancellationToken: cancellationToken);
+```
+
+- Use the same positive read limit, canonical path and local temporary directory across
+  workers. Instances and processes coordinate through file handles in
+  `Path.GetTempPath()/GitWrapperLocks`. Empty lock files can persist after release.
+  Leave them in place while workers run. Main and linked worktrees share a lock.
+- Separate machines, different temporary directories, path aliases such as symlinks,
+  other Git clients and direct executor calls do not share these guarantees.
+  Git's own lock errors can still occur. Never remove Git lock files automatically.
+- Coordination applies to individual commands. Compound operations such as commit
+  and its HEAD lookup, or the two queries in `Diff.CompareAsync`, share one lease.
+  Separate calls such as staging and committing are not a transaction.
+  Pin full commit IDs when reading multiple related results.
+- Streams hold a read slot until enumeration ends or the enumerator is disposed.
+  Finish or dispose a stream before starting a dependent operation. Avoid calling
+  back into the same repository from a blob callback, progress sink or tracer.
+  Waiting for another operation while holding a slot can deadlock.
+- Pass a cancellation token with a deadline to bound both queueing and execution.
+  The executor's command timeout starts after admission.
+
 ## Fast Tag/Commit Diff & Batch File Content Retrieval
 
 ```csharp

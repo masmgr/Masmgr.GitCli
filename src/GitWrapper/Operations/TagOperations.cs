@@ -77,8 +77,9 @@ namespace GitWrapper.Operations
                 args.Add(Guard.Operand(options.Target, nameof(options.Target)));
             }
 
-            await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return await FindTagOrThrowAsync(tagName, cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return await new TagOperations(lease.Context).FindTagOrThrowAsync(tagName, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="AddAsync"/>.</summary>
@@ -111,13 +112,14 @@ namespace GitWrapper.Operations
 
             var env = GitRepositoryContext.BuildSignatureEnv(null, tagger);
 
-            await _context.RunAsync(
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunAsync(
                 args,
                 standardInput: message,
                 environmentVariables: env.Count > 0 ? env : null,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            return await FindTagOrThrowAsync(tagName, cancellationToken).ConfigureAwait(false);
+            return await new TagOperations(lease.Context).FindTagOrThrowAsync(tagName, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="AddAnnotatedAsync"/>.</summary>

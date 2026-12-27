@@ -301,6 +301,14 @@ namespace GitWrapper.Execution
                 ["LANG"] = "C"
             };
 
+            // A status query can otherwise refresh and lock the index during concurrent reads.
+            var args = request.Arguments;
+            if (args.Count > 0 && (args[0] == "status" ||
+                (args[0] == "--literal-pathspecs" && args.Count > 1 && args[1] == "status")))
+            {
+                env["GIT_OPTIONAL_LOCKS"] = "0";
+            }
+
             if (request.EnvironmentVariables != null)
             {
                 foreach (var kvp in request.EnvironmentVariables)

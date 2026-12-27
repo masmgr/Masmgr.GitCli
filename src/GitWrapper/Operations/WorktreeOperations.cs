@@ -113,18 +113,19 @@ namespace GitWrapper.Operations
 
             args.Add(branchOrCommit);
 
-            var previousHead = await MergeResultInterpreter.ResolveAsync(_context, "HEAD", cancellationToken).ConfigureAwait(false);
-            var target = await MergeResultInterpreter.ResolveAsync(_context, branchOrCommit, cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
+            var target = await MergeResultInterpreter.ResolveAsync(lease.Context, branchOrCommit, cancellationToken).ConfigureAwait(false);
             var env = GitRepositoryContext.BuildSignatureEnv(merger, merger);
 
-            var result = await _context.RunAsync(
+            var result = await lease.Context.RunAsync(
                 args,
                 environmentVariables: env.Count > 0 ? env : null,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await MergeResultInterpreter
-                .InterpretAsync(_context, result, args, cancellationToken, previousHead, target)
+                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead, target)
                 .ConfigureAwait(false);
         }
 
@@ -155,16 +156,17 @@ namespace GitWrapper.Operations
 
             args.Add(committish);
 
-            var previousHead = await MergeResultInterpreter.ResolveAsync(_context, "HEAD", cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
             var env = GitRepositoryContext.BuildSignatureEnv(null, committer);
-            var result = await _context.RunAsync(
+            var result = await lease.Context.RunAsync(
                 args,
                 environmentVariables: env.Count > 0 ? env : null,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await MergeResultInterpreter
-                .InterpretAsync(_context, result, args, cancellationToken, previousHead)
+                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead)
                 .ConfigureAwait(false);
         }
 
@@ -198,16 +200,17 @@ namespace GitWrapper.Operations
 
             args.Add(committish);
 
-            var previousHead = await MergeResultInterpreter.ResolveAsync(_context, "HEAD", cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
             var env = GitRepositoryContext.BuildSignatureEnv(committer, committer);
-            var result = await _context.RunAsync(
+            var result = await lease.Context.RunAsync(
                 args,
                 environmentVariables: env.Count > 0 ? env : null,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await MergeResultInterpreter
-                .InterpretAsync(_context, result, args, cancellationToken, previousHead)
+                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead)
                 .ConfigureAwait(false);
         }
 
@@ -239,15 +242,16 @@ namespace GitWrapper.Operations
             }
 
             args.Add(upstream);
-            var previousHead = await MergeResultInterpreter.ResolveAsync(_context, "HEAD", cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
 
-            var result = await _context.RunAsync(
+            var result = await lease.Context.RunAsync(
                 args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await MergeResultInterpreter
-                .InterpretAsync(_context, result, args, cancellationToken, previousHead)
+                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead)
                 .ConfigureAwait(false);
         }
 

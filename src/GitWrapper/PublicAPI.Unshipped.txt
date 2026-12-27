@@ -790,6 +790,8 @@ GitWrapper.Options.GitRepositoryOptions.DefaultTimeout.set -> void
 GitWrapper.Options.GitRepositoryOptions.GitExecutablePath.get -> string?
 GitWrapper.Options.GitRepositoryOptions.GitExecutablePath.set -> void
 GitWrapper.Options.GitRepositoryOptions.GitRepositoryOptions() -> void
+GitWrapper.Options.GitRepositoryOptions.MaxConcurrentReads.get -> int
+GitWrapper.Options.GitRepositoryOptions.MaxConcurrentReads.set -> void
 GitWrapper.Options.InitOptions
 GitWrapper.Options.InitOptions.InitialBranchName.get -> string?
 GitWrapper.Options.InitOptions.InitialBranchName.set -> void
