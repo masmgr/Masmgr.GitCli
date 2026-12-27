@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Exceptions;
+using GitWrapper.Execution;
 using GitWrapper.Options;
 using Xunit;
 
@@ -9,6 +10,90 @@ namespace GitWrapper.Tests.Integration
 {
     public class RepositoryDiscoveryTests
     {
+        [Fact]
+        public async Task BareDotGit_ReopeningNeverExposesTheParentAsAWorktree()
+        {
+            using var temp = new TempDirectory();
+            var gitDir = Path.Combine(temp.Path, ".git");
+            await GitRepository.InitAsync(gitDir, new InitOptions { IsBare = true });
+            var marker = Path.Combine(temp.Path, "marker.txt");
+            File.WriteAllText(marker, "parent");
+
+            var exact = new GitRepository(gitDir);
+            var discovered = await GitRepository.OpenFromAsync(temp.Path);
+            foreach (var repo in new[] { exact, discovered })
+            {
+                Assert.Equal(gitDir, repo.WorkingDirectory, ignoreCase: true);
+                Assert.True((await repo.GetInfoAsync()).IsBare);
+                Assert.Null((await repo.GetSnapshotAsync()).Status);
+                await Assert.ThrowsAnyAsync<GitException>(() => repo.Maintenance.CleanAsync(new CleanOptions { DryRun = true }));
+            }
+            Assert.Equal("parent", File.ReadAllText(marker));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ConfiguredWorktree_UsesGitRootForBothDiscoveryAndStaging(bool relative)
+        {
+            using var temp = new TempDirectory();
+            using var external = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var actual = relative ? Directory.CreateDirectory(Path.Combine(temp.Path, "actual")).FullName : external.Path;
+            await repo.Config.SetAsync("core.worktree", relative ? "../actual" : actual);
+            File.WriteAllText(Path.Combine(temp.Path, "item"), "parent");
+            File.WriteAllText(Path.Combine(actual, "item"), "worktree");
+
+            var exact = new GitRepository(temp.Path);
+            var admin = new GitRepository(Path.Combine(temp.Path, ".git"));
+            var discovered = await GitRepository.OpenFromAsync(temp.Path);
+            foreach (var opened in new[] { exact, admin, discovered })
+            {
+                Assert.Equal(actual, opened.WorkingDirectory, ignoreCase: true);
+                Assert.Equal(actual, (await opened.GetInfoAsync()).WorkingDirectory, ignoreCase: true);
+            }
+            await exact.StageAsync("item");
+            Assert.Equal("worktree", (await discovered.ExecuteRawAsync(new[] { "show", ":item" })).StandardOutput);
+        }
+
+        [Fact]
+        public async Task ReinitializingRepository_PreservesConfiguredWorktree()
+        {
+            using var temp = new TempDirectory();
+            using var workTree = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await repo.Config.SetAsync("core.worktree", workTree.Path);
+
+            var reinitialized = await GitRepository.InitAsync(temp.Path);
+            Assert.Equal(workTree.Path, reinitialized.WorkingDirectory, ignoreCase: true);
+        }
+
+        [Fact]
+        public async Task SeparateGitDirectory_NeverServesAsItsOwnWorktree()
+        {
+            using var temp = new TempDirectory();
+            var admin = Path.Combine(temp.Path, "metadata");
+            var checkout = Path.Combine(temp.Path, "checkout");
+            await new CliWrapGitCommandExecutor().ExecuteAsync(new GitCommandRequest(
+                new[] { "init", "--separate-git-dir", admin, checkout }, temp.Path));
+
+            var opened = await GitRepository.OpenFromAsync(checkout);
+            Assert.Equal(checkout, opened.WorkingDirectory, ignoreCase: true);
+            Assert.Equal(admin, (await opened.GetInfoAsync()).Path, ignoreCase: true);
+            Assert.Throws<InvalidDataException>(() => new GitRepository(admin));
+        }
+
+        [Fact]
+        public async Task MainGitDirectory_OpensTheContainingWorktree()
+        {
+            using var temp = new TempDirectory();
+            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var gitDir = await GitRepository.DiscoverAsync(temp.Path);
+            var repo = new GitRepository(gitDir!);
+            Assert.Equal(temp.Path, repo.WorkingDirectory, ignoreCase: true);
+            Assert.False((await repo.GetInfoAsync()).IsBare);
+        }
+
         [Fact]
         public async Task MissingNestedRepository_CannotReadOrStageInItsParent()
         {

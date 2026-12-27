@@ -30,6 +30,17 @@ namespace GitWrapper.Operations
 
         public GitCredentials? DefaultCredentials { get; }
 
+        internal static GitRepositoryContext ForRepository(RepositoryLocation location, GitRepositoryOptions? options) =>
+            Create(location.WorkingDirectory, options, location);
+
+        internal static GitRepositoryContext ForDiscovery(string path, GitRepositoryOptions? options) =>
+            Create(RepositoryPaths.WorkingRoot(path), options, null);
+
+        private static GitRepositoryContext Create(string root, GitRepositoryOptions? options, RepositoryLocation? location) =>
+            new GitRepositoryContext(root, GitExecutorFactory.Create(options), options?.DefaultCredentials,
+                options?.MaxConcurrentReads ?? GitRepositoryOptions.DefaultMaxConcurrentReads,
+                options?.MaxBlobSizeBytes, options?.MaxBatchSizeBytes, location);
+
         public GitRepositoryContext(
             string workingDirectory,
             IGitCommandExecutor executor,
@@ -37,15 +48,15 @@ namespace GitWrapper.Operations
             int maxConcurrentReads = GitRepositoryOptions.DefaultMaxConcurrentReads,
             long? maxBlobSizeBytes = null,
             long? maxBatchSizeBytes = null,
-            string? gitDirectory = null)
+            RepositoryLocation? location = null)
         {
             WorkingDirectory = Guard.NotNull(workingDirectory, nameof(workingDirectory));
             _executor = Guard.NotNull(executor, nameof(executor));
             DefaultCredentials = defaultCredentials;
             _maxBlobSizeBytes = maxBlobSizeBytes < 0 ? throw new ArgumentOutOfRangeException(nameof(maxBlobSizeBytes)) : maxBlobSizeBytes;
             _maxBatchSizeBytes = maxBatchSizeBytes < 0 ? throw new ArgumentOutOfRangeException(nameof(maxBatchSizeBytes)) : maxBatchSizeBytes;
-            _location = gitDirectory == null ? null : new RepositoryLocation(workingDirectory, gitDirectory);
-            _gate = new RepositoryGate(RepositoryPaths.LockIdentity(workingDirectory, gitDirectory), maxConcurrentReads);
+            _location = location;
+            _gate = new RepositoryGate(RepositoryPaths.LockIdentity(workingDirectory, location?.GitDirectory), maxConcurrentReads);
         }
 
         // Only used inside a lease for a compound operation. Do not flow lock ownership

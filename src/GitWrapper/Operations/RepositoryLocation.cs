@@ -13,18 +13,49 @@ namespace GitWrapper.Operations
         internal string GitDirectory { get; }
         internal string? WorkTree { get; }
 
-        internal RepositoryLocation(string root, string gitDirectory)
+        internal string WorkingDirectory => WorkTree ?? GitDirectory;
+
+        private RepositoryLocation(string gitDirectory, string? workTree, string? linkedRoot = null)
         {
             GitDirectory = gitDirectory;
-            if (!RepositoryPaths.SameDirectory(root, gitDirectory))
-            {
-                WorkTree = root;
-                if (!RepositoryPaths.SameDirectory(Path.Combine(root, ".git"), gitDirectory))
-                {
-                    _linkedRoot = root;
-                }
-            }
+            WorkTree = workTree;
+            _linkedRoot = linkedRoot;
         }
+
+        internal static RepositoryLocation ForDestination(string root, bool bare)
+        {
+            if (bare)
+            {
+                return new RepositoryLocation(root, null);
+            }
+
+            var linked = RepositoryPaths.ReadGitFile(root);
+            return new RepositoryLocation(linked ?? Path.Combine(root, ".git"), root, linked == null ? null : root);
+        }
+
+        internal static RepositoryLocation FromDiscovery(string directory, string gitDir, bool bare, string? workTreePath)
+        {
+            if (bare)
+            {
+                return new RepositoryLocation(gitDir, null);
+            }
+
+            // The marker can live outside the configured worktree. Keep its original
+            // location for validation even when Git returns an absolute core.worktree.
+            var root = RepositoryPaths.WorkingRoot(directory, gitDir);
+            var linkedRoot = File.Exists(Path.Combine(root, ".git")) ? root : null;
+            if (workTreePath == null && RepositoryPaths.SameDirectory(root, gitDir))
+            {
+                throw new InvalidDataException($"Cannot locate the worktree for '{gitDir}'. Open it from the worktree directory.");
+            }
+
+            var workTree = workTreePath == null ? root : ResolveWorkTree(directory, workTreePath);
+            return new RepositoryLocation(gitDir, workTree, linkedRoot);
+        }
+
+        private static string ResolveWorkTree(string directory, string path) =>
+            Path.IsPathRooted(path) ? Path.GetFullPath(path) :
+            RepositoryPaths.ResolveRelativePath(directory, path.TrimEnd('/'));
 
         internal void EnsureAvailable()
         {

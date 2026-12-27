@@ -12,6 +12,29 @@ namespace GitWrapper.Tests.Execution
     public class RepositoryCommandTests
     {
         [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task OpenFrom_PinsGitDirectoryAndOnlyTheReportedWorktree(bool bare)
+        {
+            using var temp = new Integration.TempDirectory();
+            var workTree = Path.Combine(temp.Path, "actual");
+            var recorder = new RecordingGitCommandExecutor(stdout: bare ? ".git\ntrue\n" : $".git\nfalse\n{workTree}\n");
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+            var repo = await GitRepository.OpenFromAsync(temp.Path, options);
+            var discovery = Assert.Single(recorder.TakeRequests());
+            Assert.Equal(new[] { "rev-parse", "--git-dir", "--is-bare-repository", "--show-cdup" }, discovery.Arguments);
+            Assert.Null(discovery.EnvironmentVariables!["GIT_DIR"]);
+            Assert.Null(discovery.EnvironmentVariables["GIT_WORK_TREE"]);
+
+            await repo.ExecuteRawAsync(new[] { "status" });
+            var request = Assert.Single(recorder.Requests);
+            var gitDir = Path.Combine(temp.Path, ".git");
+            Assert.Equal(bare ? gitDir : workTree, request.WorkingDirectory);
+            Assert.Equal(gitDir, request.EnvironmentVariables!["GIT_DIR"]);
+            Assert.Equal(bare ? null : workTree, request.EnvironmentVariables["GIT_WORK_TREE"]);
+        }
+
+        [Theory]
         [InlineData("fatal: not a git repository (or any of the parent directories): .git")]
         [InlineData("fatal: not a git repository (or any parent up to mount point /mnt)")]
         public async Task Discovery_ReturnsNullWhenNoParentIsARepository(string diagnostic)

@@ -82,6 +82,12 @@ repository. This matters for operations such as `StageAll()` that affect the who
 Discovery and validation propagate Git failures such as malformed configuration.
 Pass root-relative paths to file operations. This also affects relative arguments to `ExecuteRaw`.
 For a bare repository, `WorkingDirectory` is the bare repository directory and worktree operations remain unavailable.
+This also applies when the bare directory is named `.git`. When opening a
+repository with `core.worktree`, GitWrapper uses the worktree resolved by Git
+for file operations. Reopen the repository after changing that setting.
+For a separate Git directory created with `--separate-git-dir`, open the
+checkout containing the `.git` file. Opening the administrative directory
+alone raises `InvalidDataException` if its worktree cannot be determined.
 
 ### Migrating status and commit handling
 

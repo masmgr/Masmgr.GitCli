@@ -8,6 +8,32 @@ namespace GitWrapper.Tests.Parsers
 {
     public class RepositoryMetadataParserTests
     {
+        [Theory]
+        [InlineData(".git\nfalse\n\n", ".git", false, "")]
+        [InlineData("/repo/.git\r\nfalse\r\n../../\r\n", "/repo/.git", false, "../../")]
+        [InlineData(".git\nfalse\n/path with spaces\u3000\n", ".git", false, "/path with spaces\u3000")]
+        [InlineData(".\nfalse\n", ".", false, null)]
+        [InlineData(".\ntrue\n", ".", true, null)]
+        public void RepositoryLocation_PreservesWorktreePathAndAbsentLine(
+            string output, string directory, bool bare, string? workTree)
+        {
+            var parsed = RepositoryLocationParser.Parse(output);
+            Assert.True(parsed.HasValue);
+            Assert.Equal(directory, parsed.Value.GitDirectory);
+            Assert.Equal(bare, parsed.Value.IsBare);
+            Assert.Equal(workTree, parsed.Value.WorkTreePath);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData(".git\n")]
+        [InlineData(".git\nunknown\n")]
+        [InlineData(".git\nfalse\n../\nextra\n")]
+        public void RepositoryLocation_RejectsMalformedOutput(string output)
+        {
+            Assert.Null(RepositoryLocationParser.Parse(output));
+        }
+
         [Fact]
         public void Clean_OnlyRemovesTheActionPrefixAndLineEnding()
         {

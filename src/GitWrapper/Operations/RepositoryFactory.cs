@@ -4,26 +4,14 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using GitWrapper.Execution;
 using GitWrapper.Internal;
 using GitWrapper.Options;
 
 namespace GitWrapper.Operations
 {
-    // Creates the context for a repository, including the lock identity and executor settings.
+    // Initialize or clone under the destination lock before exposing the repository.
     internal static class RepositoryFactory
     {
-        internal static GitRepositoryContext CreateContext(string root, GitRepositoryOptions? options, string? gitDirectory = null) =>
-            new GitRepositoryContext(root, GitExecutorFactory.Create(options), options?.DefaultCredentials,
-                options?.MaxConcurrentReads ?? GitRepositoryOptions.DefaultMaxConcurrentReads,
-                options?.MaxBlobSizeBytes, options?.MaxBatchSizeBytes, gitDirectory);
-
-        private static GitRepositoryContext CreateDestination(string root, GitRepositoryOptions? options, bool bare)
-        {
-            var gitDir = bare ? root : RepositoryPaths.ReadGitFile(root) ?? Path.Combine(root, ".git");
-            return CreateContext(root, options, gitDir);
-        }
-
         internal static async Task<GitRepositoryContext> InitAsync(
             string path,
             InitOptions? initOptions = null,
@@ -48,13 +36,18 @@ namespace GitWrapper.Operations
 
             args.Add(fullPath);
 
-            var context = CreateDestination(fullPath, repositoryOptions, initOptions.IsBare);
+            var destination = RepositoryLocation.ForDestination(fullPath, initOptions.IsBare);
+            var context = GitRepositoryContext.ForRepository(destination, repositoryOptions);
+            var reinitializing = File.Exists(Path.Combine(destination.GitDirectory, "HEAD"));
             var request = RepositoryCommand.Create(args);
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(fullPath);
             await context.ExecuteSetupAsync(request, RepositoryAccess.Exclusive, cancellationToken).ConfigureAwait(false);
 
-            return context;
+            // Reinitialization can preserve an existing core.worktree setting.
+            return reinitializing
+                ? await RepositoryDiscovery.OpenExactAsync(fullPath, repositoryOptions, cancellationToken).ConfigureAwait(false)
+                : context;
         }
 
         internal static async Task<GitRepositoryContext> CloneAsync(
@@ -107,7 +100,8 @@ namespace GitWrapper.Operations
             args.Add(sourceUrl);
             args.Add(fullPath);
 
-            var context = CreateDestination(fullPath, repositoryOptions, cloneOptions.IsBare);
+            var destination = RepositoryLocation.ForDestination(fullPath, cloneOptions.IsBare);
+            var context = GitRepositoryContext.ForRepository(destination, repositoryOptions);
             var credentials = cloneOptions.Credentials ?? context.DefaultCredentials;
 
             await context.ExecuteSetupAsync(

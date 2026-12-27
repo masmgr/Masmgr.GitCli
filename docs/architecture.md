@@ -10,7 +10,7 @@ repository lifetime, Git operations, concurrency and process execution.
 flowchart TD
     Repo[GitRepository] --> Factory[RepositoryFactory]
     Repo --> Discovery[RepositoryDiscovery]
-    Discovery --> Factory
+    Factory -->|Reinitialize| Discovery
     Repo --> Info[RepositoryInfoReader]
     Repo --> Snapshot[RepositorySnapshotReader]
     Repo --> Ops[Feature operations]
@@ -31,7 +31,7 @@ flowchart TD
 | Responsibility | Owner | Example |
 | --- | --- | --- |
 | Public entry points and synchronous wrappers | [GitRepository](../src/GitWrapper/GitRepository.cs) | Delegate a status query to `Index` and use `SyncRunner` for synchronous calls |
-| Initialization, cloning and context creation | [RepositoryFactory](../src/GitWrapper/Operations/RepositoryFactory.cs) | Lock the clone destination while running Git outside that directory |
+| Initialization and cloning | [RepositoryFactory](../src/GitWrapper/Operations/RepositoryFactory.cs) | Lock the clone destination while running Git outside that directory |
 | Discovery and validation | [RepositoryDiscovery](../src/GitWrapper/Operations/RepositoryDiscovery.cs) | Distinguish an exact root from a file or directory inside a worktree |
 | Repository information and HEAD | [RepositoryInfoReader](../src/GitWrapper/Operations/RepositoryInfoReader.cs) | Distinguish a detached HEAD from an unborn branch |
 | Worktree status | [StatusQuery](../src/GitWrapper/Operations/StatusQuery.cs) | Validate pathspecs before taking the read lease and resolve ambiguous branch headers within it |
@@ -94,6 +94,14 @@ line ending, while `status --porcelain=v2 -z` terminates each header with NUL.
 inherited repository locations, including `GIT_DIR`, `GIT_WORK_TREE`,
 `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and object directory overrides. Discovery,
 init and clone start with those locations unset.
+
+Opening a repository uses one `rev-parse --git-dir --is-bare-repository --show-cdup`
+query. Git determines whether a worktree exists and reports its location
+relative to the starting directory or as an absolute path for an external
+`core.worktree`. Inside an administrative directory, Git can omit the last
+line. Only a non-bare repository uses the corresponding main or linked
+worktree in that case. A linked worktree's marker and the directory used
+for commands are tracked separately.
 
 Once the repository is open, [RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs)
 supplies its absolute `GIT_DIR` and, for a worktree, `GIT_WORK_TREE` on every
