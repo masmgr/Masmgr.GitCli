@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using GitWrapper.Models;
 
 namespace GitWrapper.Parsers
@@ -124,39 +125,44 @@ namespace GitWrapper.Parsers
             return entries;
         }
 
-        /// <summary>Merges name-status entries with line statistics from numstat entries by file path.</summary>
+        /// <summary>Merges name-status entries with line statistics by path, matching repeated paths in occurrence order.</summary>
         public static IReadOnlyList<DiffEntry> Merge(
             IReadOnlyList<DiffEntry> nameStatusEntries,
             IReadOnlyList<DiffEntry> numStatEntries)
         {
-            var statsByPath = new Dictionary<string, DiffEntry>(StringComparer.Ordinal);
+            // Git normally emits both lists in the same order, including U and M
+            // records for one conflicted file. Avoid allocating a queue for every path.
+            if (nameStatusEntries.Select(e => e.Path).SequenceEqual(numStatEntries.Select(e => e.Path), StringComparer.Ordinal))
+            {
+                return nameStatusEntries.Zip(numStatEntries, WithStatistics).ToList();
+            }
+
+            // Callers can also provide differently ordered or incomplete lists.
+            var statsByPath = new Dictionary<string, Queue<DiffEntry>>(StringComparer.Ordinal);
             foreach (var stat in numStatEntries)
             {
-                statsByPath[stat.Path] = stat;
+                if (!statsByPath.TryGetValue(stat.Path, out var queue))
+                {
+                    queue = new Queue<DiffEntry>();
+                    statsByPath.Add(stat.Path, queue);
+                }
+                queue.Enqueue(stat);
             }
 
             var merged = new List<DiffEntry>(nameStatusEntries.Count);
             foreach (var entry in nameStatusEntries)
             {
-                if (statsByPath.TryGetValue(entry.Path, out var stat))
-                {
-                    merged.Add(new DiffEntry(
-                        entry.Path,
-                        entry.Status,
-                        entry.OldPath ?? stat.OldPath,
-                        entry.SimilarityPercentage,
-                        stat.LinesAdded,
-                        stat.LinesDeleted,
-                        stat.IsBinary));
-                }
-                else
-                {
-                    merged.Add(entry);
-                }
+                merged.Add(statsByPath.TryGetValue(entry.Path, out var queue) && queue.Count > 0
+                    ? WithStatistics(entry, queue.Dequeue())
+                    : entry);
             }
 
             return merged;
         }
+
+        private static DiffEntry WithStatistics(DiffEntry entry, DiffEntry stat) =>
+            new DiffEntry(entry.Path, entry.Status, entry.OldPath ?? stat.OldPath,
+                entry.SimilarityPercentage, stat.LinesAdded, stat.LinesDeleted, stat.IsBinary);
 
         /// <summary>Parses NUL-delimited raw diffs with unabbreviated object IDs.</summary>
         public static IReadOnlyList<DiffEntry> ParseRawZ(string output)

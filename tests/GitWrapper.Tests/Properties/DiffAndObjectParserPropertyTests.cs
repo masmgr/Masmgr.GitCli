@@ -16,14 +16,14 @@ namespace GitWrapper.Tests.Properties
         public void DiffParser_Merge_PreservesAllEntriesAndSumsLineCounts(
             GitRelativePath pathA,
             GitRelativePath pathB,
+            bool samePath,
             NonNegativeInt addedA,
             NonNegativeInt deletedA,
             NonNegativeInt addedB,
             NonNegativeInt deletedB)
         {
-            // Ensure distinct paths for dictionary merge verification.
             var p1 = "a/" + pathA.Value;
-            var p2 = "b/" + pathB.Value;
+            var p2 = samePath ? p1 : "b/" + pathB.Value;
 
             var nameStatus = string.Join("\0", new[] { "M", p1, "A", p2, "" });
             var numStat = string.Join("\0", new[]
@@ -39,6 +39,10 @@ namespace GitWrapper.Tests.Properties
             var stats = new PatchStats(merged);
 
             Assert.Equal(2, stats.Files.Count);
+            Assert.Equal(addedA.Get, stats.Files[0].LinesAdded);
+            Assert.Equal(addedB.Get, stats.Files[1].LinesAdded);
+            Assert.Equal(deletedA.Get, stats.Files[0].LinesDeleted);
+            Assert.Equal(deletedB.Get, stats.Files[1].LinesDeleted);
             Assert.Equal(addedA.Get + addedB.Get, stats.TotalLinesAdded);
             Assert.Equal(deletedA.Get + deletedB.Get, stats.TotalLinesDeleted);
         }

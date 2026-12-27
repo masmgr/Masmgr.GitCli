@@ -8,6 +8,18 @@ namespace GitWrapper.Tests.Parsers
     public class DiffParserTests
     {
         [Fact]
+        public void Merge_ConsumesEachStatisticOnceWhenPathsRepeatOrArriveOutOfOrder()
+        {
+            var names = DiffParser.ParseNameStatusZ("U\0shared\0A\0other\0M\0shared\0M\0shared\0");
+            var stats = DiffParser.ParseNumStatZ("0\t0\tshared\0" + "4\t1\tshared\0" + "2\t0\tother\0");
+            var merged = DiffParser.Merge(names, stats);
+
+            Assert.Equal(new[] { 0, 2, 4, 0 }, merged.Select(entry => entry.LinesAdded));
+            Assert.Equal(1, merged[2].LinesDeleted);
+            Assert.Same(names[3], merged[3]);
+        }
+
+        [Fact]
         public void DiffParser_ParsesAndMergesNameStatusAndNumStatIncludingRenamesAndBinary()
         {
             var nameStatus = string.Join("\0", new[]

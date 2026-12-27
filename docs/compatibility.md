@@ -157,6 +157,10 @@ GitWrapper preserves leading and trailing Unicode whitespace in branch names,
 upstream names, remote refs and worktree branch refs. For example, a branch
 named `main` and one named `main` followed by U+3000 are distinct.
 
+During a conflict, Git can report both an unmerged and a modified record for
+one path. `Diff.Compare` pairs each record with its own line counts in
+occurrence order, so each set of changes contributes to the totals once.
+
 `BlameLine.LineContent` preserves embedded carriage returns. LF and CRLF
 both terminate a line.
 

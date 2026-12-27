@@ -11,6 +11,36 @@ namespace GitWrapper.Tests.Integration
     public class DiffIntegrationTests
     {
         [Fact]
+        public async Task Compare_ConflictedPathContributesEachNumStatRecordOnce()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var file = Path.Combine(temp.Path, "shared");
+            File.WriteAllText(file, "base\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("base");
+            await repo.Branches.AddAsync("other");
+
+            File.WriteAllText(file, "local\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("local");
+            await repo.CheckoutAsync("other");
+            File.WriteAllText(file, "remote\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("remote");
+            await repo.CheckoutAsync("main");
+            Assert.True((await repo.MergeAsync("other")).HasConflicts);
+
+            var raw = await repo.ExecuteRawAsync(new[] { "diff", "--numstat", "-z", "--" });
+            var stats = GitWrapper.Parsers.DiffParser.ParseNumStatZ(raw.StandardOutput);
+            var patch = await repo.Diff.CompareAsync();
+            Assert.Contains(patch.Files, entry => entry.Status == ChangeKind.Conflicted);
+            Assert.Equal(stats.Select(entry => entry.LinesAdded), patch.Files.Select(entry => entry.LinesAdded));
+            Assert.Equal(stats.Sum(entry => entry.LinesAdded), patch.TotalLinesAdded);
+            Assert.Equal(stats.Sum(entry => entry.LinesDeleted), patch.TotalLinesDeleted);
+        }
+
+        [Fact]
         public async Task TagDiff_RenameDetectionCombinesDeletionAndAddition()
         {
             using var temp = new TempDirectory();
