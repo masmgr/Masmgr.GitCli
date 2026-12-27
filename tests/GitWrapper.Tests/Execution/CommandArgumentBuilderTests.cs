@@ -532,12 +532,32 @@ namespace GitWrapper.Tests.Execution
             repo.Commits.GetRange("v1", "v2");
             Assert.Contains("v1..v2", recorder.Requests[2].Arguments);
             Assert.Null(repo.GetDefaultSignature());
-            Assert.Equal(new[] { "config", "--null", "--get", "user.name" }, recorder.Requests[3].Arguments);
-            Assert.Equal(new[] { "config", "--null", "--get", "user.email" }, recorder.Requests[4].Arguments);
+            Assert.Equal(new[] { "config", "--null", "--get-regexp", "^user[.](name|email)$" }, recorder.Requests[3].Arguments);
             Assert.Throws<ArgumentOutOfRangeException>(() => repo.Commits.GetRecent(-1));
             Assert.Throws<ArgumentException>(() => repo.Commits.GetRange("--all", "HEAD"));
             Assert.Throws<ArgumentException>(() => repo.Commits.GetFileHistory(" "));
-            Assert.Equal(5, recorder.Requests.Count);
+            Assert.Equal(4, recorder.Requests.Count);
+        }
+
+        [Fact]
+        public async Task ConvenienceOperations_KeepPathspecsExplicitAndHonorTracking()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: "refs/heads/topic\tteam\trefs/heads/shared\n");
+            var repo = recorder.CreateRepository(temp.Path);
+            repo.StageByPathSpec("*.cs", new StageOptions { UpdateOnly = true });
+            Assert.Equal(new[] { "add", "--update", "--", "*.cs" }, recorder.Requests[0].Arguments);
+            await repo.UnstageByPathSpecAsync("*.cs");
+            Assert.Equal(new[] { "restore", "--staged", "--", "*.cs" }, recorder.Requests[2].Arguments);
+            await repo.Network.PushCurrentBranchAsync();
+            Assert.Equal(new[] { "push", "--", "team", "refs/heads/topic:refs/heads/shared" }, recorder.Requests[4].Arguments);
+            var options = new FetchOptions { Prune = true };
+            repo.Network.FetchAll(options);
+            Assert.False(options.AllRemotes);
+            Assert.Equal(new[] { "fetch", "--prune", "--all" }, recorder.Requests[5].Arguments);
+            Assert.Throws<ArgumentException>(() => repo.StageByPathSpec(" "));
+            Assert.Throws<ArgumentException>(() => repo.Network.PushCurrentBranch(options: new PushOptions { Delete = true }));
+            Assert.Equal(6, recorder.Requests.Count);
         }
 
         [Fact]

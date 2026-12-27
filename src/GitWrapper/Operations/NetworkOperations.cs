@@ -14,7 +14,7 @@ namespace GitWrapper.Operations
     /// <summary>
     /// Operations for interacting with remote repositories (fetch, pull, push, ls-remote).
     /// </summary>
-    public sealed class NetworkOperations
+    public sealed class NetworkOperations : INetworkOperations
     {
         private readonly GitRepositoryContext _context;
 
@@ -195,9 +195,111 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken);
         }
 
-        /// <summary>Synchronous wrapper for <see cref="PushAsync"/>.</summary>
+        /// <summary>Pushes a refspec to the given remote.</summary>
         public void Push(string remoteName = "origin", string? refSpec = null, PushOptions? options = null) =>
             SyncRunner.Run(() => PushAsync(remoteName, refSpec, options));
+
+        /// <summary>Fetches all configured remotes.</summary>
+        public Task FetchAllAsync(FetchOptions? options = null, CancellationToken cancellationToken = default) =>
+            FetchAsync(null, new FetchOptions
+            {
+                AllRemotes = true,
+                Prune = options?.Prune ?? false,
+                FetchTags = options?.FetchTags ?? false,
+                Depth = options?.Depth,
+                RefSpecs = options?.RefSpecs,
+                Credentials = options?.Credentials,
+                Progress = options?.Progress
+            }, cancellationToken);
+
+        /// <summary>Fetches all configured remotes.</summary>
+        public void FetchAll(FetchOptions? options = null) => SyncRunner.Run(() => FetchAllAsync(options));
+
+        /// <summary>Pushes the current branch to its upstream or to a same-named branch on an explicit remote.</summary>
+        public Task PushCurrentBranchAsync(string? remoteName = null, PushOptions? options = null, CancellationToken cancellationToken = default) =>
+            PushBranchAsync(null, remoteName, options, cancellationToken);
+
+        /// <summary>Pushes the current branch to its upstream or a specified remote.</summary>
+        public void PushCurrentBranch(string? remoteName = null, PushOptions? options = null) =>
+            SyncRunner.Run(() => PushCurrentBranchAsync(remoteName, options));
+
+        /// <summary>Pushes a local branch to its configured upstream.</summary>
+        public Task PushAsync(Branch branch, PushOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            Guard.NotNull(branch, nameof(branch));
+            if (branch.IsRemote || !branch.CanonicalName.StartsWith("refs/heads/", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Expected a local branch.", nameof(branch));
+            }
+
+            return PushBranchAsync(branch.CanonicalName, null, options, cancellationToken);
+        }
+
+        /// <summary>Pushes a local branch to its configured upstream.</summary>
+        public void Push(Branch branch, PushOptions? options = null) => SyncRunner.Run(() => PushAsync(branch, options));
+
+        private async Task PushBranchAsync(string? local, string? remoteName, PushOptions? options, CancellationToken cancellationToken)
+        {
+            if (remoteName != null)
+            {
+                Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName));
+            }
+
+            if (options != null)
+            {
+                ValidatePush(null, options);
+            }
+
+            var target = await GetTargetAsync(local, remoteName, cancellationToken).ConfigureAwait(false);
+            await PushAsync(target.Remote, target.Local + ":" + target.Destination, options, cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>Pulls the configured upstream of the current local branch.</summary>
+        public async Task<MergeResult> PullCurrentBranchAsync(Signature? merger = null, PullOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            if (options != null)
+            {
+                ValidatePull(null, null, options);
+            }
+
+            var target = await GetTargetAsync(null, null, cancellationToken).ConfigureAwait(false);
+            return await PullAsync(target.Remote, target.Destination, merger, options, cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>Pulls the configured upstream of the current local branch.</summary>
+        public MergeResult PullCurrentBranch(Signature? merger = null, PullOptions? options = null) =>
+            SyncRunner.Run(() => PullCurrentBranchAsync(merger, options));
+
+        private async Task<(string Local, string Remote, string Destination)> GetTargetAsync(
+            string? local, string? remoteName, CancellationToken cancellationToken)
+        {
+            const string fields = "%(refname)%09%(upstream:remotename)%09%(upstream:remoteref)";
+            var format = local == null ? "%(if)%(HEAD)%(then)" + fields + "%(end)" : fields;
+            var args = new[] { "for-each-ref", "--format=" + format, local ?? "refs/heads/" };
+            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            foreach (var row in result.StandardOutput.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = row.Split(ParserPrimitives.TabSeparator);
+                if (parts.Length != 3 || (local != null && parts[0] != local))
+                {
+                    continue;
+                }
+
+                if (remoteName != null)
+                {
+                    return (parts[0], remoteName, parts[0]);
+                }
+
+                if (parts[1].Length == 0 || !parts[2].StartsWith("refs/heads/", StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("No upstream branch configured. Set tracking or specify a remote for the first push.");
+                }
+
+                return (parts[0], parts[1], parts[2]);
+            }
+
+            throw new InvalidOperationException("A local branch with a commit is required. Check for detached or unborn HEAD.");
+        }
 
         private static void ValidateFetch(string? remoteName, FetchOptions options)
         {

@@ -26,6 +26,10 @@ namespace GitWrapper.CompatibilityTests
             Assert.Equal(legacy.Head.FriendlyName, repo.GetHead()!.FriendlyName);
             Assert.Equal(temp.Path, GitRepository.OpenFrom(nested).WorkingDirectory);
             Assert.Null(repo.GetHeadCommit());
+            Assert.True(GitRepository.TryOpenFrom(nested, out var opened));
+            var snapshot = await opened!.GetSnapshotAsync();
+            Assert.Equal(legacy.Info.IsHeadUnborn, snapshot.Info.IsHeadUnborn);
+            Assert.Equal(legacy.Head.FriendlyName, snapshot.Head!.FriendlyName);
         }
 
         [Fact]
@@ -150,6 +154,11 @@ namespace GitWrapper.CompatibilityTests
             using var legacy = new Repository(temp.Path);
             Assert.Equal(legacy.Info.IsHeadDetached, repo.GetInfo().IsHeadDetached);
             Assert.True(legacy.Info.IsHeadDetached);
+            var snapshot = repo.GetSnapshot();
+            Assert.True(snapshot.Info.IsHeadDetached);
+            Assert.Equal(legacy.Head.Tip.Sha, snapshot.Head!.TipId!.Sha);
+            Assert.Throws<InvalidOperationException>(() => repo.Network.PushCurrentBranch("origin"));
+            Assert.Throws<InvalidOperationException>(() => repo.Network.PullCurrentBranch());
             // LibGit2Sharp needs an explicit peel for an annotated tag in Lookup<Commit>.
             Assert.Null(legacy.Lookup<Commit>("v1"));
             var expected = legacy.Lookup<Commit>("v1^{commit}");
@@ -163,6 +172,90 @@ namespace GitWrapper.CompatibilityTests
             using var buffer = new MemoryStream();
             stream.CopyTo(buffer);
             Assert.Equal(buffer.ToArray(), repo.Objects.ReadFileBytes(first, name));
+        }
+
+        [Fact]
+        public async Task FileStatus_MatchesLiteralPathsAndMissingFiles()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            void Write(string path, string value) => File.WriteAllText(Path.Combine(temp.Path, path), value);
+            Write(".gitignore", "*.tmp\n");
+            Write("a[1].txt", "base");
+            Write("gone", "base");
+            repo.StageAll();
+            repo.Commit("base");
+            Write("a[1].txt", "index");
+            repo.Stage("a[1].txt");
+            Write("a[1].txt", "worktree");
+            Write("a1.txt", "untracked");
+            Write("ignored.tmp", "ignored");
+            File.Delete(Path.Combine(temp.Path, "gone"));
+            using var legacy = new Repository(temp.Path);
+            foreach (var path in new[] { ".gitignore", "a[1].txt", "a1.txt", "missing", "ignored.tmp", "gone" })
+            {
+                Assert.Equal(legacy.RetrieveStatus(path).ToString(), (await repo.GetFileStatusAsync(path)).ToString());
+            }
+        }
+
+        [Fact]
+        public async Task PathSpec_StagesAndUnstagesTheSameFilesAsCommands()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            repo.Commit("base", options: new Options.CommitOptions { AllowEmptyCommit = true });
+            foreach (var path in new[] { "one.cs", "two.cs", "notes.txt" })
+            {
+                File.WriteAllText(Path.Combine(temp.Path, path), path);
+            }
+
+            using var legacy = new Repository(temp.Path);
+            Commands.Stage(legacy, "*.cs");
+            var expected = legacy.RetrieveStatus().Added.Select(e => e.FilePath).ToArray();
+            Assert.Equal(2, expected.Length);
+            Commands.Unstage(legacy, "*.cs");
+            Assert.Empty(repo.RetrieveStatus().Added);
+            await repo.StageByPathSpecAsync("*.cs");
+            Assert.Equal(expected, repo.RetrieveStatus().Added.Select(e => e.FilePath));
+            repo.UnstageByPathSpec("*.cs");
+            Assert.Empty(legacy.RetrieveStatus().Added);
+        }
+
+        [Fact]
+        public async Task CurrentBranch_TracksExplicitRemoteAndPullsFromDifferentlyNamedBranch()
+        {
+            using var temp = new TempDirectory();
+            using var remote = new TempDirectory();
+            using var other = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await GitRepository.InitAsync(remote.Path, new Options.InitOptions { IsBare = true, InitialBranchName = "main" });
+            repo.Remotes.Add("team", remote.Path);
+            Assert.Throws<InvalidOperationException>(() => repo.Network.PushCurrentBranch("team"));
+            var empty = new Options.CommitOptions { AllowEmptyCommit = true };
+            repo.Commit("first", options: empty);
+            Assert.Throws<InvalidOperationException>(() => repo.Network.PushCurrentBranch());
+            Assert.Throws<InvalidOperationException>(() => repo.Network.PullCurrentBranch());
+            await repo.Network.PushCurrentBranchAsync("team", new Options.PushOptions { SetUpstream = true });
+            using (var legacy = new Repository(temp.Path))
+            {
+                Assert.Equal(legacy.Head.TrackedBranch.FriendlyName, repo.GetSnapshot().Head!.TrackedBranchName);
+                Assert.Equal("team/main", legacy.Head.TrackedBranch.FriendlyName);
+            }
+
+            var clone = GitRepository.Clone(remote.Path, other.Path);
+            clone.Checkout("local", new Options.CheckoutOptions { CreateBranch = true });
+            clone.Branches.SetUpstream("local", "origin/main");
+            var next = repo.Commit("next", options: empty);
+            repo.Network.Push(repo.GetHead()!);
+            await clone.Network.PullCurrentBranchAsync(TempDirectory.DefaultSignature);
+            using var updated = new Repository(other.Path);
+            Assert.Equal(next.Sha, updated.Head.Tip.Sha);
+            Assert.Equal(updated.Head.TrackedBranch.FriendlyName, clone.GetHead()!.TrackedBranchName);
+            var third = clone.Commit("third", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature, empty);
+            clone.Network.PushCurrentBranch();
+            using var published = new Repository(remote.Path);
+            Assert.Equal(third.Sha, published.Branches["main"].Tip.Sha);
+            Assert.Null(published.Branches["local"]);
         }
 
         [Fact]
@@ -185,6 +278,7 @@ namespace GitWrapper.CompatibilityTests
             var result = repo.Merge("topic");
             using var legacy = new Repository(temp.Path);
             Assert.True(result.HasConflicts);
+            Assert.Equal(legacy.RetrieveStatus("conflict.txt").ToString(), repo.GetFileStatus("conflict.txt").ToString());
             var conflicts = legacy.RetrieveStatus().Where(e => e.State.HasFlag(FileStatus.Conflicted));
             Assert.Equal(conflicts.Select(e => e.FilePath), result.ConflictedFiles);
             Assert.Equal(result.ConflictedFiles, repo.RetrieveStatus().Conflicted.Select(e => e.FilePath));

@@ -13,7 +13,7 @@ namespace GitWrapper.Operations
     /// <summary>
     /// Operations for listing, creating, deleting, renaming, and tracking Git branches.
     /// </summary>
-    public sealed class BranchOperations
+    public sealed class BranchOperations : IBranchOperations
     {
         private readonly GitRepositoryContext _context;
 

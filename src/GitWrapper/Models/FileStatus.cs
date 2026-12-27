@@ -11,6 +11,9 @@ namespace GitWrapper.Models
     [Flags]
     public enum FileStatus
     {
+        /// <summary>Path is neither tracked nor present in the working tree.</summary>
+        Nonexistent = int.MinValue,
+
         /// <summary>File has not been modified.</summary>
         Unaltered = 0,
 

@@ -128,6 +128,8 @@ GitWrapper.GitRepository.GetHead() -> GitWrapper.Models.Branch?
 GitWrapper.GitRepository.GetHeadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.Branch?>!
 GitWrapper.GitRepository.GetInfo() -> GitWrapper.Models.RepositoryInformation!
 GitWrapper.GitRepository.GetInfoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.RepositoryInformation!>!
+GitWrapper.GitRepository.GetSnapshot(GitWrapper.Options.StatusOptions? options = null) -> GitWrapper.Models.RepositorySnapshot!
+GitWrapper.GitRepository.GetSnapshotAsync(GitWrapper.Options.StatusOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.RepositorySnapshot!>!
 GitWrapper.GitRepository.GitRepository(string! repositoryPath, GitWrapper.Options.GitRepositoryOptions? options = null) -> void
 GitWrapper.GitRepository.Index.get -> GitWrapper.Operations.IndexOperations!
 GitWrapper.GitRepository.Maintenance.get -> GitWrapper.Operations.MaintenanceOperations!
@@ -224,6 +226,9 @@ GitWrapper.IGitRepository.UnstageAsync(string! path, System.Threading.Cancellati
 GitWrapper.IGitRepository.UnstageAsync(System.Collections.Generic.IEnumerable<string!>! paths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.IGitRepository.WorkingDirectory.get -> string!
 GitWrapper.IGitRepository.Worktrees.get -> GitWrapper.Operations.WorktreeManagementOperations!
+GitWrapper.IRepositorySnapshotProvider
+GitWrapper.IRepositorySnapshotProvider.GetSnapshot(GitWrapper.Options.StatusOptions? options = null) -> GitWrapper.Models.RepositorySnapshot!
+GitWrapper.IRepositorySnapshotProvider.GetSnapshotAsync(GitWrapper.Options.StatusOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.RepositorySnapshot!>!
 GitWrapper.Models.BlameLine
 GitWrapper.Models.BlameLine.Author.get -> GitWrapper.Models.Signature!
 GitWrapper.Models.BlameLine.BlameLine(GitWrapper.Models.ObjectId! commitId, int originalLineNumber, int finalLineNumber, GitWrapper.Models.Signature! author, GitWrapper.Models.Signature! committer, string! summary, string! fileName, string! lineContent) -> void
@@ -299,6 +304,7 @@ GitWrapper.Models.FileStatus.ModifiedInIndex = 2 -> GitWrapper.Models.FileStatus
 GitWrapper.Models.FileStatus.ModifiedInWorkdir = 256 -> GitWrapper.Models.FileStatus
 GitWrapper.Models.FileStatus.NewInIndex = 1 -> GitWrapper.Models.FileStatus
 GitWrapper.Models.FileStatus.NewInWorkdir = 128 -> GitWrapper.Models.FileStatus
+GitWrapper.Models.FileStatus.Nonexistent = -2147483648 -> GitWrapper.Models.FileStatus
 GitWrapper.Models.FileStatus.RenamedInIndex = 8 -> GitWrapper.Models.FileStatus
 GitWrapper.Models.FileStatus.RenamedInWorkdir = 2048 -> GitWrapper.Models.FileStatus
 GitWrapper.Models.FileStatus.TypeChangeInIndex = 16 -> GitWrapper.Models.FileStatus
@@ -363,6 +369,12 @@ GitWrapper.Models.RepositoryInformation.IsHeadUnborn.get -> bool
 GitWrapper.Models.RepositoryInformation.Path.get -> string!
 GitWrapper.Models.RepositoryInformation.RepositoryInformation(string! path, string? workingDirectory, bool isBare, bool isHeadDetached, bool isHeadUnborn) -> void
 GitWrapper.Models.RepositoryInformation.WorkingDirectory.get -> string?
+GitWrapper.Models.RepositorySnapshot
+GitWrapper.Models.RepositorySnapshot.DefaultSignature.get -> GitWrapper.Models.Signature?
+GitWrapper.Models.RepositorySnapshot.Head.get -> GitWrapper.Models.Branch?
+GitWrapper.Models.RepositorySnapshot.Info.get -> GitWrapper.Models.RepositoryInformation!
+GitWrapper.Models.RepositorySnapshot.RepositorySnapshot(GitWrapper.Models.RepositoryInformation! info, GitWrapper.Models.Branch? head, GitWrapper.Models.RepositoryStatus? status, GitWrapper.Models.Signature? defaultSignature) -> void
+GitWrapper.Models.RepositorySnapshot.Status.get -> GitWrapper.Models.RepositoryStatus?
 GitWrapper.Models.RepositoryStatus
 GitWrapper.Models.RepositoryStatus.Added.get -> System.Collections.Generic.IEnumerable<GitWrapper.Models.StatusEntry!>!
 GitWrapper.Models.RepositoryStatus.AheadBy.get -> int?
@@ -476,7 +488,29 @@ GitWrapper.Operations.DiffOperations.ComparePatch(string? fromCommittish = null,
 GitWrapper.Operations.DiffOperations.ComparePatchAsync(string? fromCommittish = null, string? toCommittish = null, GitWrapper.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
 GitWrapper.Operations.DiffOperations.CompareRaw(string? fromCommittish = null, string? toCommittish = null, GitWrapper.Options.DiffOptions? options = null) -> System.Collections.Generic.IReadOnlyList<GitWrapper.Models.DiffEntry!>!
 GitWrapper.Operations.DiffOperations.CompareRawAsync(string? fromCommittish = null, string? toCommittish = null, GitWrapper.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<GitWrapper.Models.DiffEntry!>!>!
+GitWrapper.Operations.IBranchOperations
+GitWrapper.Operations.IBranchOperations.Get(string! branchName) -> GitWrapper.Models.Branch?
+GitWrapper.Operations.IBranchOperations.GetAsync(string! branchName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.Branch?>!
+GitWrapper.Operations.IBranchOperations.List(bool includeRemote = true) -> System.Collections.Generic.IReadOnlyList<GitWrapper.Models.Branch!>!
+GitWrapper.Operations.IBranchOperations.ListAsync(bool includeRemote = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<GitWrapper.Models.Branch!>!>!
+GitWrapper.Operations.ICommitOperations
+GitWrapper.Operations.ICommitOperations.GetRecent(int count) -> System.Collections.Generic.IReadOnlyList<GitWrapper.Models.Commit!>!
+GitWrapper.Operations.ICommitOperations.GetRecentAsync(int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<GitWrapper.Models.Commit!>!>!
+GitWrapper.Operations.ICommitOperations.Lookup(string! revisionSpec) -> GitWrapper.Models.Commit?
+GitWrapper.Operations.ICommitOperations.LookupAsync(string! revisionSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.Commit?>!
+GitWrapper.Operations.IDiffOperations
+GitWrapper.Operations.IDiffOperations.Compare(string? fromCommittish = null, string? toCommittish = null, GitWrapper.Options.DiffOptions? options = null) -> GitWrapper.Models.PatchStats!
+GitWrapper.Operations.IDiffOperations.CompareAsync(string? fromCommittish = null, string? toCommittish = null, GitWrapper.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.PatchStats!>!
+GitWrapper.Operations.IDiffOperations.CompareRaw(string? fromCommittish = null, string? toCommittish = null, GitWrapper.Options.DiffOptions? options = null) -> System.Collections.Generic.IReadOnlyList<GitWrapper.Models.DiffEntry!>!
+GitWrapper.Operations.IDiffOperations.CompareRawAsync(string? fromCommittish = null, string? toCommittish = null, GitWrapper.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<GitWrapper.Models.DiffEntry!>!>!
+GitWrapper.Operations.IIndexOperations
+GitWrapper.Operations.IIndexOperations.GetFileStatus(string! path) -> GitWrapper.Models.FileStatus
+GitWrapper.Operations.IIndexOperations.GetFileStatusAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.FileStatus>!
+GitWrapper.Operations.IIndexOperations.RetrieveStatus(GitWrapper.Options.StatusOptions? options = null) -> GitWrapper.Models.RepositoryStatus!
+GitWrapper.Operations.IIndexOperations.RetrieveStatusAsync(GitWrapper.Options.StatusOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.RepositoryStatus!>!
 GitWrapper.Operations.IndexOperations
+GitWrapper.Operations.IndexOperations.GetFileStatus(string! path) -> GitWrapper.Models.FileStatus
+GitWrapper.Operations.IndexOperations.GetFileStatusAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.FileStatus>!
 GitWrapper.Operations.IndexOperations.Move(string! sourcePath, string! destinationPath, bool force = false) -> void
 GitWrapper.Operations.IndexOperations.MoveAsync(string! sourcePath, string! destinationPath, bool force = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.IndexOperations.Remove(System.Collections.Generic.IEnumerable<string!>! paths, bool removeFromWorkingDirectory = true, bool force = false) -> void
@@ -489,10 +523,21 @@ GitWrapper.Operations.IndexOperations.StageAll() -> void
 GitWrapper.Operations.IndexOperations.StageAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.IndexOperations.StageAsync(string! path, GitWrapper.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.IndexOperations.StageAsync(System.Collections.Generic.IEnumerable<string!>! paths, GitWrapper.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+GitWrapper.Operations.IndexOperations.StageByPathSpec(string! pathSpec, GitWrapper.Options.StageOptions? options = null) -> void
+GitWrapper.Operations.IndexOperations.StageByPathSpecAsync(string! pathSpec, GitWrapper.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.IndexOperations.Unstage(string! path) -> void
 GitWrapper.Operations.IndexOperations.Unstage(System.Collections.Generic.IEnumerable<string!>! paths) -> void
 GitWrapper.Operations.IndexOperations.UnstageAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.IndexOperations.UnstageAsync(System.Collections.Generic.IEnumerable<string!>! paths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+GitWrapper.Operations.IndexOperations.UnstageByPathSpec(string! pathSpec) -> void
+GitWrapper.Operations.IndexOperations.UnstageByPathSpecAsync(string! pathSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+GitWrapper.Operations.INetworkOperations
+GitWrapper.Operations.INetworkOperations.FetchAll(GitWrapper.Options.FetchOptions? options = null) -> void
+GitWrapper.Operations.INetworkOperations.FetchAllAsync(GitWrapper.Options.FetchOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+GitWrapper.Operations.INetworkOperations.PullCurrentBranch(GitWrapper.Models.Signature? merger = null, GitWrapper.Options.PullOptions? options = null) -> GitWrapper.Models.MergeResult!
+GitWrapper.Operations.INetworkOperations.PullCurrentBranchAsync(GitWrapper.Models.Signature? merger = null, GitWrapper.Options.PullOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.MergeResult!>!
+GitWrapper.Operations.INetworkOperations.PushCurrentBranch(string? remoteName = null, GitWrapper.Options.PushOptions? options = null) -> void
+GitWrapper.Operations.INetworkOperations.PushCurrentBranchAsync(string? remoteName = null, GitWrapper.Options.PushOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.MaintenanceOperations
 GitWrapper.Operations.MaintenanceOperations.Clean(GitWrapper.Options.CleanOptions? options = null) -> System.Collections.Generic.IReadOnlyList<string!>!
 GitWrapper.Operations.MaintenanceOperations.CleanAsync(GitWrapper.Options.CleanOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
@@ -516,13 +561,21 @@ GitWrapper.Operations.MaintenanceOperations.WriteMultiPackIndex() -> void
 GitWrapper.Operations.MaintenanceOperations.WriteMultiPackIndexAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.NetworkOperations
 GitWrapper.Operations.NetworkOperations.Fetch(string? remoteName = "origin", GitWrapper.Options.FetchOptions? options = null) -> void
+GitWrapper.Operations.NetworkOperations.FetchAll(GitWrapper.Options.FetchOptions? options = null) -> void
+GitWrapper.Operations.NetworkOperations.FetchAllAsync(GitWrapper.Options.FetchOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.NetworkOperations.FetchAsync(string? remoteName = "origin", GitWrapper.Options.FetchOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.NetworkOperations.ListReferences(string! remoteOrUrl, GitWrapper.Credentials.GitCredentials? credentials = null) -> System.Collections.Generic.IReadOnlyDictionary<string!, GitWrapper.Models.ObjectId!>!
 GitWrapper.Operations.NetworkOperations.ListReferencesAsync(string! remoteOrUrl, GitWrapper.Credentials.GitCredentials? credentials = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, GitWrapper.Models.ObjectId!>!>!
 GitWrapper.Operations.NetworkOperations.Pull(string? remoteName = null, string? branchName = null, GitWrapper.Models.Signature? merger = null, GitWrapper.Options.PullOptions? options = null) -> GitWrapper.Models.MergeResult!
 GitWrapper.Operations.NetworkOperations.PullAsync(string? remoteName = null, string? branchName = null, GitWrapper.Models.Signature? merger = null, GitWrapper.Options.PullOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.MergeResult!>!
+GitWrapper.Operations.NetworkOperations.PullCurrentBranch(GitWrapper.Models.Signature? merger = null, GitWrapper.Options.PullOptions? options = null) -> GitWrapper.Models.MergeResult!
+GitWrapper.Operations.NetworkOperations.PullCurrentBranchAsync(GitWrapper.Models.Signature? merger = null, GitWrapper.Options.PullOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.MergeResult!>!
+GitWrapper.Operations.NetworkOperations.Push(GitWrapper.Models.Branch! branch, GitWrapper.Options.PushOptions? options = null) -> void
 GitWrapper.Operations.NetworkOperations.Push(string! remoteName = "origin", string? refSpec = null, GitWrapper.Options.PushOptions? options = null) -> void
+GitWrapper.Operations.NetworkOperations.PushAsync(GitWrapper.Models.Branch! branch, GitWrapper.Options.PushOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.NetworkOperations.PushAsync(string! remoteName = "origin", string? refSpec = null, GitWrapper.Options.PushOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+GitWrapper.Operations.NetworkOperations.PushCurrentBranch(string? remoteName = null, GitWrapper.Options.PushOptions? options = null) -> void
+GitWrapper.Operations.NetworkOperations.PushCurrentBranchAsync(string? remoteName = null, GitWrapper.Options.PushOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 GitWrapper.Operations.NetworkOperations.Remotes.get -> GitWrapper.Operations.RemoteOperations!
 GitWrapper.Operations.ObjectOperations
 GitWrapper.Operations.ObjectOperations.CopyFileToStream(string! revisionSpec, string! filePath, System.IO.Stream! destination) -> bool
@@ -932,6 +985,8 @@ static GitWrapper.GitRepository.IsInsideRepositoryAsync(string! path, GitWrapper
 static GitWrapper.GitRepository.OpenFrom(string! startingPath, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null) -> GitWrapper.GitRepository!
 static GitWrapper.GitRepository.OpenFromAsync(string! startingPath, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.GitRepository!>!
 static GitWrapper.GitRepository.IsValidAsync(string! path, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static GitWrapper.GitRepository.TryOpenFrom(string! startingPath, out GitWrapper.GitRepository? repository, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null) -> bool
+static GitWrapper.GitRepository.TryOpenFromAsync(string! startingPath, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.GitRepository?>!
 static GitWrapper.Models.ObjectId.operator !=(GitWrapper.Models.ObjectId? left, GitWrapper.Models.ObjectId? right) -> bool
 static GitWrapper.Models.ObjectId.operator ==(GitWrapper.Models.ObjectId? left, GitWrapper.Models.ObjectId? right) -> bool
 static GitWrapper.Models.ObjectId.TryParse(string? value, out GitWrapper.Models.ObjectId? id) -> bool
@@ -1020,10 +1075,16 @@ static GitWrapper.RepositoryExtensions.GetCurrentBranchName(this GitWrapper.IGit
 static GitWrapper.RepositoryExtensions.GetCurrentBranchNameAsync(this GitWrapper.IGitRepository! repo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
 static GitWrapper.RepositoryExtensions.GetDefaultSignature(this GitWrapper.IGitRepository! repo) -> GitWrapper.Models.Signature?
 static GitWrapper.RepositoryExtensions.GetDefaultSignatureAsync(this GitWrapper.IGitRepository! repo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.Signature?>!
+static GitWrapper.RepositoryExtensions.GetFileStatus(this GitWrapper.IGitRepository! repo, string! path) -> GitWrapper.Models.FileStatus
+static GitWrapper.RepositoryExtensions.GetFileStatusAsync(this GitWrapper.IGitRepository! repo, string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.FileStatus>!
 static GitWrapper.RepositoryExtensions.GetHeadCommit(this GitWrapper.IGitRepository! repo) -> GitWrapper.Models.Commit?
 static GitWrapper.RepositoryExtensions.GetHeadCommitAsync(this GitWrapper.IGitRepository! repo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.Commit?>!
 static GitWrapper.RepositoryExtensions.LookupCommit(this GitWrapper.IGitRepository! repo, string! revisionSpec) -> GitWrapper.Models.Commit?
 static GitWrapper.RepositoryExtensions.LookupCommitAsync(this GitWrapper.IGitRepository! repo, string! revisionSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.Commit?>!
+static GitWrapper.RepositoryExtensions.StageByPathSpec(this GitWrapper.IGitRepository! repo, string! pathSpec, GitWrapper.Options.StageOptions? options = null) -> void
+static GitWrapper.RepositoryExtensions.StageByPathSpecAsync(this GitWrapper.IGitRepository! repo, string! pathSpec, GitWrapper.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static GitWrapper.RepositoryExtensions.UnstageByPathSpec(this GitWrapper.IGitRepository! repo, string! pathSpec) -> void
+static GitWrapper.RepositoryExtensions.UnstageByPathSpecAsync(this GitWrapper.IGitRepository! repo, string! pathSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static GitWrapper.RevisionExtensions.Add(this GitWrapper.Operations.BranchOperations! branches, string! name, GitWrapper.Models.ICommitReference! commit, bool allowOverwrite = false) -> GitWrapper.Models.Branch!
 static GitWrapper.RevisionExtensions.Add(this GitWrapper.Operations.TagOperations! tags, string! tagName, GitWrapper.Models.ICommitReference! commit, bool force = false) -> GitWrapper.Models.Tag!
 static GitWrapper.RevisionExtensions.AddAnnotated(this GitWrapper.Operations.TagOperations! tags, string! tagName, string! message, GitWrapper.Models.ICommitReference! commit, GitWrapper.Models.Signature? tagger = null, bool force = false) -> GitWrapper.Models.Tag!

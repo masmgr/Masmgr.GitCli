@@ -5,6 +5,7 @@ using GitWrapper.Execution;
 using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Operations;
+using GitWrapper.Options;
 
 namespace GitWrapper
 {
@@ -12,6 +13,30 @@ namespace GitWrapper
     public static class RepositoryExtensions
     {
         private static readonly string[] SymbolicHead = { "symbolic-ref", "-q", "HEAD" };
+
+        /// <summary>Gets combined flags for a literal file path.</summary>
+        public static Task<FileStatus> GetFileStatusAsync(this IGitRepository repo, string path, CancellationToken cancellationToken = default) =>
+            Guard.NotNull(repo, nameof(repo)).Index.GetFileStatusAsync(path, cancellationToken);
+
+        /// <summary>Gets combined flags for a literal file path.</summary>
+        public static FileStatus GetFileStatus(this IGitRepository repo, string path) =>
+            SyncRunner.Run(() => repo.GetFileStatusAsync(path));
+
+        /// <summary>Stages paths matching a Git pathspec.</summary>
+        public static Task StageByPathSpecAsync(this IGitRepository repo, string pathSpec, StageOptions? options = null, CancellationToken cancellationToken = default) =>
+            Guard.NotNull(repo, nameof(repo)).Index.StageByPathSpecAsync(pathSpec, options, cancellationToken);
+
+        /// <summary>Stages paths matching a Git pathspec.</summary>
+        public static void StageByPathSpec(this IGitRepository repo, string pathSpec, StageOptions? options = null) =>
+            SyncRunner.Run(() => repo.StageByPathSpecAsync(pathSpec, options));
+
+        /// <summary>Unstages paths matching a Git pathspec.</summary>
+        public static Task UnstageByPathSpecAsync(this IGitRepository repo, string pathSpec, CancellationToken cancellationToken = default) =>
+            Guard.NotNull(repo, nameof(repo)).Index.UnstageByPathSpecAsync(pathSpec, cancellationToken);
+
+        /// <summary>Unstages paths matching a Git pathspec.</summary>
+        public static void UnstageByPathSpec(this IGitRepository repo, string pathSpec) =>
+            SyncRunner.Run(() => repo.UnstageByPathSpecAsync(pathSpec));
 
         /// <summary>Gets the current local branch name, including before the first commit, or null when detached.</summary>
         public static async Task<string?> GetCurrentBranchNameAsync(this IGitRepository repo, CancellationToken cancellationToken = default)

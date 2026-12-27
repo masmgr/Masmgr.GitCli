@@ -56,6 +56,7 @@ namespace GitWrapper.Tests.Integration
             await GitRepository.InitAsync(bare.Path, new InitOptions { IsBare = true });
             Assert.True(GitRepository.IsValid(bare.Path));
             Assert.True(GitRepository.OpenFrom(bare.Path).GetInfo().IsBare);
+            Assert.Null(GitRepository.OpenFrom(bare.Path).GetSnapshot().Status);
 
             using var main = new TempDirectory();
             using var linked = new TempDirectory();
@@ -119,6 +120,41 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
+        public async Task Snapshot_RefreshesHeadAndIdentityInFourCalls()
+        {
+            using var temp = new TempDirectory();
+            Assert.False(GitRepository.TryOpenFrom(temp.Path, out var missing));
+            Assert.Null(missing);
+            Assert.Null(await GitRepository.TryOpenFromAsync(Path.Combine(temp.Path, "missing")));
+            var initial = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var file = Path.Combine(temp.Path, "file.cs");
+            File.WriteAllText(file, "one");
+            initial.StageByPathSpec("*.cs");
+            initial.UnstageByPathSpec("*.cs");
+            Assert.Equal(FileStatus.NewInWorkdir, initial.GetFileStatus("file.cs"));
+            initial.StageAll();
+            var first = initial.Commit("initial");
+            var calls = 0;
+            var repo = await GitRepository.TryOpenFromAsync(file, new GitRepositoryOptions { CommandTracer = _ => calls++ });
+            Assert.NotNull(repo);
+            Assert.Equal(1, calls);
+            calls = 0;
+            var provider = Assert.IsAssignableFrom<IRepositorySnapshotProvider>(repo);
+            var snapshot = await provider.GetSnapshotAsync();
+            Assert.Equal(4, calls);
+            Assert.Equal(first.Id, snapshot.Head!.TipId);
+            Assert.False(snapshot.Status!.IsDirty);
+            Assert.Equal("Test User", snapshot.DefaultSignature!.Name);
+            initial.Config.Set("user.name", "New name");
+            File.WriteAllText(file, "two");
+            var refreshed = provider.GetSnapshot();
+            Assert.True(refreshed.Status!.IsDirty);
+            Assert.Equal("New name", refreshed.DefaultSignature!.Name);
+            var commits = Assert.IsAssignableFrom<Operations.ICommitOperations>(repo.Commits);
+            Assert.Equal(first.Id, Assert.Single(commits.GetRecent(1)).Id);
+        }
+
+        [Fact]
         public async Task BrokenConfig_PreservesTheOriginalErrorDuringDiscovery()
         {
             using var temp = new TempDirectory();
@@ -129,6 +165,7 @@ namespace GitWrapper.Tests.Integration
             Assert.Throws<GitException>(() => GitRepository.IsValid(temp.Path));
             Assert.Throws<GitException>(() => GitRepository.IsInsideRepository(temp.Path));
             Assert.Throws<GitException>(() => GitRepository.OpenFrom(temp.Path));
+            Assert.Throws<GitException>(() => GitRepository.TryOpenFrom(temp.Path, out _));
             Assert.Throws<GitException>(() => new GitRepository(temp.Path));
         }
 

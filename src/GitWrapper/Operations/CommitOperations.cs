@@ -17,7 +17,7 @@ namespace GitWrapper.Operations
     /// <summary>
     /// Operations for creating and querying commits.
     /// </summary>
-    public sealed class CommitOperations
+    public sealed class CommitOperations : ICommitOperations
     {
         private readonly GitRepositoryContext _context;
 

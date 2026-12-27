@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -24,8 +25,21 @@ namespace GitWrapper.Operations
         /// <summary>Builds a signature from effective user.name and user.email, or returns null if either is missing or blank.</summary>
         public async Task<Signature?> BuildSignatureAsync(DateTimeOffset when, CancellationToken cancellationToken = default)
         {
-            var name = await GetAsync("user.name", cancellationToken: cancellationToken).ConfigureAwait(false);
-            var email = await GetAsync("user.email", cancellationToken: cancellationToken).ConfigureAwait(false);
+            var args = new[] { "config", "--null", "--get-regexp", "^user[.](name|email)$" };
+            var result = await _context.RunAsync(args, throwOnNonZeroExitCode: false, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!result.IsSuccess)
+            {
+                if (result.ExitCode == 1 && string.IsNullOrEmpty(result.StandardError))
+                {
+                    return null;
+                }
+
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
+            }
+
+            var entries = ConfigParser.ParseNullDelimited(result.StandardOutput);
+            var name = entries.LastOrDefault(x => x.Key == "user.name")?.Value;
+            var email = entries.LastOrDefault(x => x.Key == "user.email")?.Value;
             return string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email)
                 ? null
                 : new Signature(name!, email!, when);

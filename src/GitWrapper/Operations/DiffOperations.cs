@@ -15,7 +15,7 @@ namespace GitWrapper.Operations
     /// <summary>
     /// Operations for computing file changes, file name lists, line statistics, and unified diff patches.
     /// </summary>
-    public sealed class DiffOperations
+    public sealed class DiffOperations : IDiffOperations
     {
         private readonly GitRepositoryContext _context;
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,7 +15,7 @@ namespace GitWrapper.Operations
     /// <summary>
     /// Operations on the Git index and working tree (status, stage, unstage, remove, move).
     /// </summary>
-    public sealed class IndexOperations
+    public sealed class IndexOperations : IIndexOperations
     {
         private static readonly string[] AddAllArgs = { "add", "--all" };
         private static readonly string[] VerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
@@ -62,6 +63,31 @@ namespace GitWrapper.Operations
         public RepositoryStatus RetrieveStatus(StatusOptions? options = null) =>
             SyncRunner.Run(() => RetrieveStatusAsync(options));
 
+        /// <summary>Gets combined flags for one literal worktree path, including ignored and missing files.</summary>
+        public async Task<FileStatus> GetFileStatusAsync(string path, CancellationToken cancellationToken = default)
+        {
+            Guard.NotNullOrWhiteSpace(path, nameof(path));
+            if (Directory.Exists(Path.Combine(_context.WorkingDirectory, path)))
+            {
+                throw new ArgumentException("Expected a single file, not a directory.", nameof(path));
+            }
+
+            var args = new[] { "--literal-pathspecs", "status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignored", "--", path };
+            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var entries = StatusPorcelainV2Parser.Parse(result.StandardOutput).Entries;
+            if (entries.Count != 0)
+            {
+                return entries.Aggregate(FileStatus.Unaltered, (state, entry) => state | entry.State);
+            }
+
+            var tracked = await _context.RunAsync(new[] { "--literal-pathspecs", "ls-files", "-z", "--", path },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            return tracked.StandardOutput.Length == 0 ? FileStatus.Nonexistent : FileStatus.Unaltered;
+        }
+
+        /// <summary>Gets the status of a literal file path.</summary>
+        public FileStatus GetFileStatus(string path) => SyncRunner.Run(() => GetFileStatusAsync(path));
+
         /// <summary>Stages a single file path (<c>git add</c>).</summary>
         public Task StageAsync(string path, StageOptions? options = null, CancellationToken cancellationToken = default)
         {
@@ -74,10 +100,21 @@ namespace GitWrapper.Operations
             SyncRunner.Run(() => StageAsync(path, options));
 
         /// <summary>Stages multiple file paths (<c>git add</c>).</summary>
-        public async Task StageAsync(
+        public Task StageAsync(
             IEnumerable<string> paths,
             StageOptions? options = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default) =>
+            StageCoreAsync(paths, options, true, cancellationToken);
+
+        /// <summary>Stages paths matching a Git pathspec, including wildcard and magic patterns.</summary>
+        public Task StageByPathSpecAsync(string pathSpec, StageOptions? options = null, CancellationToken cancellationToken = default) =>
+            StageCoreAsync(new[] { Guard.NotNullOrWhiteSpace(pathSpec, nameof(pathSpec)) }, options, false, cancellationToken);
+
+        /// <summary>Stages paths matching a Git pathspec.</summary>
+        public void StageByPathSpec(string pathSpec, StageOptions? options = null) =>
+            SyncRunner.Run(() => StageByPathSpecAsync(pathSpec, options));
+
+        private async Task StageCoreAsync(IEnumerable<string> paths, StageOptions? options, bool literal, CancellationToken cancellationToken)
         {
             Guard.NotNull(paths, nameof(paths));
 
@@ -88,7 +125,7 @@ namespace GitWrapper.Operations
             }
 
             options ??= new StageOptions();
-            var args = new List<string> { "--literal-pathspecs", "add" };
+            var args = literal ? new List<string> { "--literal-pathspecs", "add" } : new List<string> { "add" };
 
             if (options.IncludeIgnored)
             {
@@ -130,7 +167,17 @@ namespace GitWrapper.Operations
         public void Unstage(string path) => SyncRunner.Run(() => UnstageAsync(path));
 
         /// <summary>Unstages multiple file paths from the index (uses <c>git rm --cached</c> on unborn branches).</summary>
-        public async Task UnstageAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default)
+        public Task UnstageAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default) =>
+            UnstageCoreAsync(paths, true, cancellationToken);
+
+        /// <summary>Unstages paths matching a Git pathspec.</summary>
+        public Task UnstageByPathSpecAsync(string pathSpec, CancellationToken cancellationToken = default) =>
+            UnstageCoreAsync(new[] { Guard.NotNullOrWhiteSpace(pathSpec, nameof(pathSpec)) }, false, cancellationToken);
+
+        /// <summary>Unstages paths matching a Git pathspec.</summary>
+        public void UnstageByPathSpec(string pathSpec) => SyncRunner.Run(() => UnstageByPathSpecAsync(pathSpec));
+
+        private async Task UnstageCoreAsync(IEnumerable<string> paths, bool literal, CancellationToken cancellationToken)
         {
             Guard.NotNull(paths, nameof(paths));
 
@@ -146,7 +193,7 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var args = new List<string> { "--literal-pathspecs" };
+            var args = literal ? new List<string> { "--literal-pathspecs" } : new List<string>();
             if (headCheck.IsSuccess)
             {
                 args.Add("restore");

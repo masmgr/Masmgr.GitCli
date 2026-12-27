@@ -18,13 +18,11 @@ namespace GitWrapper
     /// Entry point for interacting with a Git repository via the Git CLI (powered by CliWrap).
     /// Designed as an async-first (with sync wrappers) replacement for LibGit2Sharp.Repository.
     /// </summary>
-    public sealed class GitRepository : IGitRepository
+    public sealed class GitRepository : IGitRepository, IRepositorySnapshotProvider
     {
         private static readonly string[] RevParseGitDirArgs = { "rev-parse", "--git-dir" };
-        private static readonly string[] RevParseRepoInfoArgs = { "rev-parse", "--git-dir", "--is-bare-repository" };
         private static readonly string[] RevParseTopLevelArgs = { "rev-parse", "--show-toplevel" };
-        private static readonly string[] RevParseVerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
-        private static readonly string[] SymbolicRefHeadArgs = { "symbolic-ref", "-q", "HEAD" };
+        private static readonly string[] HeadInfoArgs = { "rev-parse", "--git-dir", "--is-bare-repository", "--symbolic-full-name", "--verify", "--quiet", "HEAD" };
 
         private readonly GitRepositoryContext _context;
         private readonly WorktreeOperations _worktree;
@@ -286,12 +284,31 @@ namespace GitWrapper
             string startingPath, GitRepositoryOptions? repositoryOptions = null, CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(startingPath, nameof(startingPath));
-            var gitDir = await DiscoverAsync(startingPath, repositoryOptions, cancellationToken).ConfigureAwait(false)
+            return await TryOpenFromAsync(startingPath, repositoryOptions, cancellationToken).ConfigureAwait(false)
                 ?? throw new RepositoryNotFoundException("No Git repository found at the specified location.");
+        }
+
+        /// <summary>Opens the enclosing repository, returning null for an absent path or repository. Git failures propagate.</summary>
+        public static async Task<GitRepository?> TryOpenFromAsync(
+            string startingPath, GitRepositoryOptions? repositoryOptions = null, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var gitDir = await DiscoverAsync(startingPath, repositoryOptions, cancellationToken).ConfigureAwait(false);
+            if (gitDir == null)
+            {
+                return null;
+            }
 
             var path = File.Exists(startingPath) ? Path.GetDirectoryName(Path.GetFullPath(startingPath)) : startingPath;
             var root = RepositoryPaths.WorkingRoot(Path.GetFullPath(path ?? gitDir));
             return new GitRepository(new GitRepositoryContext(root, CreateExecutor(repositoryOptions), repositoryOptions?.DefaultCredentials));
+        }
+
+        /// <summary>Tries to open the enclosing repository from a file or directory.</summary>
+        public static bool TryOpenFrom(string startingPath, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out GitRepository? repository, GitRepositoryOptions? repositoryOptions = null)
+        {
+            repository = SyncRunner.Run(() => TryOpenFromAsync(startingPath, repositoryOptions));
+            return repository != null;
         }
 
         /// <summary>Synchronous wrapper for <see cref="OpenFromAsync"/>.</summary>
@@ -342,8 +359,12 @@ namespace GitWrapper
         public async Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default)
         {
             var infoRes = await _context.RunAsync(
-                RevParseRepoInfoArgs,
+                HeadInfoArgs, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!infoRes.IsSuccess && (infoRes.ExitCode != 1 || !string.IsNullOrEmpty(infoRes.StandardError)))
+            {
+                throw GitRepositoryContext.CreateClassifiedException(infoRes, HeadInfoArgs);
+            }
 
             var infoLines = infoRes.StandardOutput.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
             var gitDirRaw = infoLines.Length > 0 ? infoLines[0].Trim() : ".git";
@@ -365,27 +386,39 @@ namespace GitWrapper
                 }
             }
 
-            var headVerifyRes = await _context.RunAsync(
-                RevParseVerifyHeadArgs,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            var isHeadUnborn = !headVerifyRes.IsSuccess;
-
-            var isHeadDetached = false;
-            if (!isHeadUnborn)
-            {
-                var symRefRes = await _context.RunAsync(
-                    SymbolicRefHeadArgs,
-                    throwOnNonZeroExitCode: false,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-                isHeadDetached = !symRefRes.IsSuccess;
-            }
-
+            var isHeadUnborn = !infoRes.IsSuccess;
+            var isHeadDetached = !isHeadUnborn && infoLines.Length > 2 && infoLines[2] == "HEAD";
             return new RepositoryInformation(gitDir, workDir, isBare, isHeadDetached, isHeadUnborn);
         }
 
         /// <inheritdoc />
         public RepositoryInformation GetInfo() => SyncRunner.Run(() => GetInfoAsync());
+
+        /// <inheritdoc />
+        public async Task<RepositorySnapshot> GetSnapshotAsync(StatusOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            var info = await GetInfoAsync(cancellationToken).ConfigureAwait(false);
+            RepositoryStatus? status = null;
+            Branch? head;
+            if (info.IsBare)
+            {
+                head = await GetHeadAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                status = await RetrieveStatusAsync(options, cancellationToken).ConfigureAwait(false);
+                var name = status.BranchName;
+                head = new Branch(name ?? "(no branch)", name == null ? "HEAD" : "refs/heads/" + name,
+                    status.HeadCommitId, false, true, status.UpstreamBranchName, status.AheadBy, status.BehindBy);
+                info = new RepositoryInformation(info.Path, info.WorkingDirectory, false, name == null, status.HeadCommitId == null);
+            }
+
+            var signature = await this.GetDefaultSignatureAsync(cancellationToken).ConfigureAwait(false);
+            return new RepositorySnapshot(info, head, status, signature);
+        }
+
+        /// <inheritdoc />
+        public RepositorySnapshot GetSnapshot(StatusOptions? options = null) => SyncRunner.Run(() => GetSnapshotAsync(options));
 
         /// <inheritdoc />
         public async Task<Branch?> GetHeadAsync(CancellationToken cancellationToken = default)
@@ -399,9 +432,9 @@ namespace GitWrapper
             }
 
             // Detached HEAD fallback
-            var headCommit = await Commits.LookupAsync("HEAD", cancellationToken).ConfigureAwait(false);
+            var headCommit = await Commits.ResolveIdAsync("HEAD", cancellationToken).ConfigureAwait(false);
             return headCommit != null
-                ? new Branch("(no branch)", "HEAD", headCommit.Id, isRemote: false, isCurrentRepositoryHead: true)
+                ? new Branch("(no branch)", "HEAD", headCommit, isRemote: false, isCurrentRepositoryHead: true)
                 : null;
         }
 

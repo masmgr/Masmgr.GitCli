@@ -178,6 +178,56 @@ var status = repo.RetrieveStatus();
 Console.WriteLine($"Dirty: {status.IsDirty}, Head: {commit.Id.ShortSha}");
 ```
 
+### Opening a project and refreshing a view
+
+Use `TryOpenFrom` when a file picker or IDE may return a path outside a repository.
+The synchronous form is `GitRepository.TryOpenFrom(path, out var repo)`.
+The async form returns a nullable repository. Both propagate Git errors.
+
+```csharp
+using System;
+using GitWrapper;
+using GitWrapper.Options;
+
+var options = new GitRepositoryOptions
+{
+    CommandTracer = trace => Console.WriteLine(
+        $"{trace.Duration.TotalMilliseconds:F0} ms {trace.Command}")
+};
+var repo = await GitRepository.TryOpenFromAsync(path, options);
+if (repo == null)
+{
+    return;
+}
+
+var snapshot = await repo.GetSnapshotAsync(new StatusOptions { IncludeIgnored = false });
+Console.WriteLine(snapshot.Head?.FriendlyName);
+Console.WriteLine(snapshot.DefaultSignature?.Email);
+if (!snapshot.Info.IsBare)
+{
+    Console.WriteLine(snapshot.Status?.IsDirty);
+}
+```
+
+For an open worktree with a local branch and a commit, `GetSnapshot()` runs four Git
+commands. Separate calls to `GetInfo()`, `GetHead()`, `GetDefaultSignature()` and
+`RetrieveStatus()` run six in total (2 + 2 + 1 + 1). The snapshot reuses the branch
+headers from status. On a bare repository it reads HEAD separately and returns null
+for `Status`. Each refresh reads fresh data. External changes can occur between commands.
+
+To test application code without launching Git, inject `IRepositorySnapshotProvider`
+or a focused interface from `GitWrapper.Operations`. Pass the corresponding facade
+directly, for example `LoadHistory(repo.Commits)`.
+
+```csharp
+static System.Collections.Generic.IReadOnlyList<GitWrapper.Models.Commit> LoadHistory(
+    GitWrapper.Operations.ICommitOperations commits) => commits.GetRecent(10);
+```
+
+`IBranchOperations`, `IDiffOperations`, `IIndexOperations` and `INetworkOperations`
+also expose subsets of the concrete APIs. Existing `IGitRepository` implementations
+keep their original property types.
+
 ### Branches, commits and file history
 
 Import `GitWrapper` to enable the extension methods on both `GitRepository` and
@@ -246,6 +296,31 @@ and return `null` if either value is missing or blank.
 Use the collection overloads for cancellation or staging options.
 `repo.Index.Remove("old.txt")` also deletes the working file. Pass
 `removeFromWorkingDirectory: false` to keep it on disk.
+
+### Checking one file and staging patterns
+
+```csharp
+using GitWrapper;
+using GitWrapper.Models;
+
+var state = await repo.GetFileStatusAsync("src/a[1].cs");
+if (state.HasFlag(FileStatus.ModifiedInWorkdir))
+{
+    repo.Stage("src/a[1].cs");
+}
+
+await repo.StageByPathSpecAsync(":(glob)src/**/*.cs");
+await repo.UnstageByPathSpecAsync(":(glob)src/generated/**");
+```
+
+`GetFileStatus`, `Stage` and `Unstage` treat a file path literally. The status flags
+combine index and worktree changes. A clean tracked file returns `Unaltered`, a missing
+untracked path returns `Nonexistent`, and an ignored file returns `Ignored`. A path
+filter can report a rename as a deletion or addition. Use `RetrieveStatus()` for
+rename pairs or to inspect many files in one call.
+
+Only pass intended Git patterns to the pathspec helpers. Git expands patterns such as
+`*.cs` and interprets pathspec magic. The same helpers are available on `repo.Index`.
 
 ### Fast Tag/Commit Diff & Batch File Content Retrieval
 
@@ -381,6 +456,9 @@ Use the table below to locate individual operations.
 | `repo.Lookup<Commit>(rev)` / `repo.Commits.Take(n)` | `repo.LookupCommit(rev)` / `repo.Commits.GetRecent(n)` |
 | `repo.Config.BuildSignature(when)` | `repo.Config.BuildSignature(when)` / `repo.GetDefaultSignature()` for the current time |
 | `repo.RetrieveStatus(opts)` | `repo.RetrieveStatusAsync(opts)` / `RetrieveStatus(opts)` |
+| `repo.RetrieveStatus(path)` | `repo.GetFileStatus(path)` for one literal file |
+| `Commands.Stage(repo, "*.cs")` | `repo.StageByPathSpec("*.cs")` |
+| `repo.Network.Push(repo.Head)` | `repo.Network.PushCurrentBranch()` for a tracked branch |
 | `Commands.Stage` / `Unstage` / `Remove` / `Move` | `repo.StageAsync` / `UnstageAsync` / `Index.RemoveAsync` / `Index.MoveAsync` |
 | `repo.Commit(msg, author, committer)` | `repo.CommitAsync(msg, author, committer, opts)` |
 | `repo.Commits.QueryBy(filter)` / `Lookup` | `repo.Commits.QueryByAsync(opts)` / `StreamAsync(opts)` / `LookupAsync(rev)` / `ResolveIdAsync(rev)` |
@@ -405,6 +483,7 @@ Use the table below to locate individual operations.
 | `IsInsideRepository(path)` | Searches from an existing file or directory, including parent directories. Use this to retain the former `IsValid` behavior. |
 | `Discover(path)` | Returns the Git administration directory or `null`. You can pass the result to `new GitRepository(gitDir)` for a regular repository, linked worktree or bare repository. |
 | `OpenFrom(path)` | Finds and opens the enclosing repository from a file or directory. Throws `RepositoryNotFoundException` if no repository is found. |
+| `TryOpenFrom(path, out var repo)` | Returns false for a missing path or repository. `TryOpenFromAsync(path)` returns null in these cases. |
 
 Each method has an async counterpart. **The constructor now validates the exact directory.**
 `new GitRepository(subdirectory)` throws `RepositoryNotFoundException` instead of opening
@@ -433,6 +512,25 @@ foreach (var entry in status.AllStaged)
 ```
 
 ### Selecting a remote and branch
+
+For a branch with a configured upstream, use `repo.Network.PullCurrentBranch()`
+and `repo.Network.PushCurrentBranch()`. Both use the tracked remote and branch,
+even if the local name differs. `repo.Network.Push(branch)` uses the supplied local
+branch's upstream. A missing upstream, detached HEAD or unborn current branch causes
+the current-branch shortcuts to throw `InvalidOperationException` before transfer.
+
+```csharp
+// First publication to a same-named branch on origin, with tracking.
+await repo.Network.PushCurrentBranchAsync("origin", new PushOptions { SetUpstream = true });
+
+// Subsequent updates use the configured upstream.
+await repo.Network.PullCurrentBranchAsync();
+await repo.Network.PushCurrentBranchAsync();
+await repo.Network.FetchAllAsync(new FetchOptions { Prune = true });
+```
+
+An explicit push remote always selects the same branch name as the local branch.
+Use `Push(remoteName, refSpec)` for a different destination or a deletion.
 
 ```csharp
 // Choose one pull mode.
@@ -511,7 +609,8 @@ dotnet test GitWrapper.sln --collect:"XPlat Code Coverage" --settings coverlet.r
 
 The [compatibility suite](tests/GitWrapper.CompatibilityTests/RepositoryCompatibilityTests.cs)
 compares GitWrapper with LibGit2Sharp 0.30.0 on .NET 10 and .NET Framework 4.8.
-It covers repository discovery, status categories, renames, diffs, commit messages,
+It covers repository discovery, snapshot metadata, single-file and aggregate status,
+pathspec staging, upstream tracking, push and pull, renames, diffs, commit messages,
 signatures, annotated tags, detached HEAD, binary content and conflicts.
 The GitWrapper library and its NuGet package have no dependency on LibGit2Sharp.
 
