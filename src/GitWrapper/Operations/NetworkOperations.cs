@@ -267,32 +267,21 @@ namespace GitWrapper.Operations
         private async Task<(string Local, string Remote, string Destination)> GetTargetAsync(
             string? local, string? remoteName, CancellationToken cancellationToken)
         {
-            const string fields = "%(refname)%09%(upstream:remotename)%09%(upstream:remoteref)";
+            const string fields = RemoteParser.TrackingFields;
             var format = local == null ? "%(if)%(HEAD)%(then)" + fields + "%(end)" : fields;
             var args = new[] { "for-each-ref", "--format=" + format, local ?? "refs/heads/" };
             var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            foreach (var row in result.StandardOutput.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries))
+            var target = RemoteParser.ParseTrackingTarget(result.StandardOutput, local)
+                ?? throw new InvalidOperationException("A local branch with a commit is required. Check for detached or unborn HEAD.");
+            if (remoteName != null)
             {
-                var parts = row.Split(ParserPrimitives.TabSeparator);
-                if (parts.Length != 3 || (local != null && parts[0] != local))
-                {
-                    continue;
-                }
-
-                if (remoteName != null)
-                {
-                    return (parts[0], remoteName, parts[0]);
-                }
-
-                if (parts[1].Length == 0 || !parts[2].StartsWith("refs/heads/", StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException("No upstream branch configured. Set tracking or specify a remote for the first push.");
-                }
-
-                return (parts[0], parts[1], parts[2]);
+                return (target.Local, remoteName, target.Local);
             }
-
-            throw new InvalidOperationException("A local branch with a commit is required. Check for detached or unborn HEAD.");
+            if (target.Remote.Length == 0 || !target.Destination.StartsWith("refs/heads/", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("No upstream branch configured. Set tracking or specify a remote for the first push.");
+            }
+            return target;
         }
 
         private static void ValidateFetch(string? remoteName, FetchOptions options)
@@ -383,25 +372,7 @@ namespace GitWrapper.Operations
                 credentials: credentials ?? _context.DefaultCredentials,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var refs = new Dictionary<string, ObjectId>(StringComparer.Ordinal);
-            var lines = result.StandardOutput.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
-            foreach (var line in lines)
-            {
-                var tabIndex = line.IndexOf('\t');
-                if (tabIndex <= 0)
-                {
-                    continue;
-                }
-
-                var sha = line.Substring(0, tabIndex).Trim();
-                var refName = line.Substring(tabIndex + 1).Trim();
-                if (ObjectId.TryParse(sha, out var id) && id != null)
-                {
-                    refs[refName] = id;
-                }
-            }
-
-            return refs;
+            return RemoteParser.ParseReferences(result.StandardOutput);
         }
 
         /// <summary>Synchronous wrapper for <see cref="ListReferencesAsync"/>.</summary>

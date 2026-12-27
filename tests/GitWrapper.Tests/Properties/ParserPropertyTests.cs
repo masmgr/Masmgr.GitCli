@@ -185,6 +185,7 @@ namespace GitWrapper.Tests.Properties
 
             Assert.NotNull(StatusPorcelainV2Parser.Parse(input));
             Assert.NotNull(LogParser.Parse(input));
+            Assert.NotNull(LogParser.ParseWire(input));
             Assert.NotNull(LogParser.ParseSummaries(input));
             Assert.NotNull(TreeParser.ParseBlobs(input));
             Assert.NotNull(DiffParser.ParseRawZ(input));
@@ -197,6 +198,8 @@ namespace GitWrapper.Tests.Properties
             Assert.NotNull(StashParser.Parse(input));
             Assert.NotNull(ConfigParser.ParseNullDelimited(input));
             Assert.NotNull(RemoteParser.Parse(input));
+            Assert.NotNull(RemoteParser.ParseReferences(input));
+            _ = RemoteParser.ParseTrackingTarget(input, null);
             Assert.NotNull(CountObjectsParser.Parse(input));
             Assert.NotNull(CatFileBatchParser.Parse(Encoding.UTF8.GetBytes(input), new[] { "a.txt", "b.txt" }));
             Assert.NotNull(BlameParser.Parse(input));

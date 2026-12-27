@@ -1,11 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Runtime.CompilerServices;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using GitWrapper.Exceptions;
 using GitWrapper.Execution;
 using GitWrapper.Internal;
 using GitWrapper.Models;
@@ -115,122 +111,16 @@ namespace GitWrapper.Operations
             LogOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            return LogParser.ParseWire(await ReadLogAsync(options, LogParser.WireFormat, cancellationToken).ConfigureAwait(false));
+            return LogParser.ParseWire(await CommitLogReader.ReadAsync(_context, options, LogParser.WireFormat, cancellationToken).ConfigureAwait(false));
         }
 
         /// <summary>Queries commit IDs, subjects and author information without loading bodies.</summary>
         public async Task<IReadOnlyList<CommitSummary>> QuerySummariesAsync(LogOptions? options = null, CancellationToken cancellationToken = default) =>
-            LogParser.ParseSummaries(await ReadLogAsync(options, LogParser.SummaryFormat, cancellationToken).ConfigureAwait(false));
+            LogParser.ParseSummaries(await CommitLogReader.ReadAsync(_context, options, LogParser.SummaryFormat, cancellationToken).ConfigureAwait(false));
 
         /// <summary>Synchronous wrapper for <see cref="QuerySummariesAsync"/>.</summary>
         public IReadOnlyList<CommitSummary> QuerySummaries(LogOptions? options = null) =>
             SyncRunner.Run(() => QuerySummariesAsync(options));
-
-        private async Task<string> ReadLogAsync(LogOptions? options, string format, CancellationToken cancellationToken)
-        {
-            var args = BuildLogArgs(options ?? new LogOptions(), format);
-
-            var result = await _context.RunAsync(
-                args,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            // An unborn repository has no commits yet; return empty list cleanly.
-            if (!result.IsSuccess)
-            {
-                if (result.StandardError.IndexOf("does not have any commits yet", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return string.Empty;
-                }
-
-                throw GitRepositoryContext.CreateClassifiedException(result, args);
-            }
-
-            return result.StandardOutput;
-        }
-
-        private static List<string> BuildLogArgs(
-            LogOptions options,
-            string? formatString = null,
-            bool useNullDelimiter = true)
-        {
-            var args = new List<string>
-            {
-                "log",
-                "--format=" + (formatString ?? LogParser.WireFormat)
-            };
-
-            if (useNullDelimiter)
-            {
-                args.Add("-z");
-            }
-
-            if (options.MaxCount.HasValue)
-            {
-                args.Add("--max-count=" + options.MaxCount.Value.ToString(CultureInfo.InvariantCulture));
-            }
-
-            if (options.Skip.HasValue)
-            {
-                args.Add("--skip=" + options.Skip.Value.ToString(CultureInfo.InvariantCulture));
-            }
-
-            if (options.FirstParentOnly)
-            {
-                args.Add("--first-parent");
-            }
-
-            if (options.Since.HasValue)
-            {
-                args.Add("--since=" + options.Since.Value.ToString("O"));
-            }
-
-            if (options.Until.HasValue)
-            {
-                args.Add("--until=" + options.Until.Value.ToString("O"));
-            }
-
-            if (!string.IsNullOrWhiteSpace(options.AuthorPattern))
-            {
-                args.Add("--author=" + options.AuthorPattern);
-            }
-
-            if (!string.IsNullOrWhiteSpace(options.IncludeReachableFrom))
-            {
-                Guard.Operand(options.IncludeReachableFrom, nameof(options.IncludeReachableFrom));
-            }
-            if (!string.IsNullOrWhiteSpace(options.ExcludeReachableFrom))
-            {
-                Guard.Operand(options.ExcludeReachableFrom, nameof(options.ExcludeReachableFrom));
-            }
-            AppendRevisionRange(args, options);
-
-            args.Add("--");
-            if (options.PathSpec != null && options.PathSpec.Count > 0)
-            {
-                args.AddRange(options.PathSpec);
-            }
-
-            return args;
-        }
-
-        private static void AppendRevisionRange(List<string> args, LogOptions options)
-        {
-            if (!string.IsNullOrWhiteSpace(options.ExcludeReachableFrom) &&
-                !string.IsNullOrWhiteSpace(options.IncludeReachableFrom))
-            {
-                args.Add($"{options.ExcludeReachableFrom}..{options.IncludeReachableFrom}");
-            }
-            else if (!string.IsNullOrWhiteSpace(options.IncludeReachableFrom))
-            {
-                args.Add(options.IncludeReachableFrom!);
-            }
-            else if (!string.IsNullOrWhiteSpace(options.ExcludeReachableFrom))
-            {
-                args.Add("^" + options.ExcludeReachableFrom);
-                args.Add("HEAD");
-            }
-        }
 
         /// <summary>Synchronous wrapper for <see cref="QueryByAsync"/>.</summary>
         public IReadOnlyList<Commit> QueryBy(LogOptions? options = null) =>
@@ -240,53 +130,10 @@ namespace GitWrapper.Operations
         /// Streams commits lazily one by one using <see cref="IAsyncEnumerable{T}"/> without buffering the entire history in memory.
         /// Disposing the enumerator or cancelling <paramref name="cancellationToken"/> terminates the underlying <c>git log</c> process.
         /// </summary>
-        public async IAsyncEnumerable<Commit> StreamAsync(
+        public IAsyncEnumerable<Commit> StreamAsync(
             LogOptions? options = null,
-            [EnumeratorCancellation] CancellationToken cancellationToken = default)
-        {
-            var args = BuildLogArgs(
-                options ?? new LogOptions(),
-                formatString: LogParser.WireFormat + "%n%x00",
-                useNullDelimiter: false);
-
-            var recordBuilder = new StringBuilder();
-            var lines = _context.StreamLinesAsync(args, cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
-            await using var scope = lines.ConfigureAwait(false);
-            while (await MoveNextLogLineAsync(lines).ConfigureAwait(false))
-            {
-                var line = lines.Current;
-                if (line == "\0")
-                {
-                    var commits = LogParser.ParseWire(recordBuilder.ToString());
-                    recordBuilder.Clear();
-                    if (commits.Count == 1)
-                    {
-                        yield return commits[0];
-                    }
-                }
-                else
-                {
-                    if (recordBuilder.Length > 0)
-                    {
-                        recordBuilder.Append('\n');
-                    }
-
-                    recordBuilder.Append(line);
-                }
-            }
-        }
-
-        private static async Task<bool> MoveNextLogLineAsync(IAsyncEnumerator<string> lines)
-        {
-            try
-            {
-                return await lines.MoveNextAsync().ConfigureAwait(false);
-            }
-            catch (GitException ex) when (ex.StandardError.IndexOf("does not have any commits yet", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return false;
-            }
-        }
+            CancellationToken cancellationToken = default) =>
+            CommitLogReader.StreamAsync(_context, options, cancellationToken);
 
         /// <summary>Looks up a single commit. Missing commits and revision sets return null.</summary>
         public async Task<Commit?> LookupAsync(

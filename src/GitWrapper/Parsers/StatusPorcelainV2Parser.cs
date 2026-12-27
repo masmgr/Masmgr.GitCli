@@ -68,18 +68,12 @@ namespace GitWrapper.Parsers
                         }
                         break;
 
-                    case '?':
-                        if (includeUntracked && token.Length > 2 && token[1] == ' ')
-                        {
-                            entries.Add(new StatusEntry(token.Substring(2), FileStatus.NewInWorkdir));
-                        }
+                    case '?' when includeUntracked:
+                        AddPathEntry(entries, token, FileStatus.NewInWorkdir);
                         break;
 
                     case '!':
-                        if (token.Length > 2 && token[1] == ' ')
-                        {
-                            entries.Add(new StatusEntry(token.Substring(2), FileStatus.Ignored));
-                        }
+                        AddPathEntry(entries, token, FileStatus.Ignored);
                         break;
                 }
             }
@@ -91,6 +85,14 @@ namespace GitWrapper.Parsers
                 header.UpstreamBranchName,
                 header.AheadBy,
                 header.BehindBy);
+        }
+
+        private static void AddPathEntry(List<StatusEntry> entries, string token, FileStatus status)
+        {
+            if (token.Length > 2 && token[1] == ' ')
+            {
+                entries.Add(new StatusEntry(token.Substring(2), status));
+            }
         }
 
         private static void ParseHeader(string line, ref BranchHeader header)

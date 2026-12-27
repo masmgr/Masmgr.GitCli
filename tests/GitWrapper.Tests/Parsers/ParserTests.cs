@@ -244,6 +244,20 @@ namespace GitWrapper.Tests.Parsers
         }
 
         [Fact]
+        public void RemoteParser_SelectsExactBranchAndPreservesEmptyTrackingFields()
+        {
+            const string output = "refs/heads/main\torigin\trefs/heads/shared\nrefs/heads/new\t\t\n";
+            Assert.Equal(("refs/heads/main", "origin", "refs/heads/shared"), RemoteParser.ParseTrackingTarget(output, null));
+            Assert.Equal(("refs/heads/new", "", ""), RemoteParser.ParseTrackingTarget(output, "refs/heads/new"));
+            Assert.Null(RemoteParser.ParseTrackingTarget(output, "refs/heads/absent"));
+
+            var refs = RemoteParser.ParseReferences($"invalid\tbad\n{Sha1A}\trefs/heads/main\n");
+            var item = Assert.Single(refs);
+            Assert.Equal("refs/heads/main", item.Key);
+            Assert.Equal(Sha1A, item.Value.Sha);
+        }
+
+        [Fact]
         public void StashConfigRemoteParsers_ParseValidOutputs()
         {
             var stashOut = $"stash@{{0}}\u001f{Sha1A}\u001f2026-02-01T09:00:00+09:00\u001fWIP on main: work\0";
