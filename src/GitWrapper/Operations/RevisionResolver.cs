@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
 using GitWrapper.Models;
+using GitWrapper.Parsers;
 
 namespace GitWrapper.Operations
 {
@@ -31,7 +32,7 @@ namespace GitWrapper.Operations
             }
 
             const string prefix = "refs/heads/";
-            var name = result.StandardOutput.Trim();
+            var name = result.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators);
             return name.StartsWith(prefix, StringComparison.Ordinal) ? name.Substring(prefix.Length) : null;
         }
 
@@ -66,7 +67,7 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(symbolic, SymbolicHead);
             }
 
-            var branch = symbolic.StandardOutput.Trim();
+            var branch = symbolic.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators);
             if (!branch.StartsWith("refs/heads/", StringComparison.Ordinal))
             {
                 return false;

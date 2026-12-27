@@ -41,7 +41,7 @@ namespace GitWrapper.Parsers
                 }
 
                 var sha = line.Substring(0, tabIndex).Trim();
-                var refName = line.Substring(tabIndex + 1).Trim();
+                var refName = line.Substring(tabIndex + 1);
                 if (ObjectId.TryParse(sha, out var id) && id != null)
                 {
                     refs[refName] = id;

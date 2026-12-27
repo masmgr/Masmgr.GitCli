@@ -53,7 +53,7 @@ namespace GitWrapper.Parsers
             }
             else if (line.StartsWith("branch ", StringComparison.Ordinal))
             {
-                var fullRef = line.Substring("branch ".Length).Trim();
+                var fullRef = line.Substring("branch ".Length);
                 current.BranchName = fullRef.StartsWith("refs/heads/", StringComparison.Ordinal)
                     ? fullRef.Substring("refs/heads/".Length)
                     : fullRef;

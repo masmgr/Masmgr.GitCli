@@ -79,6 +79,10 @@ When a standalone status query sees this marker, it checks `symbolic-ref -q HEAD
 under the same read lease. The snapshot already knows the HEAD state and skips
 this extra command.
 
+Ref names can contain Unicode whitespace. Strip only the delimiters defined by
+the Git output format. For example, `symbolic-ref` terminates its result with a
+line ending, while `status --porcelain=v2 -z` terminates each header with NUL.
+
 ## Child process environment
 
 [RepositoryCommand](../src/GitWrapper/Operations/RepositoryCommand.cs) builds

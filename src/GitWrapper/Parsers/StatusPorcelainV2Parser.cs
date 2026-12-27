@@ -101,11 +101,11 @@ namespace GitWrapper.Parsers
             }
             else if (line.StartsWith("# branch.head ", StringComparison.Ordinal))
             {
-                header.BranchName = line.Substring("# branch.head ".Length).Trim();
+                header.BranchName = line.Substring("# branch.head ".Length);
             }
             else if (line.StartsWith("# branch.upstream ", StringComparison.Ordinal))
             {
-                header.UpstreamBranchName = line.Substring("# branch.upstream ".Length).Trim();
+                header.UpstreamBranchName = line.Substring("# branch.upstream ".Length);
             }
             else if (line.StartsWith("# branch.ab ", StringComparison.Ordinal))
             {

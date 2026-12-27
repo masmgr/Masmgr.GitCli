@@ -7,6 +7,14 @@ namespace GitWrapper.Tests.Parsers
 {
     public class StatusParserTests
     {
+        [Fact]
+        public void Status_OnlyRemovesTheHeaderAndRecordDelimiters()
+        {
+            var status = StatusPorcelainV2Parser.Parse("# branch.head \u3000topic\u3000\0# branch.upstream origin/topic\u3000\0");
+            Assert.Equal("\u3000topic\u3000", status.BranchName);
+            Assert.Equal("origin/topic\u3000", status.UpstreamBranchName);
+        }
+
         [Theory]
         [InlineData(40)]
         [InlineData(64)]

@@ -9,6 +9,14 @@ namespace GitWrapper.Tests.Parsers
     public class RefParserTests
     {
         [Fact]
+        public void RemoteReferences_KeepDistinctNamesEndingInUnicodeSpace()
+        {
+            var refs = RemoteParser.ParseReferences($"{Sha1A}\trefs/heads/main\r\n{Sha1B}\trefs/heads/main\u3000\r\n");
+            Assert.Equal(Sha1A, refs["refs/heads/main"].Sha);
+            Assert.Equal(Sha1B, refs["refs/heads/main\u3000"].Sha);
+        }
+
+        [Fact]
         public void TagWire_PreservesMessageAndIgnoresIncompleteRecord()
         {
             const string message = "before\u001fmiddle\u001eafter";

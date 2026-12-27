@@ -147,6 +147,10 @@ when Git prints an all-zero SHA-1 or SHA-256 ID.
 a detached HEAD. The standalone porcelain parser has no repository context
 and continues to interpret that marker as a detached HEAD.
 
+GitWrapper preserves leading and trailing Unicode whitespace in branch names,
+upstream names, remote refs and worktree branch refs. For example, a branch
+named `main` and one named `main` followed by U+3000 are distinct.
+
 `BlameLine.LineContent` preserves embedded carriage returns. LF and CRLF
 both terminate a line.
 

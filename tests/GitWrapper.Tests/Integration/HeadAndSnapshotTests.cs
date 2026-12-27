@@ -8,6 +8,30 @@ namespace GitWrapper.Tests.Integration
 {
     public class HeadAndSnapshotTests
     {
+        [Fact]
+        public async Task BranchNames_DifferingByUnicodeSpaceKeepTheirOwnTips()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var empty = new CommitOptions { AllowEmptyCommit = true };
+            var first = await repo.CommitAsync("first", options: empty);
+            const string name = "main\u3000";
+            await repo.CheckoutAsync(name, new CheckoutOptions { CreateBranch = true });
+            var current = await repo.CommitAsync("second", options: empty);
+
+            Assert.Equal(name, await repo.GetCurrentBranchNameAsync());
+            var head = await repo.GetHeadAsync();
+            Assert.True(head!.IsCurrentRepositoryHead);
+            Assert.Equal("refs/heads/" + name, head.CanonicalName);
+            Assert.Equal(current.Id, head.TipId);
+            Assert.Equal(first.Id, (await repo.Branches.GetAsync("main"))!.TipId);
+            Assert.Equal(name, (await repo.RetrieveStatusAsync()).BranchName);
+            var snapshot = await repo.GetSnapshotAsync();
+            Assert.Equal(head.CanonicalName, snapshot.Head!.CanonicalName);
+            Assert.Equal(current.Id, snapshot.Head.TipId);
+            Assert.Equal(name, Assert.Single(await repo.Worktrees.ListAsync()).BranchName);
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
