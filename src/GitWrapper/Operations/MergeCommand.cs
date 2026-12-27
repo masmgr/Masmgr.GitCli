@@ -64,7 +64,7 @@ namespace GitWrapper.Operations
 
         private async Task<MergeState> CaptureStateAsync(GitRepositoryContext locked, CancellationToken cancellationToken)
         {
-            var previousHead = await RevisionResolver.ResolveCommitAsync(locked, "HEAD", cancellationToken).ConfigureAwait(false);
+            var previousHead = await RevisionResolver.ResolveHeadTipAsync(locked, cancellationToken).ConfigureAwait(false);
             var target = mergeTarget == null ? null
                 : await RevisionResolver.ResolveCommitAsync(locked, mergeTarget, cancellationToken).ConfigureAwait(false);
 

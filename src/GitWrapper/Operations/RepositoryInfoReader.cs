@@ -74,7 +74,7 @@ namespace GitWrapper.Operations
             }
 
             // Detached HEAD fallback
-            var headCommit = await RevisionResolver.ResolveCommitAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
+            var headCommit = await RevisionResolver.ResolveHeadTipAsync(context, cancellationToken).ConfigureAwait(false);
             return headCommit == null ? null : CreateHead(null, headCommit);
         }
 

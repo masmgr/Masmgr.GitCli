@@ -143,15 +143,16 @@ namespace GitWrapper.Operations
                 return;
             }
 
-            // Check if HEAD exists; on an unborn branch, use `git rm --cached`.
+            // Keep the exact HEAD probe and the index update under one write lease.
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
-            var head = await RevisionResolver.ResolveCommitAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
+            var head = await RevisionResolver.ResolveHeadTipAsync(lease.Context, cancellationToken).ConfigureAwait(false);
 
             var args = literal ? new List<string> { "--literal-pathspecs" } : new List<string>();
             if (head != null)
             {
                 args.Add("restore");
                 args.Add("--staged");
+                args.Add("--source=" + head.Sha + "^{commit}");
             }
             else
             {

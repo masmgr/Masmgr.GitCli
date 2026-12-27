@@ -148,6 +148,13 @@ namespace GitWrapper.Operations
             return id == null ? null : await ReadCommitAsync(lease.Context, id.Sha, cancellationToken).ConfigureAwait(false);
         }
 
+        internal async Task<Commit?> GetHeadCommitAsync(CancellationToken cancellationToken)
+        {
+            using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            var tip = await RevisionResolver.ResolveHeadTipAsync(lease.Context, cancellationToken).ConfigureAwait(false);
+            return tip == null ? null : await ReadCommitAsync(lease.Context, tip.Sha + "^{commit}", cancellationToken).ConfigureAwait(false);
+        }
+
         private static async Task<Commit?> ReadCommitAsync(GitRepositoryContext context, string revision, CancellationToken cancellationToken)
         {
             var args = new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", revision, "--" };

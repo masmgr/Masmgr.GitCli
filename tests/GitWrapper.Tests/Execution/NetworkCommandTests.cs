@@ -123,7 +123,7 @@ namespace GitWrapper.Tests.Execution
             var fetched = new string('c', 40);
             recorder.Respond = request =>
             {
-                if (request.CommandName() != "rev-parse")
+                if (request.CommandName() is not ("rev-parse" or "show-ref"))
                 {
                     return null;
                 }
@@ -146,7 +146,7 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
-            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, new string('a', 40), "", TimeSpan.Zero);
+            recorder.CommandResults["show-ref"] = new GitCommandResult(0, new string('a', 40), "", TimeSpan.Zero);
             recorder.CommandResults["diff"] = new GitCommandResult(0, "a b\0line\nbreak\0", "", TimeSpan.Zero);
             var result = await recorder.CreateRepository(temp.Path).Network.PullAsync(options: new PullOptions { Rebase = rebase });
 

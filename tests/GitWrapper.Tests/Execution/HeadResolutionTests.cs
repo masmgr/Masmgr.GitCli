@@ -26,6 +26,33 @@ namespace GitWrapper.Tests.Execution
                 r => Assert.Equal(new[] { "symbolic-ref", "-q", "HEAD" }, r.Arguments));
         }
 
+        [Theory]
+        [InlineData("fatal: 'HEAD' - not a valid ref\nfatal: unrelated failure\n")]
+        [InlineData("fatal: 'main' - not a valid ref\n")]
+        public async Task GetHeadCommit_PropagatesUnexpectedRefErrors(string error)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(128, stderr: error);
+            var failure = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => recorder.CreateRepository(temp.Path).GetHeadCommitAsync());
+            Assert.Equal(error, failure.StandardError);
+            Assert.Single(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task GetHeadCommit_LooksUpTheExactTipById()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var id = new string('a', 40);
+            recorder.CommandResults["show-ref"] = new GitCommandResult(0, id + "\n", "", TimeSpan.Zero);
+
+            await recorder.CreateRepository(temp.Path).GetHeadCommitAsync();
+
+            Assert.Collection(recorder.Requests,
+                r => Assert.Equal(new[] { "show-ref", "--verify", "--hash", "HEAD" }, r.Arguments),
+                r => Assert.Contains(id + "^{commit}", r.Arguments));
+        }
+
         [Fact]
         public async Task GetInfo_PropagatesFailureOfAmbiguousHeadCheck()
         {

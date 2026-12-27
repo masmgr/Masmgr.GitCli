@@ -15,6 +15,7 @@ namespace GitWrapper.Tests.Execution
             var id = new string('a', 40);
             var recorder = new RecordingGitCommandExecutor();
             recorder.CommandResults["rev-parse"] = new GitCommandResult(0, id, "", TimeSpan.Zero);
+            recorder.CommandResults["show-ref"] = new GitCommandResult(0, id, "", TimeSpan.Zero);
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
             await repo.MergeAsync("feature");
@@ -32,7 +33,7 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
-            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, new string('a', 40), "", TimeSpan.Zero);
+            recorder.CommandResults["show-ref"] = new GitCommandResult(0, new string('a', 40), "", TimeSpan.Zero);
             recorder.CommandResults["rebase"] = new GitCommandResult(exitCode, "", exitCode == 0 ? "" : "fatal: invalid upstream", TimeSpan.Zero);
             recorder.CommandResults["diff"] = new GitCommandResult(128, "", "fatal: cannot inspect index", TimeSpan.Zero);
 
@@ -56,7 +57,7 @@ namespace GitWrapper.Tests.Execution
 
             Assert.Equal("fatal: broken index", failure.StandardError);
             Assert.Collection(recorder.Requests,
-                request => Assert.Equal("rev-parse", request.CommandName()),
+                request => Assert.Equal("show-ref", request.CommandName()),
                 request => Assert.Equal(new[] { "ls-files", "--unmerged", "-z" }, request.Arguments));
         }
 

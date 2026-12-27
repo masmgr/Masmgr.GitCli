@@ -145,6 +145,12 @@ under the same lease. If Git instead reports a non-local ref such as
 A snapshot ignores the tag's object ID in the status header when the branch
 is unborn. Malformed metadata raises `InvalidDataException`.
 
+`GetHeadCommit`, unstaging and merge state checks read the exact HEAD ID with
+`show-ref --verify --hash HEAD`. A missing HEAD counts as unborn only after
+confirming an absent local branch. Unstaging restores from the verified ID
+with a commit type check, or removes the selected index entries on an unborn
+branch. The probe and update share one exclusive lease.
+
 Once the repository is open, `GitRepositoryContext.CreateRequest` uses the same
 [RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs) for
 text, raw, binary and streaming commands. It pins the absolute `GIT_DIR` and,

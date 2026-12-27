@@ -10,7 +10,7 @@ namespace GitWrapper.Tests.Execution
     public sealed class SyncWrapperTests : IDisposable
     {
         private static readonly string Id = new string('a', 40);
-        private static readonly string[] ResolveHead = { "rev-parse", "--verify", "--quiet", "HEAD^{commit}" };
+        private static readonly string[] ResolveHead = { "show-ref", "--verify", "--hash", "HEAD" };
 
         private readonly Integration.TempDirectory _temp = new();
         private readonly RecordingGitCommandExecutor _recorder = new();
@@ -19,6 +19,7 @@ namespace GitWrapper.Tests.Execution
         public SyncWrapperTests()
         {
             _recorder.CommandResults["rev-parse"] = new GitCommandResult(0, Id, "", TimeSpan.Zero);
+            _recorder.CommandResults["show-ref"] = _recorder.CommandResults["rev-parse"];
             _repo = _recorder.CreateRepository(_temp.Path);
         }
 
@@ -48,7 +49,7 @@ namespace GitWrapper.Tests.Execution
         {
             AssertCommand(() => _repo.StageAll(), "add", "--all");
             AssertCommand(() => _repo.Stage(new[] { "a.txt" }), "--literal-pathspecs", "add", "--", "a.txt");
-            var restore = new[] { "--literal-pathspecs", "restore", "--staged", "--", "a.txt" };
+            var restore = new[] { "--literal-pathspecs", "restore", "--staged", "--source=" + Id + "^{commit}", "--", "a.txt" };
             AssertSequence(() => _repo.Unstage("a.txt"), ResolveHead, restore);
             AssertSequence(() => _repo.Unstage(new[] { "a.txt" }), ResolveHead, restore);
             AssertCommand(() => _repo.Index.Remove(new[] { "a.txt" }), "--literal-pathspecs", "rm", "--", "a.txt");
@@ -112,8 +113,9 @@ namespace GitWrapper.Tests.Execution
         {
             AssertCommand(() => _repo.Commits.QueryBy(), "log", "--format=" + LogParser.WireFormat, "-z", "--");
             _recorder.CommandResults["rev-parse"] = new GitCommandResult(0, "invalid", "", TimeSpan.Zero);
-            AssertCommand(() => Assert.Throws<InvalidDataException>(() => _repo.Commits.Lookup("HEAD")), ResolveHead);
-            AssertCommand(() => Assert.Throws<InvalidDataException>(() => _repo.Commits.ResolveId("HEAD")), ResolveHead);
+            var revision = new[] { "rev-parse", "--verify", "--quiet", "HEAD^{commit}" };
+            AssertCommand(() => Assert.Throws<InvalidDataException>(() => _repo.Commits.Lookup("HEAD")), revision);
+            AssertCommand(() => Assert.Throws<InvalidDataException>(() => _repo.Commits.ResolveId("HEAD")), revision);
         }
 
         [Fact]

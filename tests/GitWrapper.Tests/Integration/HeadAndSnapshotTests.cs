@@ -33,6 +33,7 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(detached ? "HEAD" : "refs/heads/main", snapshot.Head!.CanonicalName);
             Assert.Equal(current.Id, snapshot.Head.TipId);
             Assert.Equal(current.Id, (await repo.GetHeadAsync())!.TipId);
+            Assert.Equal(current.Id, (await repo.GetHeadCommitAsync())!.Id);
             Assert.Equal(current.Id, await repo.Commits.ResolveIdAsync("HEAD"));
         }
 
@@ -53,6 +54,7 @@ namespace GitWrapper.Tests.Integration
             Assert.Null(snapshot.Head.TipId);
             Assert.Null(snapshot.Status!.HeadCommitId);
             Assert.Null((await repo.GetHeadAsync())!.TipId);
+            Assert.Null(await repo.GetHeadCommitAsync());
         }
 
         [Fact]

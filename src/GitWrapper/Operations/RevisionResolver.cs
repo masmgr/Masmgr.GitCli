@@ -2,7 +2,9 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using GitWrapper.Exceptions;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
 
@@ -18,6 +20,7 @@ namespace GitWrapper.Operations
     internal static class RevisionResolver
     {
         private const string LocalBranchPrefix = "refs/heads/";
+        private static readonly string[] HeadTip = { "show-ref", "--verify", "--hash", "HEAD" };
         internal static readonly string[] SymbolicHead = { "symbolic-ref", "-q", "HEAD" };
 
         private static Task<GitCommandResult> QuerySymbolicHeadAsync(GitRepositoryContext context, CancellationToken token) =>
@@ -76,6 +79,25 @@ namespace GitWrapper.Operations
                 ?? throw new InvalidDataException("Git returned an invalid symbolic HEAD.");
         }
 
+        // show-ref --verify reads the exact HEAD ref without Git's revision name fallback.
+        internal static async Task<ObjectId?> ResolveHeadTipAsync(GitRepositoryContext context, CancellationToken token)
+        {
+            var result = await context.QueryAsync(HeadTip, throwOnNonZeroExitCode: false,
+                cancellationToken: token).ConfigureAwait(false);
+            if (result.IsSuccess)
+            {
+                return ParseId(result.StandardOutput);
+            }
+
+            var missing = result.IsQuietMiss ||
+                (result.ExitCode == GitException.FatalExitCode && GitDiagnostics.IsMissingHeadRef(result.StandardError));
+            if (missing && result.StandardOutput.Length == 0 && await IsUnbornHeadAsync(context, token).ConfigureAwait(false))
+            {
+                return null;
+            }
+            throw GitRepositoryContext.CreateClassifiedException(result, HeadTip);
+        }
+
         internal static async Task<ObjectId?> ResolveCommitAsync(
             GitRepositoryContext context, string revision, CancellationToken token)
         {
@@ -84,9 +106,7 @@ namespace GitWrapper.Operations
                 cancellationToken: token).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                return ObjectId.TryParse(result.StandardOutput, out var id)
-                    ? id
-                    : throw new InvalidDataException("Git returned an invalid commit ID.");
+                return ParseId(result.StandardOutput);
             }
 
             if (result.IsQuietMiss && (revision != "HEAD" || await IsUnbornHeadAsync(context, token).ConfigureAwait(false)))
@@ -95,6 +115,9 @@ namespace GitWrapper.Operations
             }
             throw GitRepositoryContext.CreateClassifiedException(result, args);
         }
+
+        private static ObjectId ParseId(string output) =>
+            ObjectId.TryParse(output, out var id) ? id! : throw new InvalidDataException("Git returned an invalid object ID.");
 
         // A quiet rev-parse miss can also mean a broken ref or a missing commit object.
         // Only a symbolic HEAD pointing to an absent local branch is unborn.

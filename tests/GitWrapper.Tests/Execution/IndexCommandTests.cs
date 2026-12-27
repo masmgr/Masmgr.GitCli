@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
 using GitWrapper.Models;
@@ -58,12 +59,13 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
-            recorder.CommandResults["rev-parse"] = new GitCommandResult(1, "", "", TimeSpan.Zero);
+            recorder.Respond = request => request.Arguments.Contains("--hash")
+                ? new GitCommandResult(128, "", "fatal: 'HEAD' - not a valid ref\n", TimeSpan.Zero) : null;
             recorder.CommandResults["symbolic-ref"] = new GitCommandResult(0, "refs/heads/main\n", "", TimeSpan.Zero);
             recorder.CommandResults["show-ref"] = new GitCommandResult(1, "", "", TimeSpan.Zero);
             await recorder.CreateRepository(temp.Path).UnstageAsync("file");
             Assert.Collection(recorder.Requests,
-                r => Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "HEAD^{commit}" }, r.Arguments),
+                r => Assert.Equal(new[] { "show-ref", "--verify", "--hash", "HEAD" }, r.Arguments),
                 r => Assert.Equal(new[] { "symbolic-ref", "-q", "HEAD" }, r.Arguments),
                 r => Assert.Equal(new[] { "show-ref", "--verify", "--quiet", "refs/heads/main" }, r.Arguments),
                 r => Assert.Equal(new[] { "--literal-pathspecs", "rm", "--cached", "-r", "--", "file" }, r.Arguments));
@@ -76,20 +78,21 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
-            recorder.CommandResults["rev-parse"] = new GitCommandResult(1, "", "", TimeSpan.Zero);
+            recorder.CommandResults["show-ref"] = new GitCommandResult(1, "", "", TimeSpan.Zero);
             recorder.CommandResults["symbolic-ref"] = new GitCommandResult(0, output, "", TimeSpan.Zero);
 
             await Assert.ThrowsAsync<InvalidDataException>(() => recorder.CreateRepository(temp.Path).UnstageAsync("file"));
 
             Assert.Collection(recorder.Requests,
-                r => Assert.Equal("rev-parse", r.CommandName()),
+                r => Assert.Equal("show-ref", r.CommandName()),
                 r => Assert.Equal("symbolic-ref", r.CommandName()));
         }
 
         [Fact]
         public async Task StageAndUnstage_PassMultipleLiteralPaths()
         {
-            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
+            var head = new string('a', 40);
+            var recorder = new RecordingGitCommandExecutor(stdout: head);
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
 
@@ -97,14 +100,16 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "a.cs", "b.cs" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
             await repo.UnstageAsync(new[] { "a.cs", "b.cs" });
-            Assert.Equal(new[] { "--literal-pathspecs", "restore", "--staged", "--", "a.cs", "b.cs" }, recorder.SingleRequest("restore").Arguments);
+            Assert.Equal(new[] { "--literal-pathspecs", "restore", "--staged", "--source=" + head + "^{commit}", "--", "a.cs", "b.cs" },
+                recorder.SingleRequest("restore").Arguments);
         }
 
         [Fact]
         public async Task StageAndUnstage_ByPathSpecPreserveGlob()
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
+            var head = new string('a', 40);
+            var recorder = new RecordingGitCommandExecutor(stdout: head);
             var repo = recorder.CreateRepository(temp.Path);
 
             Assert.Throws<ArgumentException>(() => repo.StageByPathSpec(" "));
@@ -113,7 +118,8 @@ namespace GitWrapper.Tests.Execution
             repo.StageByPathSpec("*.cs", new StageOptions { UpdateOnly = true });
             Assert.Equal(new[] { "add", "--update", "--", "*.cs" }, recorder.SingleRequest("add").Arguments);
             await repo.UnstageByPathSpecAsync("*.cs");
-            Assert.Equal(new[] { "restore", "--staged", "--", "*.cs" }, recorder.SingleRequest("restore").Arguments);
+            Assert.Equal(new[] { "restore", "--staged", "--source=" + head + "^{commit}", "--", "*.cs" },
+                recorder.SingleRequest("restore").Arguments);
         }
     }
 }

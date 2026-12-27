@@ -37,7 +37,7 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
-            var head = await RevisionResolver.ResolveCommitAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
+            var head = await RevisionResolver.ResolveHeadTipAsync(context, cancellationToken).ConfigureAwait(false);
             var status = conflicts.Count > 0
                 ? MergeStatus.Conflicts
                 : await ClassifySuccessAsync(context, before, head, cancellationToken).ConfigureAwait(false);

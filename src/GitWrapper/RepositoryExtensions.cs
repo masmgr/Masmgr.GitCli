@@ -56,7 +56,7 @@ namespace GitWrapper
 
         /// <summary>Gets the HEAD commit, or null before the first commit.</summary>
         public static Task<Commit?> GetHeadCommitAsync(this IGitRepository repo, CancellationToken cancellationToken = default) =>
-            Guard.NotNull(repo, nameof(repo)).Commits.LookupAsync("HEAD", cancellationToken);
+            Guard.NotNull(repo, nameof(repo)).Commits.GetHeadCommitAsync(cancellationToken);
 
         /// <summary>Gets the HEAD commit synchronously.</summary>
         public static Commit? GetHeadCommit(this IGitRepository repo) =>

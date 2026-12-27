@@ -36,6 +36,38 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal("edited", File.ReadAllText(sibling));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Unstage_OnUnbornBranchIgnoresATagNamedHead(bool usePathSpec)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var file = Path.Combine(temp.Path, "sample.txt");
+            File.WriteAllText(file, "old content");
+            await repo.StageAsync("sample.txt");
+            var tagged = await repo.CommitAsync("tagged");
+            await repo.ExecuteRawAsync(new[] { "update-ref", "refs/tags/HEAD", tagged.Sha });
+            await repo.ExecuteRawAsync(new[] { "symbolic-ref", "HEAD", "refs/heads/empty" });
+            await repo.ExecuteRawAsync(new[] { "read-tree", "--empty" });
+
+            File.WriteAllText(file, "new content");
+            File.WriteAllText(Path.Combine(temp.Path, "keep.cs"), "keep staged");
+            await repo.StageAllAsync();
+            if (usePathSpec)
+            {
+                await repo.UnstageByPathSpecAsync("*.txt");
+            }
+            else
+            {
+                await repo.UnstageAsync("sample.txt");
+            }
+
+            var index = await repo.ExecuteRawAsync(new[] { "ls-files", "-z" });
+            Assert.Equal("keep.cs\0", index.StandardOutput);
+            Assert.Equal("new content", File.ReadAllText(file));
+        }
+
         [Fact]
         public async Task Unstage_PreservesTrackedFileChangesAfterFirstCommit()
         {
@@ -128,6 +160,7 @@ namespace GitWrapper.Tests.Integration
         [Theory]
         [InlineData("invalid-ref-value")]
         [InlineData("1111111111111111111111111111111111111111")]
+        [InlineData("HEAD^{tree}")]
         public async Task BrokenHead_DoesNotUnstageTrackedFiles(string brokenRef)
         {
             using var temp = new TempDirectory();
@@ -142,10 +175,15 @@ namespace GitWrapper.Tests.Integration
             var before = (await repo.ExecuteRawAsync(listIndex)).StandardOutput;
             Assert.NotEmpty(before);
 
+            if (brokenRef == "HEAD^{tree}")
+            {
+                brokenRef = (await repo.ExecuteRawAsync(new[] { "rev-parse", brokenRef })).StandardOutput.Trim();
+            }
             File.WriteAllText(Path.Combine(temp.Path, ".git", "refs", "heads", "main"), brokenRef + "\n");
             await Assert.ThrowsAnyAsync<GitException>(() => repo.UnstageAsync("tracked"));
             Assert.Equal(before, (await repo.ExecuteRawAsync(listIndex)).StandardOutput);
             await Assert.ThrowsAnyAsync<GitException>(() => repo.Commits.ResolveIdAsync("HEAD"));
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.GetHeadCommitAsync());
         }
 
         [Fact]
