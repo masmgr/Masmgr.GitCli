@@ -37,28 +37,24 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task IndexOperations_UnstageCommittedRepoStatusOptionsStageOptionsAndCachedRemove()
+        public async Task Unstage_PreservesTrackedFileChangesAfterFirstCommit()
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            var sig = TempDirectory.DefaultSignature;
-
-            File.WriteAllText(Path.Combine(temp.Path, ".gitignore"), "*.log\n");
-            File.WriteAllText(Path.Combine(temp.Path, "tracked.txt"), "v1\n");
-            await repo.StageAllAsync();
-            await repo.CommitAsync("Initial", sig, sig);
-
-            // Modify tracked file, stage it, then unstage via `git restore --staged` (non-unborn HEAD path)
-            File.WriteAllText(Path.Combine(temp.Path, "tracked.txt"), "v2\n");
+            var repo = await CreateWithModifiedFileAsync(temp.Path);
             await repo.StageAsync("tracked.txt");
             Assert.Contains((await repo.RetrieveStatusAsync()).Staged, e => e.FilePath == "tracked.txt");
 
             await repo.UnstageAsync("tracked.txt");
-            var afterUnstage = await repo.RetrieveStatusAsync();
-            Assert.Empty(afterUnstage.Staged);
-            Assert.Contains(afterUnstage.Modified, e => e.FilePath == "tracked.txt");
+            var after = await repo.RetrieveStatusAsync();
+            Assert.Empty(after.Staged);
+            Assert.Contains(after.Modified, e => e.FilePath == "tracked.txt");
+        }
 
-            // StatusOptions: IncludeIgnored, IncludeUntracked=false, PathSpec
+        [Fact]
+        public async Task Status_FiltersIgnoredUntrackedAndModifiedFilesByOptionsAndPath()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithModifiedFileAsync(temp.Path);
             File.WriteAllText(Path.Combine(temp.Path, "debug.log"), "ignored\n");
             File.WriteAllText(Path.Combine(temp.Path, "untracked.txt"), "new\n");
 
@@ -69,23 +65,64 @@ namespace GitWrapper.Tests.Integration
             Assert.Empty(withoutUntracked.Untracked);
             Assert.Contains(withoutUntracked.Modified, e => e.FilePath == "tracked.txt");
 
-            var pathFiltered = await repo.RetrieveStatusAsync(new StatusOptions { PathSpec = new[] { "untracked.txt" } });
-            Assert.Single(pathFiltered.Entries);
-            Assert.Equal("untracked.txt", pathFiltered.Entries[0].FilePath);
+            var filtered = await repo.RetrieveStatusAsync(new StatusOptions { PathSpec = new[] { "untracked.txt" } });
+            Assert.Equal("untracked.txt", Assert.Single(filtered.Entries).FilePath);
+        }
 
-            // StageOptions: UpdateOnly skips untracked files
+        [Fact]
+        public async Task Stage_UpdateOnlySkipsUntrackedFiles()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithModifiedFileAsync(temp.Path);
+            File.WriteAllText(Path.Combine(temp.Path, "untracked.txt"), "new\n");
+
             await repo.StageAsync(".", new StageOptions { UpdateOnly = true });
-            var afterUpdateStage = await repo.RetrieveStatusAsync();
-            Assert.Contains(afterUpdateStage.Staged, e => e.FilePath == "tracked.txt");
-            Assert.Contains(afterUpdateStage.Untracked, e => e.FilePath == "untracked.txt");
+            var status = await repo.RetrieveStatusAsync();
+            Assert.Contains(status.Staged, e => e.FilePath == "tracked.txt");
+            Assert.Contains(status.Untracked, e => e.FilePath == "untracked.txt");
+        }
 
-            // StageOptions: IncludeIgnored (--force)
+        [Fact]
+        public async Task Stage_IncludeIgnoredAddsIgnoredFile()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithIgnoredFileAsync(temp.Path);
+
             await repo.StageAsync("debug.log", new StageOptions { IncludeIgnored = true });
             Assert.Contains((await repo.RetrieveStatusAsync()).Added, e => e.FilePath == "debug.log");
+        }
 
-            // RemoveAsync with removeFromWorkingDirectory: false (--cached) keeps file on disk
+        [Fact]
+        public async Task Remove_CachedKeepsFileOnDiskAndClearsIndexEntry()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithIgnoredFileAsync(temp.Path);
+            await repo.StageAsync("debug.log", new StageOptions { IncludeIgnored = true });
+
             await repo.Index.RemoveAsync(new[] { "debug.log" }, removeFromWorkingDirectory: false, force: true);
             Assert.True(File.Exists(Path.Combine(temp.Path, "debug.log")));
+            Assert.Empty((await repo.RetrieveStatusAsync()).AllStaged);
+        }
+
+        private static async Task<GitRepository> CreateWithModifiedFileAsync(string path)
+        {
+            var repo = await TempDirectory.CreateInitializedRepoAsync(path);
+            File.WriteAllText(Path.Combine(path, ".gitignore"), "*.log\n");
+            File.WriteAllText(Path.Combine(path, "tracked.txt"), "v1\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("Initial", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+            File.WriteAllText(Path.Combine(path, "tracked.txt"), "v2\n");
+            return repo;
+        }
+
+        private static async Task<GitRepository> CreateWithIgnoredFileAsync(string path)
+        {
+            var repo = await TempDirectory.CreateInitializedRepoAsync(path);
+            File.WriteAllText(Path.Combine(path, ".gitignore"), "*.log\n");
+            await repo.StageAsync(".gitignore");
+            await repo.CommitAsync("Ignore logs");
+            File.WriteAllText(Path.Combine(path, "debug.log"), "ignored\n");
+            return repo;
         }
 
         [Theory]

@@ -9,32 +9,33 @@ namespace GitWrapper.Tests.Integration
 {
     public class WorkingTreeStatusTests
     {
+        private const string JapanesePath = "ドキュメント/日本語ファイル.txt";
+
         [Fact]
-        public async Task WorkingTree_StageUnstageCommitLogAndJapanesePaths()
+        public async Task JapanesePath_StageAndUnstageBeforeFirstCommit()
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var repo = await CreateWithJapaneseFileAsync(temp.Path);
 
-            var jpFile = "ドキュメント/日本語ファイル.txt";
-            var fullJpPath = Path.Combine(temp.Path, jpFile);
-            Directory.CreateDirectory(Path.GetDirectoryName(fullJpPath)!);
-            File.WriteAllText(fullJpPath, "こんにちは世界\nLine 2\n");
+            var before = await repo.RetrieveStatusAsync();
+            Assert.True(before.IsDirty);
+            Assert.Contains(before.Untracked, e => e.FilePath == JapanesePath);
 
-            var statusBeforeStage = await repo.RetrieveStatusAsync();
-            Assert.True(statusBeforeStage.IsDirty);
-            Assert.Contains(statusBeforeStage.Untracked, e => e.FilePath == jpFile);
+            await repo.StageAsync(JapanesePath);
+            Assert.Contains((await repo.RetrieveStatusAsync()).Added, e => e.FilePath == JapanesePath);
 
-            await repo.StageAsync(jpFile);
-            var statusStaged = await repo.RetrieveStatusAsync();
-            Assert.Contains(statusStaged.Added, e => e.FilePath == jpFile);
+            await repo.UnstageAsync(JapanesePath);
+            var after = await repo.RetrieveStatusAsync();
+            Assert.Empty(after.AllStaged);
+            Assert.Contains(after.Untracked, e => e.FilePath == JapanesePath);
+        }
 
-            // Unstage on unborn HEAD must work via git rm --cached fallback
-            await repo.UnstageAsync(jpFile);
-            var statusUnstaged = await repo.RetrieveStatusAsync();
-            Assert.Empty(statusUnstaged.AllStaged);
-            Assert.Contains(statusUnstaged.Untracked, e => e.FilePath == jpFile);
-
-            await repo.StageAsync(jpFile);
+        [Fact]
+        public async Task Commit_PreservesJapaneseMessageAndAuthorInHistory()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithJapaneseFileAsync(temp.Path);
+            await repo.StageAsync(JapanesePath);
             var sig = TempDirectory.DefaultSignature;
             var commit = await repo.CommitAsync("初回コミット\n\n日本語の詳細メッセージ", sig, sig);
 
@@ -43,21 +44,47 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(sig.Name, commit.Author.Name);
             Assert.Equal(sig.Email, commit.Author.Email);
 
-            var commits = await repo.Commits.QueryByAsync();
-            Assert.Single(commits);
-            Assert.Equal(commit.Id, commits[0].Id);
+            var logged = Assert.Single(await repo.Commits.QueryByAsync());
+            Assert.Equal(commit.Id, logged.Id);
+            Assert.Equal(commit.Message, logged.Message);
+        }
 
-            // Empty commit should throw EmptyCommitException by default
+        [Fact]
+        public async Task Commit_RejectsEmptyChangesByDefault()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithJapaneseFileAsync(temp.Path);
+            await repo.StageAsync(JapanesePath);
+            await repo.CommitAsync("Initial");
+
             await Assert.ThrowsAsync<EmptyCommitException>(() => repo.CommitAsync("Empty"));
+        }
 
-            // Move & Remove
-            await repo.Index.MoveAsync(jpFile, "moved.txt");
+        [Fact]
+        public async Task JapanesePath_MoveAndRemoveUpdateWorkingTree()
+        {
+            using var temp = new TempDirectory();
+            var repo = await CreateWithJapaneseFileAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+            await repo.StageAsync(JapanesePath);
+            await repo.CommitAsync("Initial", sig, sig);
+
+            await repo.Index.MoveAsync(JapanesePath, "moved.txt");
             await repo.CommitAsync("Move file", sig, sig);
             Assert.True(File.Exists(Path.Combine(temp.Path, "moved.txt")));
 
             await repo.Index.RemoveAsync(new[] { "moved.txt" });
             await repo.CommitAsync("Remove file", sig, sig);
             Assert.False(File.Exists(Path.Combine(temp.Path, "moved.txt")));
+        }
+
+        private static async Task<GitRepository> CreateWithJapaneseFileAsync(string path)
+        {
+            var repo = await TempDirectory.CreateInitializedRepoAsync(path);
+            var fullPath = Path.Combine(path, JapanesePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+            File.WriteAllText(fullPath, "こんにちは世界\nLine 2\n");
+            return repo;
         }
 
         [Fact]
