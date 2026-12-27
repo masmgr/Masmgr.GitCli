@@ -28,8 +28,9 @@ namespace GitWrapper.Operations
 
         /// <summary>
         /// Reads raw bytes of a file at the specified revision (commit SHA, tag, or branch).
-        /// Returns null if the path does not exist at that revision.
+        /// Returns <see langword="null"/> if the revision or path is missing.
         /// </summary>
+        /// <exception cref="InvalidDataException">A requested path identifies a directory instead of a blob.</exception>
         public Task<byte[]?> ReadFileBytesAsync(
             string revisionSpec,
             string filePath,
@@ -43,8 +44,9 @@ namespace GitWrapper.Operations
         /// <summary>
         /// Streams raw bytes of a file at the specified revision directly into <paramref name="destination"/>
         /// without buffering the entire file in memory.
-        /// Returns <see langword="true"/> if the file existed and was copied; <see langword="false"/> if not found.
+        /// Returns <see langword="true"/> on success or <see langword="false"/> if the revision or path is missing.
         /// </summary>
+        /// <exception cref="InvalidDataException">A requested path identifies a directory instead of a blob.</exception>
         public Task<bool> CopyFileToStreamAsync(
             string revisionSpec,
             string filePath,
@@ -59,8 +61,9 @@ namespace GitWrapper.Operations
         /// <summary>
         /// Reads text content of a file at the specified revision using UTF-8 (or the supplied encoding).
         /// Byte order marks (BOM) are automatically detected and stripped.
-        /// Returns <see langword="null"/> if the path does not exist at that revision.
+        /// Returns <see langword="null"/> if the revision or path is missing.
         /// </summary>
+        /// <exception cref="InvalidDataException">A requested path identifies a directory instead of a blob.</exception>
         public Task<string?> ReadFileTextAsync(
             string revisionSpec,
             string filePath,
@@ -74,8 +77,9 @@ namespace GitWrapper.Operations
 
         /// <summary>
         /// Reads raw bytes of multiple files at the specified revision using <c>git cat-file --batch</c>. Paths with line breaks are read individually.
-        /// Missing files are mapped to null.
+        /// A missing revision or path produces a null value for each affected entry.
         /// </summary>
+        /// <exception cref="InvalidDataException">A requested path identifies a directory instead of a blob.</exception>
         public Task<IReadOnlyDictionary<string, byte[]?>> ReadFilesBatchAsync(
             string revisionSpec,
             IEnumerable<string> filePaths,

@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using GitWrapper.Exceptions;
 using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
@@ -32,12 +33,8 @@ namespace GitWrapper.Operations
 
             if (!result.IsSuccess)
             {
-                if (IsMissingObjectError(result.StandardError))
-                {
-                    return null;
-                }
-
-                throw GitRepositoryContext.CreateClassifiedException(result, args);
+                EnsureMissingOrThrow(GitRepositoryContext.CreateClassifiedException(result, args));
+                return null;
             }
 
             budget.Reserve(result.StandardOutput.LongLength);
@@ -100,12 +97,8 @@ namespace GitWrapper.Operations
 
             if (!result.IsSuccess)
             {
-                if (IsMissingObjectError(result.StandardError))
-                {
-                    return false;
-                }
-
-                throw GitRepositoryContext.CreateClassifiedException(result, args);
+                EnsureMissingOrThrow(GitRepositoryContext.CreateClassifiedException(result, args));
+                return false;
             }
 
             return true;
@@ -157,11 +150,28 @@ namespace GitWrapper.Operations
 #endif
         }
 
-        private static bool IsMissingObjectError(string stderr)
+        // Direct cat-file blob reads have no structured "missing" record. Accept only
+        // Git's lookup diagnostics and keep all other failures visible to the caller.
+        private static void EnsureMissingOrThrow(GitException error)
         {
-            return stderr.IndexOf("Not a valid object name", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   stderr.IndexOf("does not exist in", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   stderr.IndexOf("exists on disk, but not in", StringComparison.OrdinalIgnoreCase) >= 0;
+            var message = error.StandardError.TrimEnd(ParserPrimitives.LineSeparators);
+            if (error.ExitCode == GitException.FatalExitCode)
+            {
+                if (message.StartsWith("fatal: invalid object name '", StringComparison.OrdinalIgnoreCase) ||
+                    message.StartsWith("fatal: Not a valid object name ", StringComparison.OrdinalIgnoreCase) ||
+                    (message.StartsWith("fatal: path '", StringComparison.Ordinal) &&
+                     (message.IndexOf(" does not exist in ", StringComparison.Ordinal) >= 0 ||
+                      message.IndexOf(" exists on disk, but not in ", StringComparison.Ordinal) >= 0)))
+                {
+                    return;
+                }
+                if (message.StartsWith("fatal: git cat-file ", StringComparison.Ordinal) &&
+                    message.EndsWith(": bad file", StringComparison.Ordinal))
+                {
+                    throw new InvalidDataException("Expected a blob in git cat-file output.", error);
+                }
+            }
+            throw error;
         }
     }
 }

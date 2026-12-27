@@ -13,6 +13,39 @@ namespace GitWrapper.Tests.Integration
 {
     public class BlobTests
     {
+        [Theory]
+        [InlineData("unknown-revision", "dir/file")]
+        [InlineData("HEAD", "missing")]
+        public async Task MissingFileOrRevision_IsAbsentAcrossReadModes(string revision, string path)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await repo.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
+            var objects = repo.Objects;
+            Assert.Null(await objects.ReadFileBytesAsync(revision, path));
+            Assert.Null(await objects.ReadFileTextAsync(revision, path));
+            Assert.Null((await objects.ReadFilesBatchAsync(revision, new[] { path }))[path]);
+            using var destination = new MemoryStream();
+            Assert.False(await objects.CopyFileToStreamAsync(revision, path, destination));
+            Assert.Equal(0, destination.Length);
+        }
+
+        [Fact]
+        public async Task DirectoryRead_RejectsNonBlobsAcrossReadModes()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var directory = Directory.CreateDirectory(Path.Combine(temp.Path, "dir"));
+            File.WriteAllText(Path.Combine(directory.FullName, "file"), "contents");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("base");
+            var objects = repo.Objects;
+            await Assert.ThrowsAsync<InvalidDataException>(() => objects.ReadFileBytesAsync("HEAD", "dir"));
+            await Assert.ThrowsAsync<InvalidDataException>(() => objects.ReadFileTextAsync("HEAD", "dir"));
+            await Assert.ThrowsAsync<InvalidDataException>(() => objects.ReadFilesBatchAsync("HEAD", new[] { "dir" }));
+            await Assert.ThrowsAsync<InvalidDataException>(() => objects.CopyFileToStreamAsync("HEAD", "dir", Stream.Null));
+        }
+
         [Fact]
         public async Task BufferedReads_EnforceByteLimitsAndReleaseLocksAfterFailure()
         {
