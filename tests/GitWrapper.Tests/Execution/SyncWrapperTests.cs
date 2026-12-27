@@ -59,7 +59,9 @@ namespace GitWrapper.Tests.Execution
         {
             AssertCommand(() => _repo.Checkout("main"), "checkout", "main", "--");
             AssertCommand(() => _repo.CheckoutPaths("HEAD", new[] { "a.txt" }), "--literal-pathspecs", "checkout", "HEAD", "--", "a.txt");
-            AssertCommand(() => _repo.Reset(ResetMode.Soft, "HEAD"), "reset", "--soft", "HEAD");
+            AssertCommand(() => _repo.Reset(ResetMode.Soft, "HEAD"), "reset", "--soft", "HEAD", "--");
+            AssertCommand(() => _repo.Reset(ResetMode.Mixed, "topic"), "reset", "--mixed", "topic", "--");
+            AssertCommand(() => _repo.Reset(ResetMode.Hard, "HEAD~"), "reset", "--hard", "HEAD~", "--");
             AssertCommand(() => _repo.Reset(ResetMode.Mixed, null), "reset", "--mixed");
             AssertCommand(() => _repo.ExecuteRaw(new[] { "status" }), "status");
             AssertCommand(() => _repo.Blame("a.txt"), "blame", "--line-porcelain", "--", "a.txt");

@@ -114,6 +114,8 @@ Empty and whitespace-only targets now raise `ArgumentException` before Git runs.
 For example, `Reset(ResetMode.Hard, " ")` can no longer discard changes by
 falling back to HEAD. The same validation applies to optional filters, archive
 prefixes, merge and stash messages, and pruning expiration values.
+An explicit `Reset` revision must resolve even when a file has the same name.
+Use `Unstage` to remove a file from the index without resetting HEAD.
 
 | Option | Null or omitted | Empty collection |
 | --- | --- | --- |

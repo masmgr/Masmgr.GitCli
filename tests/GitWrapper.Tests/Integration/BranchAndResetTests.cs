@@ -10,6 +10,30 @@ namespace GitWrapper.Tests.Integration
     public class BranchAndResetTests
     {
         [Fact]
+        public async Task MixedReset_UnknownRevisionCannotUnstageASameNamedFile()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var file = Path.Combine(temp.Path, "topic");
+            File.WriteAllText(file, "base");
+            await repo.StageAsync("topic");
+            var initial = await repo.CommitAsync("base");
+            File.WriteAllText(file, "staged");
+            await repo.StageAsync("topic");
+            File.WriteAllText(file, "working");
+
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.ResetAsync(ResetMode.Mixed, "topic"));
+            Assert.Equal(initial.Id, await repo.Commits.ResolveIdAsync("HEAD"));
+            Assert.Equal("staged", (await repo.ExecuteRawAsync(new[] { "show", ":topic" })).StandardOutput);
+            Assert.Equal("working", File.ReadAllText(file));
+
+            await repo.Branches.AddAsync("topic");
+            await repo.ResetAsync(ResetMode.Mixed, "topic");
+            Assert.Empty((await repo.RetrieveStatusAsync()).AllStaged);
+            Assert.Equal("working", File.ReadAllText(file));
+        }
+
+        [Fact]
         public async Task HardReset_BlankTargetPreservesStagedAndUnstagedChanges()
         {
             using var temp = new TempDirectory();

@@ -273,6 +273,8 @@ namespace GitWrapper.Operations
             if (committish != null)
             {
                 args.Add(Guard.Operand(committish, nameof(committish)));
+                // An unknown revision must never become a path to unstage.
+                args.Add("--");
             }
 
             return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
