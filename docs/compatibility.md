@@ -1,0 +1,142 @@
+# Compatibility
+
+GitWrapper delegates to an installed Git CLI. Migrating an application requires
+changes to its API calls and deployment. The comparison baseline is LibGit2Sharp
+0.30.0. The [repository tests](../tests/GitWrapper.CompatibilityTests/RepositoryCompatibilityTests.cs)
+and [consumer workflows](../tests/GitWrapper.CompatibilityTests/ConsumerWorkflowTests.cs)
+compare both libraries on shared temporary repositories.
+
+## Runtime and Git versions
+
+| Consumer | Library asset | Verification |
+| --- | --- | --- |
+| .NET 10 | net10.0 | Tests and samples |
+| .NET Framework 4.8 on Windows | netstandard2.0 | Tests and samples |
+| Other .NET Standard 2.0 consumers | netstandard2.0 | No dedicated runtime suite |
+
+Core commands require Git 2.23+. Changed-path commit graphs require 2.27,
+initial branch selection 2.28, automatic maintenance 2.30 and geometric repacks
+2.31. Use Git 2.31+ for the full test suite. See [installation](installation.md).
+
+## Behavioral coverage
+
+| Area | Comparison | Migration considerations |
+| --- | --- | --- |
+| Opening and HEAD | Root, nested path, unborn and detached HEAD | Opt into ancestor discovery. A snapshot has null status for a bare repository. |
+| Status and staging | Combined flags, missing and ignored files, renames, conflict paths, wildcard staging | Use explicit pathspec helpers for patterns. A single path filter can hide rename pairs. |
+| History and identity | Signature, offset, subject, message endings and bounded linear history | Equal commit timestamps can produce a different order and a different subset under a limit. Compare by ID when order is incidental. |
+| Tags and objects | Annotated tag, binary, empty and missing blobs, batch reads at a pinned revision | GitWrapper peels commit tags. LibGit2Sharp may need `^{commit}`. A missing blob returns null. |
+| Remotes | Advertised refs, local push, tracking and pull with different branch names | Tests use local remotes. Live HTTPS and SSH authentication depends on the host environment. |
+| Advanced operations | API mapping only for maintenance, worktrees, submodules and archives | No claim of equivalent LibGit2Sharp behavior. Test relevant workflows against your Git versions. |
+
+## LibGit2Sharp migration mapping
+
+Start with the [migration guide](libgit2sharp-migration.md) for behavior differences
+and paired examples covering discovery, history, commits and reading file content.
+Use the table below to locate individual operations.
+
+| LibGit2Sharp | GitWrapper (Async / Sync) |
+| :--- | :--- |
+| `Repository.Init(path)` | `GitRepository.InitAsync(path)` / `Init(path)` |
+| `Repository.Clone(url, path, opts)` | `GitRepository.CloneAsync(url, path, opts)` / `Clone(...)` |
+| `Repository.Discover(path)` | `GitRepository.DiscoverAsync(path)` / `Discover(path)` |
+| `Repository.IsValid(path)` | `GitRepository.IsValidAsync(path)` / `IsValid(path)` |
+| `repo.Head.FriendlyName` / `repo.Head.Tip` | `repo.GetCurrentBranchName()` / `repo.GetHeadCommit()` |
+| `repo.Lookup<Commit>(rev)` / `repo.Commits.Take(n)` | `repo.LookupCommit(rev)` / `repo.Commits.GetRecent(n)` |
+| `repo.Config.BuildSignature(when)` | `repo.Config.BuildSignature(when)` / `repo.GetDefaultSignature()` for the current time |
+| `repo.RetrieveStatus(opts)` | `repo.RetrieveStatusAsync(opts)` / `RetrieveStatus(opts)` |
+| `repo.RetrieveStatus(path)` | `repo.GetFileStatus(path)` for one literal file |
+| `Commands.Stage(repo, "*.cs")` | `repo.StageByPathSpec("*.cs")` |
+| `repo.Network.Push(repo.Head)` | `repo.Network.PushCurrentBranch()` for a tracked branch |
+| `Commands.Stage` / `Unstage` / `Remove` / `Move` | `repo.StageAsync` / `UnstageAsync` / `Index.RemoveAsync` / `Index.MoveAsync` |
+| `repo.Commit(msg, author, committer)` | `repo.CommitAsync(msg, author, committer, opts)` |
+| `repo.Commits.QueryBy(filter)` / `Lookup` | `repo.Commits.QueryByAsync(opts)` / `StreamAsync(opts)` / `LookupAsync(rev)` / `ResolveIdAsync(rev)` |
+| `repo.Branches` / `CreateBranch` | `repo.Branches.ListAsync()` / `AddAsync()` / `RenameAsync()` / `RemoveAsync()` / `SetUpstreamAsync()` |
+| `Commands.Checkout` | `repo.CheckoutAsync(...)` / `CheckoutPathsAsync(...)` |
+| `repo.Diff.Compare<Patch>(...)` | `repo.Diff.CompareAsync(...)` / `CompareFileChangesAsync(...)` / `CompareFileNamesAsync(...)` / `ComparePatchAsync(...)` |
+| `repo.Merge(...)` / `repo.Reset(...)` | `repo.MergeAsync(...)` / `AbortMergeAsync()` / `ResetAsync(...)` |
+| `repo.Tags` / `ApplyTag` | `repo.Tags.ListAsync()` / `GetAsync()` / `AddAsync()` / `AddAnnotatedAsync()` / `RemoveAsync()` |
+| `repo.Stashes` | `repo.Stashes.ListAsync()` / `AddAsync()` / `ApplyAsync()` / `PopAsync()` / `RemoveAsync()` / `ClearAsync()` |
+| `repo.Network.Remotes` / `Fetch` / `Pull` / `Push` | `repo.Remotes.*` / `repo.Network.FetchAsync()` / `PullAsync()` / `PushAsync()` / `ListReferencesAsync()` |
+| `repo.Config` | `repo.Config.GetAsync()` / `SetAsync()` / `UnsetAsync()` / `ListAsync()` |
+| `commit[path].Target as Blob` | `repo.Objects.ReadFileBytesAsync()` / `CopyFileToStreamAsync()` / `ReadFileTextAsync()` / `ReadFilesBatchAsync()` / `ListTreeAsync()` / `ExportArchiveAsync()` |
+| `repo.Blame(...)` / `CherryPick` / `Revert` / `Rebase` | `repo.BlameAsync()` / `CherryPickAsync()` / `RevertAsync()` / `RebaseAsync()` (with `Abort*` / `Continue*`) |
+| `repo.Submodules` / `repo.Worktrees` | `repo.Submodules.ListAsync()` / `UpdateAsync()` / `SyncAsync()`, `repo.Worktrees.ListAsync()` / `AddAsync()` / `RemoveAsync()` / `PruneAsync()` |
+| *(CLI Maintenance)* | `repo.Maintenance.CountObjectsAsync()` / `GcAsync()` / `PruneAsync()` / `RepackAsync()` / `FsckAsync()` / `CleanAsync()` / `WriteCommitGraphAsync()` |
+
+### Choosing a repository path
+
+| Method | Behavior |
+| :--- | :--- |
+| `IsValid(path)` | Checks the specified worktree root, Git directory or bare repository. A nested source directory returns `false`. |
+| `IsInsideRepository(path)` | Searches from an existing file or directory, including parent directories. Use this to retain the former `IsValid` behavior. |
+| `Discover(path)` | Returns the Git administration directory or `null`. You can pass the result to `new GitRepository(gitDir)` for a regular repository, linked worktree or bare repository. |
+| `OpenFrom(path)` | Finds and opens the enclosing repository from a file or directory. Throws `RepositoryNotFoundException` if no repository is found. |
+| `TryOpenFrom(path, out var repo)` | Returns false for a missing path or repository. `TryOpenFromAsync(path)` returns null in these cases. |
+
+Each method has an async counterpart. **The constructor now validates the exact directory.**
+`new GitRepository(subdirectory)` throws `RepositoryNotFoundException` instead of opening
+the parent repository. A missing directory throws `DirectoryNotFoundException`.
+Use `GitRepository.OpenFrom(subdirectory)` when you intend to work on the enclosing
+repository. This matters for operations such as `StageAll()` that affect the whole worktree.
+Discovery and validation propagate Git failures such as malformed configuration.
+Pass root-relative paths to file operations. This also affects relative arguments to `ExecuteRaw`.
+For a bare repository, `WorkingDirectory` is the bare repository directory and worktree operations remain unavailable.
+
+### Migrating status and commit handling
+
+| Previously in GitWrapper | Current behavior |
+| --- | --- |
+| `status.Staged` included every indexed change. | `Staged` contains staged modifications to existing files. Use `AllStaged` for additions, modifications, deletions, renames and type changes together. |
+| `RetrieveStatus()` omitted ignored entries. | Use `new StatusOptions { IncludeIgnored = false }` to retain the former behavior. |
+| `Commit.Message` discarded trailing line breaks. | It preserves trailing newlines, including a missing final newline. Use `MessageShort` for a subject line. |
+| A range could return a single commit from `LookupCommit`. | Use `repo.Commits.GetRange("v1", "v2")` for ranges. Single-commit lookups and ID resolution return null for `v1..v2`. |
+
+```csharp
+var status = await repo.RetrieveStatusAsync();
+foreach (var entry in status.AllStaged)
+{
+    Console.WriteLine($"{entry.State} {entry.FilePath}");
+}
+```
+
+### Handling missing commits and failures
+
+`repo.Commits.Lookup(revision)` and `repo.Commits.ResolveId(revision)` return `null` for a missing commit, including an unborn HEAD.
+Lookup resolves one commit ID before reading its details. Use `ResolveId` alone if
+you only need the ID, or a history query to load many commits at once.
+Git command failures such as running outside a repository now propagate as `GitException` subclasses.
+Catch `RepositoryNotFoundException` separately when the application can prompt for another directory.
+
+### Handling merge results
+
+```csharp
+var result = await repo.MergeAsync("feature", options: new MergeOptions { Squash = true });
+if (result.HasConflicts)
+{
+    Console.WriteLine(string.Join(Environment.NewLine, result.ConflictedFiles));
+}
+else if (result.RequiresCommit)
+{
+    Console.WriteLine("Review the staged changes before committing.");
+}
+else
+{
+    Console.WriteLine($"{result.Status}: {result.PreviousHeadId} -> {result.ResultingHeadId}");
+}
+```
+
+Update switches over `MergeStatus` to handle three additional outcomes:
+
+| Status | Meaning |
+| :--- | :--- |
+| `PendingCommit` | A squash, a merge stopped before committing, or a no-commit cherry-pick or revert left work to commit. |
+| `Committed` | A cherry-pick or revert created a commit. |
+| `Rebased` | A rebase changed HEAD. |
+
+A fast-forward can still advance HEAD with `CommitOnSuccess = false`. Set
+`FastForwardStrategy = FastForwardStrategy.NoFastForward` to stop before creating a merge commit.
+`CommitId` remains the resulting HEAD on success, including the unchanged HEAD for a pending commit.
+On conflicts, `CommitId` is null and `ResultingHeadId` reports HEAD at the stop point when available.
+
+For remote selection and tracking behavior see [authentication and remote operations](authentication.md).

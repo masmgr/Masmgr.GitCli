@@ -6,6 +6,12 @@
     <AssemblyName>GitWrapper</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Authors>Masaki Ikeda</Authors>
+    <Copyright>Copyright (c) 2026 Masaki Ikeda</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageTags>git;git-cli;libgit2sharp;repository;version-control;dotnet</PackageTags>
+    <RepositoryType>git</RepositoryType>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -16,7 +22,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../docs/package/README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Remove="icon.png" />
+    <None Include="icon.png" Pack="true" PackagePath="/" />
     <PackageReference Include="CliWrap" Version="3.12.0" />
     <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" Condition="'$(TargetFramework)' == 'netstandard2.0'" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0">

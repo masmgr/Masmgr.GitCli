@@ -1,6 +1,6 @@
 # Migrating from LibGit2Sharp
 
-Start with the [installation and Git probe](../README.md#installation). Run the probe
+Start with the [installation and Git probe](installation.md). Run the probe
 under the same account as the application. This matters for services, build agents
 and desktop applications launched before a PATH change.
 
@@ -22,7 +22,7 @@ such as `using Legacy = LibGit2Sharp;` to disambiguate model names.
 | References | Code often navigates from `Head` to `Tip` and `Parents`. | `Branch.TipId` and `Commit.Parents` contain IDs. Fetch details explicitly. A branch argument uses the current ref. A commit or ID pins a revision. |
 | History | LINQ can limit an enumeration. | `QueryBy()` materializes the result. Use `GetRecent(n)`, `LogOptions.MaxCount` or `StreamAsync()` to bound work or memory. |
 | Identity and hooks | Applications commonly supply explicit signatures and credentials. | Git reads configuration for the process account. Check commit signing, filters, hooks and credential helpers in the deployment environment. A hook can reject a commit. |
-| Authentication | Remote callbacks can supply credentials. | Set operation credentials or `GitRepositoryOptions.DefaultCredentials`. Terminal prompts are disabled. See [authentication examples](../README.md#authentication). |
+| Authentication | Remote callbacks can supply credentials. | Set operation credentials or `GitRepositoryOptions.DefaultCredentials`. Terminal prompts are disabled. See [authentication examples](authentication.md). |
 | UI responsiveness | Existing handlers may be synchronous. | Sync methods block the calling thread. Prefer async calls with cancellation for UI work, network transfers and large histories. |
 
 ## 1. Show the current branch and recent commits
@@ -158,12 +158,12 @@ process launches. For a report without file contents, see the
 Use `repo.Network.Pull()` for the configured upstream. To select a different branch,
 pass the remote too, for example `repo.Network.Pull("origin", "topic")`.
 A branch without a remote throws before the fetch starts. See the
-[network option rules](../README.md#selecting-a-remote-and-branch) for validation details.
+[network option rules](authentication.md#selecting-a-remote-and-branch) for validation details.
 
 ## Verify the migration
 
 1. Compare the selected repository root, branch name and HEAD ID in both implementations.
 2. Check missing refs, an initial branch, detached HEAD, and any linked worktrees your application uses.
 3. Compare status and staged changes before enabling writes. Test hooks and authentication in a disposable clone.
-4. Check [merge outcomes](../README.md#handling-merge-results) before treating a successful command as a new commit. Handle cancellation independently from Git failures.
+4. Check [merge outcomes](compatibility.md#handling-merge-results) before treating a successful command as a new commit. Handle cancellation independently from Git failures.
 5. Remove the application's LibGit2Sharp dependency once its remaining call sites have migrated.

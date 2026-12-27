@@ -1,0 +1,117 @@
+# Performance
+
+Each Git command starts a process. Async calls keep the caller responsive.
+To reduce total work, start with the amount of data the caller needs.
+
+| Task | Preferred API | Cost to consider |
+| --- | --- | --- |
+| Refresh a worktree view | `GetSnapshotAsync` | Four commands for a normal committed worktree. Each refresh reads current data. |
+| Show only branch name | `GetCurrentBranchNameAsync` | One symbolic-ref query. Detached HEAD returns null. |
+| Inspect a list of changes | `RetrieveStatusAsync` | One status call. Disable ignored entries if they are unnecessary. Inspecting clean paths individually may take two commands per file. |
+| List recent subjects | `QuerySummariesAsync(new LogOptions { MaxCount = 50 })` | Limits work in Git and skips full bodies. Use `StreamAsync` to consume large histories incrementally. |
+| Resolve a revision | `ResolveIdAsync` | Use the resulting ID to pin later reads. A successful full lookup also reads the commit. |
+| Compare file names | `CompareFileNamesAsync` | Skip rename detection only if additions and deletions are sufficient. |
+| Read many files | `ReadFilesBatchAsync` | One batch process. Split large sets to bound the total bytes retained. |
+| Copy one large file | `CopyFileToStreamAsync` | Streams bytes to the destination. Check its Boolean result. |
+
+For a [command tracing example](quick-start.md#opening-a-project-and-refreshing-a-view),
+measure after opening the repository. Record command counts and elapsed times on
+representative repositories. Keep trace output private as it can include local paths.
+
+## Fast Tag/Commit Diff & Batch File Content Retrieval
+
+```csharp
+using GitWrapper.Options;
+
+// 1. Get only added/modified file names between two tags without rename detection overhead
+var changedFiles = await repo.Diff.CompareFileNamesAsync("v1.0", "v2.0", new DiffOptions
+{
+    RenameDetection = RenameDetectionMode.Disabled,
+    ChangeKinds = DiffFilter.Added | DiffFilter.Modified
+});
+
+// 2. Read raw bytes of all changed files at v2.0 in a single `git cat-file --batch` process
+var fileContents = await repo.Objects.ReadFilesBatchAsync("v2.0", changedFiles);
+foreach (var kvp in fileContents)
+{
+    if (kvp.Value != null)
+    {
+        Console.WriteLine($"{kvp.Key}: {kvp.Value.Length} bytes");
+    }
+}
+```
+
+`ChangeKinds` accepts combinations of `DiffFilter` flags. The default `DiffFilter.None`
+leaves all change types visible. For raw Git syntax such as lowercase exclusions,
+use `new DiffOptions { DiffFilter = "d" }`. Combining a raw filter with nonzero flags
+throws `ArgumentException`.
+
+## Raw diffs and blob IDs
+
+For regular files, use a raw diff and a single batch process to read changed content.
+Keep the entries when multiple paths may reference the same blob.
+
+```csharp
+using System.Linq;
+using GitWrapper.Options;
+
+var changes = await repo.Diff.CompareRawAsync("v1.0", "v2.0", new DiffOptions
+{
+    RenameDetection = RenameDetectionMode.Disabled,
+    DiffFilter = "AM"
+});
+var ids = changes.Where(c => c.NewObjectId != null).Select(c => c.NewObjectId!);
+await repo.Objects.ProcessBlobsAsync(ids, async (id, stream, token) =>
+{
+    if (stream != null)
+    {
+        await stream.CopyToAsync(destination, 32768, token);
+    }
+});
+```
+
+The example concatenates the bytes into a caller-provided `destination` stream.
+Raw diffs leave line counts and binary detection unset. An absent side or an
+unhashed working-tree file has a null ID. Gitlinks refer to commits. Only
+pass blob IDs to the read APIs. A present non-blob or mismatched ID fails the batch.
+
+| API | Payload lifetime |
+| --- | --- |
+| `ReadBlobsBatchAsync` | The dictionary retains all byte arrays. |
+| `StreamBlobsAsync` | Each iteration yields a key and one independent byte array. |
+| `ProcessBlobsAsync` | The read-only stream expires when the callback completes. Unread bytes are skipped. |
+
+Each distinct ID is requested once, in first-seen order. Missing objects yield
+null and empty blobs yield zero bytes. The synchronous versions omit `Async`.
+The default executor streams directly from Git. Custom executors fall back to
+`ExecuteBinaryAsync` and buffer stdout. Timeouts include callback and iteration
+time. Observe the callback token and await all reads before returning. An
+exception stops processing, and earlier callbacks may already have run.
+Prefer a 64-bit host for large batches. On .NET Framework console hosts with
+a UTF-8 BOM on redirected stdin, set `Console.InputEncoding = new System.Text.UTF8Encoding(false)`
+at application startup to keep the first Git request intact.
+
+Use `repo.Commits.QuerySummariesAsync(new LogOptions { MaxCount = 500 })`
+to fetch only IDs, subjects, author names and dates. Load details on demand
+with `repo.Commits.LookupAsync(summary.Id.Sha)`.
+
+## Benchmarks
+
+Run from the repository root. The arguments select the number of files and
+commits. Use `net10.0` for the modern runtime.
+
+```powershell
+dotnet run -c Release -f net48 --project benchmarks/GitWrapper.Benchmarks -- 1000 1000
+dotnet run -c Release -f net48 --project benchmarks/GitWrapper.Benchmarks -- 5000 50000
+```
+
+The harness imports a temporary repository with distinct eight-byte files and
+renames every file in the last commit. It checks counts and byte totals, warms
+each scenario once and reports one timed run. Repeat runs on representative
+data before drawing conclusions. A relative elapsed time of 100 equals the
+corresponding LibGit2Sharp baseline. Command counts cover top-level Git calls.
+
+Where Windows job accounting is available, CPU time and I/O byte deltas include
+child processes. I/O includes pipes and cached operations, so use disk tracing
+for physical disk traffic. Job peak committed memory is cumulative across the
+run. It cannot isolate an individual scenario's peak.
