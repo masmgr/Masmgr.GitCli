@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  GIT_TERMINAL_PROMPT: "0"
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            targets: .NET 10 and .NET Framework 4.8
+            test_args: ""
+          - os: ubuntu-latest
+            targets: .NET 10
+            test_args: --framework net10.0
+    name: ${{ matrix.os }} / ${{ matrix.targets }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Restore
+        run: dotnet restore Masmgr.GitCli.sln
+
+      - name: Check formatting
+        if: runner.os == 'Windows'
+        run: dotnet format Masmgr.GitCli.sln --no-restore --verify-no-changes
+
+      - name: Build
+        run: dotnet build Masmgr.GitCli.sln -c Release --no-restore -p:ContinuousIntegrationBuild=true
+
+      - name: Test
+        run: >-
+          dotnet test Masmgr.GitCli.sln -c Release --no-build ${{ matrix.test_args }}
+          --logger trx --results-directory TestResults
+
+      - name: Save test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ runner.os }}
+          path: TestResults/*.trx
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Verify NuGet packaging
+        if: runner.os == 'Windows'
+        run: dotnet pack src/Masmgr.GitCli/Masmgr.GitCli.csproj -c Release --no-build -p:ContinuousIntegrationBuild=true

@@ -1,5 +1,7 @@
 # Masmgr.GitCli
 
+[![CI](https://github.com/masmgr/Masmgr.GitCli/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/masmgr/Masmgr.GitCli/actions/workflows/ci.yml)
+
 Masmgr.GitCli lets C# applications use the installed Git CLI through synchronous and
 asynchronous APIs. It targets .NET 10 and .NET Standard 2.0, with tests on .NET 10
 and .NET Framework 4.8. It uses [CliWrap](https://github.com/Tyrrrz/CliWrap)
