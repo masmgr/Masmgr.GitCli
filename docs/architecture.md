@@ -86,6 +86,10 @@ When the index was clear, a follow-up diff identifies any newly conflicted paths
 ## Incremental history
 
 `QueryByAsync` and `StreamAsync` use the same NUL-separated fields from `git log -z`.
+Each full record has ten NUL-terminated fields. Each summary has four.
+Custom executors must keep the final NUL even for empty fields. A partial
+record raises `InvalidDataException` on buffered reads or at the end of
+enumeration. The public `LogParser.Parse` still accepts its original format.
 For streamed history, the executor writes raw output to `CommitRecordStream` via
 `ExecuteToStreamAsync`. Custom executors must preserve all bytes, including NUL,
 CR and LF. Splitting stdout into lines loses the original message endings.

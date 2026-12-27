@@ -82,7 +82,7 @@ namespace GitWrapper.Parsers
         {
             if (_index != 0 || _field.Length != 0)
             {
-                throw new InvalidDataException("Truncated git log record.");
+                throw LogParser.TruncatedRecord();
             }
         }
 

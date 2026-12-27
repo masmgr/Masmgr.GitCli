@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using GitWrapper.Models;
 
 namespace GitWrapper.Parsers
@@ -20,11 +21,12 @@ namespace GitWrapper.Parsers
         {
             var summaries = new List<CommitSummary>();
             int offset = 0;
-            while (ParserPrimitives.TryReadField(output, ref offset, out var sha) &&
-                   ParserPrimitives.TryReadField(output, ref offset, out var subject) &&
-                   ParserPrimitives.TryReadField(output, ref offset, out var author) &&
-                   ParserPrimitives.TryReadField(output, ref offset, out var date))
+            while (offset < output.Length)
             {
+                var sha = ReadField(output, ref offset);
+                var subject = ReadField(output, ref offset);
+                var author = ReadField(output, ref offset);
+                var date = ReadField(output, ref offset);
                 if (ObjectId.TryParse(sha, out var id))
                 {
                     summaries.Add(new CommitSummary(id!, subject, author, ParserPrimitives.ParseIsoDateOrDefault(date)));
@@ -37,13 +39,15 @@ namespace GitWrapper.Parsers
 
         internal static IReadOnlyList<Commit> ParseWire(string output)
         {
-            // Git emits ten NUL-separated fields per commit, including empty fields.
-            var tokens = output.Split(ParserPrimitives.NullSeparator, StringSplitOptions.None);
             var fields = new string[CommitFieldCount];
             var commits = new List<Commit>();
-            for (var i = 0; i <= tokens.Length - fields.Length; i += fields.Length)
+            int offset = 0;
+            while (offset < output.Length)
             {
-                Array.Copy(tokens, i, fields, 0, fields.Length);
+                for (int i = 0; i < fields.Length; i++)
+                {
+                    fields[i] = ReadField(output, ref offset);
+                }
                 var commit = ParseFields(fields);
                 if (commit != null)
                 {
@@ -53,6 +57,13 @@ namespace GitWrapper.Parsers
 
             return commits;
         }
+
+        // With -z every field has a terminator, even an empty final message.
+        // A missing field and an unterminated field are both incomplete records.
+        private static string ReadField(string output, ref int offset) =>
+            ParserPrimitives.TryReadField(output, ref offset, out var field) ? field : throw TruncatedRecord();
+
+        internal static InvalidDataException TruncatedRecord() => new InvalidDataException("Truncated git log record.");
 
         /// <summary>Parses NUL-delimited <c>git log</c> output formatted with <see cref="FormatString"/>.</summary>
         public static IReadOnlyList<Commit> Parse(string output)

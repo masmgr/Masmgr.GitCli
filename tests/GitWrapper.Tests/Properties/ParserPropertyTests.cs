@@ -223,6 +223,18 @@ namespace GitWrapper.Tests.Properties
             Assert.Equal(message.Value, stashes[0].Message);
         }
 
+        private static void AssertLogFraming<T>(string input, int fieldCount, Func<string, IReadOnlyList<T>> parse)
+        {
+            int terminators = input.Count(c => c == '\0');
+            if (input.Length > 0 && (input[input.Length - 1] != '\0' || terminators % fieldCount != 0))
+            {
+                Assert.Throws<InvalidDataException>(() => parse(input));
+                return;
+            }
+
+            Assert.NotNull(parse(input));
+        }
+
         [Property]
         public void AllParsers_NeverCrashOnArbitraryStrings(NonNull<string> arbitraryInput)
         {
@@ -230,8 +242,8 @@ namespace GitWrapper.Tests.Properties
 
             Assert.NotNull(StatusPorcelainV2Parser.Parse(input));
             Assert.NotNull(LogParser.Parse(input));
-            Assert.NotNull(LogParser.ParseWire(input));
-            Assert.NotNull(LogParser.ParseSummaries(input));
+            AssertLogFraming(input, 10, LogParser.ParseWire);
+            AssertLogFraming(input, 4, LogParser.ParseSummaries);
             Assert.NotNull(TreeParser.ParseBlobs(input));
             Assert.NotNull(DiffParser.ParseRawZ(input));
             _ = Operations.GitVersionCommand.ParseVersion(input);

@@ -133,5 +133,36 @@ namespace GitWrapper.Tests.Execution
             var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => commits.MoveNextAsync().AsTask());
             Assert.Equal("fatal: unable to read object", error.StandardError);
         }
+
+        [Theory]
+        [InlineData("partial")]
+        [InlineData("partial\0tail\0")]
+        [InlineData("partial\0tail")]
+        public async Task IncompleteLogOutput_IsRejectedAcrossReadModes(string suffix)
+        {
+            using var temp = new Integration.TempDirectory();
+            var id = new string('a', 40);
+            const string date = "2026-01-01T10:20:30+00:00";
+            var wire = string.Join("\0", id, "", "A", "a@b", date, "C", "c@d", date, "title", suffix);
+            var recorder = new RecordingGitCommandExecutor(stdout: wire) { BinaryOutput = Encoding.UTF8.GetBytes(wire) };
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, id, "", TimeSpan.Zero);
+            var repo = recorder.CreateRepository(temp.Path);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Commits.QueryByAsync());
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Commits.LookupAsync("HEAD"));
+            await Assert.ThrowsAsync<InvalidDataException>(async () =>
+            {
+                await foreach (var _ in repo.Commits.StreamAsync()) { }
+            });
+        }
+
+        [Fact]
+        public async Task IncompleteLogOutput_SummariesRequireTheFinalTerminator()
+        {
+            using var temp = new Integration.TempDirectory();
+            var wire = new string('a', 40) + "\0title\0author\0date";
+            var repo = new RecordingGitCommandExecutor(stdout: wire).CreateRepository(temp.Path);
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Commits.QuerySummariesAsync());
+        }
     }
 }
