@@ -81,6 +81,10 @@ Use `GitRepository.OpenFrom(subdirectory)` when you intend to work on the enclos
 repository. This matters for operations such as `StageAll()` that affect the whole worktree.
 Discovery and validation propagate Git failures such as malformed configuration.
 Pass root-relative paths to file operations. This also affects relative arguments to `ExecuteRaw`.
+
+On Windows, opening the Git directory as `.git`, `.Git` or `.GIT` selects the same
+worktree and lock.
+
 For a bare repository, `WorkingDirectory` is the bare repository directory and worktree operations remain unavailable.
 This also applies when the bare directory is named `.git`. When opening a
 repository with `core.worktree`, GitWrapper uses the worktree resolved by Git

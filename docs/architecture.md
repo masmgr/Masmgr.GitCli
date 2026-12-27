@@ -116,6 +116,9 @@ worktree in that case. A linked worktree's marker and the directory used
 for commands are tracked separately.
 
 Discovery and `GetInfo` share the parser for the Git directory and bare flag.
+On Windows, directory comparison, recognition of the `.git` marker
+and lock identity all ignore case.
+
 `RepositoryInfoParser` expects a full ref or `HEAD` on the third line.
 Only a confirmed unborn branch can omit it. Invalid metadata raises
 `InvalidDataException` before a snapshot can use it.

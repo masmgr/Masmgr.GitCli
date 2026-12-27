@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Exceptions;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Options;
 using Xunit;
 
@@ -92,6 +93,31 @@ namespace GitWrapper.Tests.Integration
             var repo = new GitRepository(gitDir!);
             Assert.Equal(temp.Path, repo.WorkingDirectory, ignoreCase: true);
             Assert.False((await repo.GetInfoAsync()).IsBare);
+        }
+
+        [Theory]
+        [InlineData(".GIT")]
+        [InlineData(".Git")]
+        public async Task GitDirectoryCasing_FollowsThePlatformForOpeningAndLocking(string name)
+        {
+            using var temp = new TempDirectory();
+            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var admin = Path.Combine(temp.Path, name);
+            var key = RepositoryPaths.LockIdentity(temp.Path, admin);
+            var expected = RepositoryPaths.LockIdentity(temp.Path, Path.Combine(temp.Path, ".git"));
+            if (Path.DirectorySeparatorChar != '\\')
+            {
+                Assert.NotEqual(expected, key);
+                return;
+            }
+
+            Assert.Equal(expected, key);
+            Assert.True(await GitRepository.IsValidAsync(admin));
+            var exact = new GitRepository(admin);
+            var opened = await GitRepository.OpenFromAsync(admin);
+            Assert.Equal(temp.Path, exact.WorkingDirectory, ignoreCase: true);
+            Assert.Equal(temp.Path, opened.WorkingDirectory, ignoreCase: true);
+            Assert.False((await exact.GetInfoAsync()).IsBare);
         }
 
         [Fact]

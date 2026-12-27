@@ -6,6 +6,15 @@ namespace GitWrapper.Internal
 {
     internal static class RepositoryPaths
     {
+        private static readonly bool IsWindows = Path.DirectorySeparatorChar == '\\';
+        private static readonly StringComparison PathComparison = IsWindows
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        private static bool IsGitMarker(string name) => string.Equals(name, ".git", PathComparison);
+
+        private static string WorktreeOrSelf(DirectoryInfo directory) =>
+            IsGitMarker(directory.Name) && directory.Parent != null ? directory.Parent.FullName : directory.FullName;
+
         // Paths inside Git trees always use forward slashes, independent of the host OS.
         internal static string NormalizeTreePath(string? path, string paramName) =>
             Guard.FilePath(path?.Replace('\\', '/').TrimStart('/'), paramName);
@@ -42,16 +51,14 @@ namespace GitWrapper.Internal
                     ? ResolveRelativePath(gitDir, File.ReadAllText(common).TrimEnd(ParserPrimitives.LineSeparators))
                     : gitDir;
             }
-            var dir = new DirectoryInfo(full);
-            var key = dir.Name == ".git" && dir.Parent != null ? dir.Parent.FullName : full;
+            var key = WorktreeOrSelf(new DirectoryInfo(full));
             key = key.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            return Path.DirectorySeparatorChar == '\\' ? key.ToUpperInvariant() : key;
+            return IsWindows ? key.ToUpperInvariant() : key;
         }
 
         internal static bool SameDirectory(string left, string right) =>
             string.Equals(left.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+                right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), PathComparison);
 
         internal static string WorkingRoot(string path, string? discoveredGitDir = null)
         {
@@ -78,7 +85,7 @@ namespace GitWrapper.Internal
                     if (Directory.Exists(Path.Combine(dir.FullName, "objects")) &&
                         Directory.Exists(Path.Combine(dir.FullName, "refs")))
                     {
-                        return dir.Name == ".git" && dir.Parent != null ? dir.Parent.FullName : dir.FullName;
+                        return WorktreeOrSelf(dir);
                     }
                 }
             }
@@ -91,14 +98,12 @@ namespace GitWrapper.Internal
             var link = Path.Combine(gitDir, "gitdir");
             if (File.Exists(link))
             {
-                var marker = Path.GetFullPath(Path.Combine(gitDir, File.ReadAllText(link).TrimEnd(ParserPrimitives.LineSeparators)));
-                if (Path.GetFileName(marker) == ".git" && File.Exists(marker))
+                var marker = ResolveRelativePath(gitDir, File.ReadAllText(link).TrimEnd(ParserPrimitives.LineSeparators));
+                if (IsGitMarker(Path.GetFileName(marker)))
                 {
                     var root = Path.GetDirectoryName(marker)!;
-                    var reference = File.ReadAllText(marker).TrimEnd(ParserPrimitives.LineSeparators);
-                    const string prefix = "gitdir: ";
-                    if (reference.StartsWith(prefix, StringComparison.Ordinal) &&
-                        SameDirectory(Path.GetFullPath(Path.Combine(root, reference.Substring(prefix.Length))), gitDir))
+                    var target = ReadGitFile(root);
+                    if (target != null && SameDirectory(target, gitDir))
                     {
                         return root;
                     }
