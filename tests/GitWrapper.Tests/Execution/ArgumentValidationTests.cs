@@ -253,8 +253,7 @@ namespace GitWrapper.Tests.Execution
             var recorder = new RecordingGitCommandExecutor();
             var repo = recorder.CreateRepository(temp.Path);
             await repo.StageAsync("-literal");
-            Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "-literal" }, recorder.SingleRequest("add").Arguments);
-            recorder.Requests.Clear();
+            Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "-literal" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
             await repo.StageByPathSpecAsync("*.txt");
             await repo.Commits.QueryByAsync(new LogOptions { MaxCount = 0, Skip = 0 });

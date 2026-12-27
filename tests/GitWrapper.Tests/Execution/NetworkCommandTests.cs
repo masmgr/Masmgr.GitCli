@@ -87,12 +87,11 @@ namespace GitWrapper.Tests.Execution
                     RefSpecs = new[] { "refs/heads/main:refs/remotes/upstream/main" }
                 });
 
-            var req = Assert.Single(recorder.Requests);
+            var req = Assert.Single(recorder.TakeRequests());
             Assert.Equal(
                 new[] { "fetch", "--prune", "--tags", "--depth=5", "--", "upstream", "refs/heads/main:refs/remotes/upstream/main" },
                 req.Arguments);
 
-            recorder.Requests.Clear();
             await repo.Network.FetchAsync(null, new FetchOptions { AllRemotes = true });
             Assert.Equal(new[] { "fetch", "--all" }, Assert.Single(recorder.Requests).Arguments);
         }
@@ -111,7 +110,7 @@ namespace GitWrapper.Tests.Execution
                 {
                     return null;
                 }
-                var head = recorder.Requests.Exists(r => r.Arguments[0] == "pull") ? merged : previous;
+                var head = recorder.Requests.Any(r => r.Arguments[0] == "pull") ? merged : previous;
                 var id = request.Arguments.Contains("FETCH_HEAD^{commit}") ? fetched : head;
                 return new GitCommandResult(0, id, "", TimeSpan.Zero);
             };
@@ -160,8 +159,8 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new[] { "ls-files", "--unmerged", "-z" }, recorder.SingleRequest("ls-files").Arguments);
             Assert.Equal(
                 new[] { "pull", "--rebase", "--prune", "--", "origin", "main" },
-                recorder.SingleRequest("pull").Arguments);
-            recorder.Requests.Clear();
+                Assert.Single(recorder.TakeRequests(), request => request.Arguments[0] == "pull").Arguments);
+
             await repo.Network.PullAsync(options: new PullOptions { FastForwardStrategy = FastForwardStrategy.FastForwardOnly });
             Assert.Equal(new[] { "pull", "--ff-only" }, recorder.SingleRequest("pull").Arguments);
         }
@@ -185,9 +184,8 @@ namespace GitWrapper.Tests.Execution
 
             Assert.Equal(
                 new[] { "push", "--force-with-lease", "--set-upstream", "--tags", "--", "origin", "feature/x" },
-                Assert.Single(recorder.Requests).Arguments);
+                Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Network.PushAsync(
                 "origin",
                 "old-branch",
@@ -206,11 +204,11 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             recorder.CommandResults["for-each-ref"] = new GitCommandResult(0, "refs/heads/topic\tteam\trefs/heads/shared\n", "", TimeSpan.Zero);
-            await repo.Network.PushCurrentBranchAsync();
-            Assert.Equal(new[] { "push", "--", "team", "refs/heads/topic:refs/heads/shared" }, recorder.SingleRequest("push").Arguments);
-            recorder.Requests.Clear();
             Assert.Throws<ArgumentException>(() => repo.Network.PushCurrentBranch(options: new PushOptions { Delete = true }));
             Assert.Empty(recorder.Requests);
+
+            await repo.Network.PushCurrentBranchAsync();
+            Assert.Equal(new[] { "push", "--", "team", "refs/heads/topic:refs/heads/shared" }, recorder.SingleRequest("push").Arguments);
         }
 
         [Fact]

@@ -207,6 +207,10 @@ cover nested scopes and cancellation.
 exercise real readers and writers.
 [Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature
 using `RecordingGitCommandExecutor.SingleRequest` to find a command by name.
+Use `TakeRequests()` to inspect one group of calls and start a fresh recording.
+All output modes consult `Respond`, then `CommandResults`, then the default
+result. When the callback returns no result, `BinaryOutputs` can supply raw
+bytes for a specific command in binary and stream tests.
 Assert order when the sequence matters, as in
 [SyncWrapperTests](../tests/GitWrapper.Tests/Execution/SyncWrapperTests.cs).
 [SyncRunnerTests](../tests/GitWrapper.Tests/Execution/SyncRunnerTests.cs) check

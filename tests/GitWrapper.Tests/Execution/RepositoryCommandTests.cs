@@ -60,19 +60,17 @@ namespace GitWrapper.Tests.Execution
             var bare = await GitRepository.CloneAsync("source", temp.Path, new CloneOptions { IsBare = true }, options);
             recorder.CommandResults["rev-parse"] = new GitCommandResult(0, ".git\n", "", TimeSpan.Zero);
             await GitRepository.DiscoverAsync(temp.Path, options);
-            Assert.All(recorder.Requests, request =>
+            Assert.All(recorder.TakeRequests(), request =>
             {
                 Assert.Null(request.EnvironmentVariables!["GIT_DIR"]);
                 Assert.Null(request.EnvironmentVariables["GIT_WORK_TREE"]);
             });
-            recorder.Requests.Clear();
             await bare.ExecuteRawAsync(new[] { "rev-parse", "--git-dir" });
-            Assert.All(recorder.Requests, request =>
+            Assert.All(recorder.TakeRequests(), request =>
             {
                 Assert.Equal(temp.Path, request.EnvironmentVariables!["GIT_DIR"]);
                 Assert.Null(request.EnvironmentVariables["GIT_WORK_TREE"]);
             });
-            recorder.Requests.Clear();
             await repo.RetrieveStatusAsync();
             await repo.ExecuteRawAsync(new[] { "status" });
             await repo.Objects.ReadFileBytesAsync("HEAD", "file");
@@ -236,7 +234,8 @@ namespace GitWrapper.Tests.Execution
             var error = await Assert.ThrowsAsync<Exceptions.GitException>(() => GitEnvironment.GetInfoAsync(options));
             Assert.Equal(42, error.ExitCode);
             Assert.False(GitEnvironment.IsAvailable(options));
-            failed.Requests.Clear();
+            Assert.Equal(2, failed.TakeRequests().Count);
+
             var token = new CancellationToken(true);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GitEnvironment.IsAvailableAsync(options, token));
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GitEnvironment.GetInfoAsync(options, token));

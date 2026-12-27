@@ -22,34 +22,30 @@ namespace GitWrapper.Tests.Execution
                 UseMergeBase = true
             });
 
-            var args1 = Assert.Single(recorder.Requests).Arguments;
-            Assert.Contains("--no-renames", args1);
-            Assert.Contains("--diff-filter=AM", args1);
-            Assert.Contains("v1.0...v2.0", args1);
+            var args = Assert.Single(recorder.TakeRequests()).Arguments;
+            Assert.Contains("--no-renames", args);
+            Assert.Contains("--diff-filter=AM", args);
+            Assert.Contains("v1.0...v2.0", args);
 
-            recorder.Requests.Clear();
             await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions
             {
                 RenameDetection = RenameDetectionMode.Renames,
                 RenameSimilarityThreshold = 75
             });
-            Assert.Contains("-M75%", Assert.Single(recorder.Requests).Arguments);
+            Assert.Contains("-M75%", Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions
             {
                 RenameDetection = RenameDetectionMode.Copies,
                 RenameSimilarityThreshold = 60
             });
-            Assert.Contains("-C60%", Assert.Single(recorder.Requests).Arguments);
+            Assert.Contains("-C60%", Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameDetection = RenameDetectionMode.Renames });
-            Assert.Contains("-M", Assert.Single(recorder.Requests).Arguments);
+            Assert.Contains("-M", Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameDetection = RenameDetectionMode.Copies });
-            Assert.Contains("-C", Assert.Single(recorder.Requests).Arguments);
+            Assert.Contains("-C", Assert.Single(recorder.TakeRequests()).Arguments);
 
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
                 repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameSimilarityThreshold = 0 }));

@@ -16,11 +16,10 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
             const string format = "--format=%(refname)%00%(refname:short)%00%(objecttype)%00%(objectname)%00%(*objectname)%00%(taggername)%00%(taggeremail)%00%(taggerdate:iso-strict)%00%(contents)%00";
             await repo.Tags.ListAsync();
-            Assert.Equal(new[] { "for-each-ref", format, "refs/tags" }, recorder.SingleRequest("for-each-ref").Arguments);
+            Assert.Equal(new[] { "for-each-ref", format, "refs/tags" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Tags.GetAsync("v1");
-            Assert.Equal(new[] { "for-each-ref", format, "refs/tags/v1" }, recorder.SingleRequest("for-each-ref").Arguments);
+            Assert.Equal(new[] { "for-each-ref", format, "refs/tags/v1" }, Assert.Single(recorder.TakeRequests()).Arguments);
         }
 
         [Fact]

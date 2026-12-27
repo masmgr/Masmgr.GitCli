@@ -19,10 +19,9 @@ namespace GitWrapper.Tests.Execution
             var tree = new string('a', 40);
             var prefix = new string('x', 110);
             var paths = Enumerable.Range(0, 256).Select(i => prefix + i).ToList();
-            var recorder = new RecordingGitCommandExecutor
-            {
-                BinaryOutput = Encoding.UTF8.GetBytes(string.Concat(paths.Select(p => tree + ":" + p + " missing\n")))
-            };
+            var recorder = new RecordingGitCommandExecutor();
+            var missing = string.Concat(paths.Select(p => tree + ":" + p + " missing\n"));
+            recorder.CommandResults["cat-file"] = new GitCommandResult(0, missing, "", TimeSpan.Zero);
             recorder.CommandResults["rev-parse"] = new GitCommandResult(0, tree + "\n", "", TimeSpan.Zero);
             var files = await recorder.CreateRepository(temp.Path).Objects.ReadFilesBatchAsync("HEAD", paths);
 
@@ -63,7 +62,7 @@ namespace GitWrapper.Tests.Execution
             var contents = new byte[] { 0, 255, 13, 10 };
             output.AddRange(contents);
             output.AddRange(Encoding.ASCII.GetBytes("\nHEAD:b missing\r\n"));
-            recorder.BinaryOutput = output.ToArray();
+            recorder.BinaryOutputs["cat-file"] = output.ToArray();
             var repo = recorder.CreateRepository(temp.Path);
 
             var files = await repo.Objects.ReadFilesBatchAsync("HEAD", new[] { "a", "b" });

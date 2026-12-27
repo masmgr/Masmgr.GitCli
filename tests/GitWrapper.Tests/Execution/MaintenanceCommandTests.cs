@@ -30,23 +30,19 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Maintenance.GcAsync(new GcOptions { Auto = true, Aggressive = true, PruneExpire = "now" });
-            Assert.Equal(new[] { "gc", "--auto", "--aggressive", "--prune=now" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "gc", "--auto", "--aggressive", "--prune=now" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Maintenance.GcAsync(new GcOptions { NoPrune = true });
-            Assert.Equal(new[] { "gc", "--no-prune" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "gc", "--no-prune" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Maintenance.PruneAsync(new PruneOptions { DryRun = true, Expire = "2.weeks.ago" });
-            Assert.Equal(new[] { "prune", "--dry-run", "--expire=2.weeks.ago" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "prune", "--dry-run", "--expire=2.weeks.ago" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Maintenance.RepackAsync(new RepackOptions { All = true, DeleteRedundantPacks = true, WriteBitmapIndex = true, Geometric = true });
-            Assert.Equal(new[] { "repack", "-d", "--write-bitmap-index", "--geometric=2" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "repack", "-d", "--write-bitmap-index", "--geometric=2" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Maintenance.FsckAsync(new FsckOptions { Full = true, Strict = true, ConnectivityOnly = true, NoDangling = true });
-            Assert.Equal(new[] { "fsck", "--full", "--strict", "--connectivity-only", "--no-dangling" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "fsck", "--full", "--strict", "--connectivity-only", "--no-dangling" }, Assert.Single(recorder.TakeRequests()).Arguments);
         }
 
         [Fact]

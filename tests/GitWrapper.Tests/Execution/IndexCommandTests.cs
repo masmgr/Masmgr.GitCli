@@ -32,9 +32,8 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.StageAsync(new[] { "a.cs", "b.cs" });
-            Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "a.cs", "b.cs" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "a.cs", "b.cs" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.UnstageAsync(new[] { "a.cs", "b.cs" });
             Assert.Equal(new[] { "--literal-pathspecs", "restore", "--staged", "--", "a.cs", "b.cs" }, recorder.SingleRequest("restore").Arguments);
         }
@@ -46,13 +45,13 @@ namespace GitWrapper.Tests.Execution
             var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
             var repo = recorder.CreateRepository(temp.Path);
 
+            Assert.Throws<ArgumentException>(() => repo.StageByPathSpec(" "));
+            Assert.Empty(recorder.Requests);
+
             repo.StageByPathSpec("*.cs", new StageOptions { UpdateOnly = true });
             Assert.Equal(new[] { "add", "--update", "--", "*.cs" }, recorder.SingleRequest("add").Arguments);
             await repo.UnstageByPathSpecAsync("*.cs");
             Assert.Equal(new[] { "restore", "--staged", "--", "*.cs" }, recorder.SingleRequest("restore").Arguments);
-            recorder.Requests.Clear();
-            Assert.Throws<ArgumentException>(() => repo.StageByPathSpec(" "));
-            Assert.Empty(recorder.Requests);
         }
     }
 }

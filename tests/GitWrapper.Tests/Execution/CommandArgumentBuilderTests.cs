@@ -19,8 +19,7 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
             var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.UnstageAsync("file"));
             Assert.Equal(stderr, error.StandardError);
-            Assert.Single(recorder.Requests);
-            recorder.Requests.Clear();
+            Assert.Single(recorder.TakeRequests());
             await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.MergeAsync("topic"));
             Assert.Single(recorder.Requests);
         }
@@ -69,8 +68,7 @@ namespace GitWrapper.Tests.Execution
             await repo.Objects.ReadFileBytesAsync("HEAD", "file");
             await repo.Objects.CopyFileToStreamAsync("HEAD", "file", Stream.Null);
             await foreach (var _ in repo.Commits.StreamAsync()) { }
-            Assert.All(recorder.Requests, request => Assert.Null(request.Credentials));
-            recorder.Requests.Clear();
+            Assert.All(recorder.TakeRequests(), request => Assert.Null(request.Credentials));
             await repo.Network.FetchAsync();
             await repo.Network.PushAsync("origin", "--force");
             await repo.Network.ListReferencesAsync("origin");

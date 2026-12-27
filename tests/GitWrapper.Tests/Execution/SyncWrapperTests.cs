@@ -24,21 +24,22 @@ namespace GitWrapper.Tests.Execution
 
         public void Dispose() => _temp.Dispose();
 
-        private void AssertCommand(Action invoke, params string[] expected)
+        private GitCommandRequest AssertCommand(Action invoke, params string[] expected)
         {
-            _recorder.Requests.Clear();
             invoke();
-            Assert.Equal(expected, Assert.Single(_recorder.Requests).Arguments);
+            var request = Assert.Single(_recorder.TakeRequests());
+            Assert.Equal(expected, request.Arguments);
+            return request;
         }
 
         private void AssertSequence(Action invoke, params string[][] expected)
         {
-            _recorder.Requests.Clear();
             invoke();
-            Assert.Equal(expected.Length, _recorder.Requests.Count);
+            var requests = _recorder.TakeRequests();
+            Assert.Equal(expected.Length, requests.Count);
             for (int i = 0; i < expected.Length; i++)
             {
-                Assert.Equal(expected[i], _recorder.Requests[i].Arguments);
+                Assert.Equal(expected[i], requests[i].Arguments);
             }
         }
 
@@ -166,9 +167,9 @@ namespace GitWrapper.Tests.Execution
             AssertCommand(() => _repo.Objects.ReadFileBytes("HEAD", "a.txt"), read);
             AssertCommand(() => _repo.Objects.ReadFileText("HEAD", "a.txt"), read);
             AssertCommand(() => _repo.Objects.CopyFileToStream("HEAD", "a.txt", Stream.Null), read);
-            AssertCommand(() => Assert.Throws<InvalidDataException>(() => _repo.Objects.ReadFilesBatch("HEAD", new[] { "a.txt" })),
+            var batch = AssertCommand(() => Assert.Throws<InvalidDataException>(() => _repo.Objects.ReadFilesBatch("HEAD", new[] { "a.txt" })),
                 "cat-file", "--batch", "--buffer");
-            Assert.Equal("HEAD:a.txt\n", Assert.Single(_recorder.Requests).StandardInput);
+            Assert.Equal("HEAD:a.txt\n", batch.StandardInput);
             AssertCommand(() => _repo.Objects.ListTree("HEAD"), "ls-tree", "-r", "--name-only", "-z", "HEAD");
         }
 

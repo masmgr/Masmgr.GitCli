@@ -79,15 +79,13 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Submodules.ListAsync(recursive: true);
-            Assert.Equal(new[] { "submodule", "status", "--recursive" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "submodule", "status", "--recursive" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Submodules.UpdateAsync(new SubmoduleUpdateOptions { Init = true, Recursive = true, Remote = true });
-            Assert.Equal(new[] { "submodule", "update", "--init", "--recursive", "--remote" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "submodule", "update", "--init", "--recursive", "--remote" }, Assert.Single(recorder.TakeRequests()).Arguments);
 
-            recorder.Requests.Clear();
             await repo.Submodules.SyncAsync(recursive: true);
-            Assert.Equal(new[] { "submodule", "sync", "--recursive" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "submodule", "sync", "--recursive" }, Assert.Single(recorder.TakeRequests()).Arguments);
         }
 
         [Fact]
@@ -100,11 +98,9 @@ namespace GitWrapper.Tests.Execution
             await repo.CherryPickAsync("abc123", options: new CherryPickOptions { NoCommit = true, MainlineParentNumber = 1 });
             Assert.Equal(new[] { "cherry-pick", "--no-commit", "-m", "1", "abc123" }, recorder.SingleRequest("cherry-pick").Arguments);
 
-            recorder.Requests.Clear();
             await repo.RevertAsync("abc123", options: new RevertOptions { NoCommit = true, MainlineParentNumber = 1 });
             Assert.Equal(new[] { "revert", "--no-edit", "--no-commit", "-m", "1", "abc123" }, recorder.SingleRequest("revert").Arguments);
 
-            recorder.Requests.Clear();
             await repo.RebaseAsync("main", new RebaseOptions { AutoStash = true, Onto = "base" });
             Assert.Equal(new[] { "rebase", "--autostash", "--onto", "base", "main" }, recorder.SingleRequest("rebase").Arguments);
         }

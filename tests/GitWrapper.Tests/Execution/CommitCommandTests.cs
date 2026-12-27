@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
 using GitWrapper.Options;
@@ -67,13 +66,12 @@ namespace GitWrapper.Tests.Execution
                 IncludeReachableFrom = "main"
             });
 
-            var firstArgs = Assert.Single(recorder.Requests).Arguments;
+            var firstArgs = Assert.Single(recorder.TakeRequests()).Arguments;
             Assert.Contains("--first-parent", firstArgs);
             Assert.Contains("--since=" + since.ToString("O"), firstArgs);
             Assert.Contains("--until=" + until.ToString("O"), firstArgs);
             Assert.Contains("main", firstArgs);
 
-            recorder.Requests.Clear();
             await repo.Commits.QueryByAsync(new LogOptions { ExcludeReachableFrom = "v1.0.0" });
             var excludeArgs = Assert.Single(recorder.Requests).Arguments;
             Assert.Contains("^v1.0.0", excludeArgs);
@@ -111,14 +109,14 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             repo.Commits.GetRecent(3);
-            Assert.Contains("--max-count=3", recorder.SingleRequest("log").Arguments);
-            recorder.Requests.Clear();
+            Assert.Contains("--max-count=3", Assert.Single(recorder.TakeRequests()).Arguments);
+
             await repo.Commits.GetFileHistoryAsync("a[1]");
-            Assert.Contains(":(literal)a[1]", recorder.SingleRequest("log").Arguments);
-            recorder.Requests.Clear();
+            Assert.Contains(":(literal)a[1]", Assert.Single(recorder.TakeRequests()).Arguments);
+
             repo.Commits.GetRange("v1", "v2");
-            Assert.Contains("v1..v2", recorder.SingleRequest("log").Arguments);
-            recorder.Requests.Clear();
+            Assert.Contains("v1..v2", Assert.Single(recorder.TakeRequests()).Arguments);
+
             Assert.Throws<ArgumentOutOfRangeException>(() => repo.Commits.GetRecent(-1));
             Assert.Throws<ArgumentException>(() => repo.Commits.GetRange("--all", "HEAD"));
             Assert.Throws<ArgumentException>(() => repo.Commits.GetFileHistory(" "));
@@ -132,13 +130,12 @@ namespace GitWrapper.Tests.Execution
             var id = new string('a', 40);
             const string timestamp = "2026-01-01T10:20:30+00:00";
             var wire = string.Join("\0", id, "", "A", "a@b", timestamp, "C", "c@d", timestamp, "題", "題\r\n\n本文\r", "");
-            var recorder = new RecordingGitCommandExecutor { BinaryOutput = Encoding.UTF8.GetBytes(wire + wire) };
+            var recorder = new RecordingGitCommandExecutor();
             recorder.CommandResults["log"] = new GitCommandResult(0, wire + wire, "", TimeSpan.Zero);
             var repo = recorder.CreateRepository(temp.Path);
 
             var buffered = await repo.Commits.QueryByAsync();
-            var bufferedArgs = Assert.Single(recorder.Requests).Arguments;
-            recorder.Requests.Clear();
+            var bufferedArgs = Assert.Single(recorder.TakeRequests()).Arguments;
             var index = 0;
             await foreach (var commit in repo.Commits.StreamAsync())
             {
@@ -156,7 +153,7 @@ namespace GitWrapper.Tests.Execution
         public async Task StreamAsync_RejectsTruncatedFieldsAndRecords(string output)
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor { BinaryOutput = Encoding.UTF8.GetBytes(output) };
+            var recorder = new RecordingGitCommandExecutor(stdout: output);
             var repo = recorder.CreateRepository(temp.Path);
             await using var commits = repo.Commits.StreamAsync().GetAsyncEnumerator();
 
@@ -169,10 +166,7 @@ namespace GitWrapper.Tests.Execution
         public async Task StreamAsync_ReportsGitFailureBeforeIncompleteOutput(string message)
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor(128, stderr: message)
-            {
-                BinaryOutput = Encoding.UTF8.GetBytes("partial")
-            };
+            var recorder = new RecordingGitCommandExecutor(128, stdout: "partial", stderr: message);
             var repo = recorder.CreateRepository(temp.Path);
             await using var commits = repo.Commits.StreamAsync().GetAsyncEnumerator();
 
@@ -191,7 +185,7 @@ namespace GitWrapper.Tests.Execution
             var id = new string('a', 40);
             const string date = "2026-01-01T10:20:30+00:00";
             var wire = string.Join("\0", id, "", "A", "a@b", date, "C", "c@d", date, "title", suffix);
-            var recorder = new RecordingGitCommandExecutor(stdout: wire) { BinaryOutput = Encoding.UTF8.GetBytes(wire) };
+            var recorder = new RecordingGitCommandExecutor(stdout: wire);
             recorder.CommandResults["rev-parse"] = new GitCommandResult(0, id, "", TimeSpan.Zero);
             var repo = recorder.CreateRepository(temp.Path);
 
