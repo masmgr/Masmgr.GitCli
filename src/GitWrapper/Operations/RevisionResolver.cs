@@ -10,51 +10,36 @@ using GitWrapper.Parsers;
 
 namespace GitWrapper.Operations
 {
-    internal enum HeadState
-    {
-        Attached,
-        Detached,
-        Unborn
-    }
-
     internal static class RevisionResolver
     {
-        private const string LocalBranchPrefix = "refs/heads/";
         private static readonly string[] HeadTip = { "show-ref", "--verify", "--hash", "HEAD" };
         internal static readonly string[] SymbolicHead = { "symbolic-ref", "-q", "HEAD" };
 
-        private static Task<GitCommandResult> QuerySymbolicHeadAsync(GitRepositoryContext context, CancellationToken token) =>
-            context.QueryAsync(SymbolicHead, throwOnNonZeroExitCode: false, cancellationToken: token);
-
-        internal static async Task<string?> GetCurrentBranchNameAsync(GitRepositoryContext context, CancellationToken token) =>
-            ReadBranchName(await QuerySymbolicHeadAsync(context, token).ConfigureAwait(false));
-
-        internal static string? ReadBranchName(GitCommandResult result) =>
-            LocalBranchName(ReadSymbolicHead(result));
-
-        private static string? LocalBranchName(string? target) =>
-            target != null && target.StartsWith(LocalBranchPrefix, StringComparison.Ordinal)
-                ? target.Substring(LocalBranchPrefix.Length) : null;
-
-        internal static async Task<bool> IsHeadDetachedAsync(GitRepositoryContext context, CancellationToken token)
+        internal static async Task<ResolvedHead> ResolveSymbolicHeadAsync(GitRepositoryContext context, CancellationToken token)
         {
-            var result = await QuerySymbolicHeadAsync(context, token).ConfigureAwait(false);
-            return ReadSymbolicHead(result) == null;
+            var result = await context.QueryAsync(SymbolicHead, throwOnNonZeroExitCode: false, cancellationToken: token).ConfigureAwait(false);
+            return ReadSymbolicHead(result);
         }
 
-        private static string? ReadSymbolicHead(GitCommandResult result)
+        internal static async Task<string?> GetCurrentBranchNameAsync(GitRepositoryContext context, CancellationToken token) =>
+            (await ResolveSymbolicHeadAsync(context, token).ConfigureAwait(false)).LocalBranchName;
+
+        internal static string? ReadBranchName(GitCommandResult result) => ReadSymbolicHead(result).LocalBranchName;
+
+        private static ResolvedHead ReadSymbolicHead(GitCommandResult result)
         {
             if (result.IsQuietMiss && result.StandardOutput.Length == 0)
             {
-                return null;
+                return new ResolvedHead(null);
             }
             if (!result.IsSuccess)
             {
                 throw GitRepositoryContext.CreateClassifiedException(result, SymbolicHead);
             }
 
-            return RepositoryInfoParser.ParseSymbolicHead(result.StandardOutput)
+            var target = RepositoryInfoParser.ParseSymbolicHead(result.StandardOutput)
                 ?? throw new InvalidDataException("Git returned an invalid symbolic HEAD.");
+            return new ResolvedHead(target);
         }
 
         // show-ref --verify reads the exact HEAD ref without Git's revision name fallback.
@@ -102,19 +87,14 @@ namespace GitWrapper.Operations
 
         // A ref named HEAD can itself be symbolic. A name from rev-parse is conclusive
         // only when it matches the target of the repository's own symbolic HEAD.
-        internal static async Task<(HeadState State, string? BranchName)> ResolveHeadStateAsync(
+        internal static async Task<ResolvedHead> ResolveHeadStateAsync(
             GitRepositoryContext context, string? resolvedReference, CancellationToken token)
         {
-            var symbolic = await QuerySymbolicHeadAsync(context, token).ConfigureAwait(false);
-            var target = ReadSymbolicHead(symbolic);
-            if (target == null)
+            var head = await ResolveSymbolicHeadAsync(context, token).ConfigureAwait(false);
+            var target = head.LocalBranchReference;
+            if (target == null || target == resolvedReference)
             {
-                return (HeadState.Detached, null);
-            }
-            var branchName = LocalBranchName(target);
-            if (branchName == null || target == resolvedReference)
-            {
-                return (HeadState.Attached, branchName);
+                return head;
             }
 
             // A missing local branch is unborn. A broken ref or missing object is an error.
@@ -123,13 +103,13 @@ namespace GitWrapper.Operations
                 cancellationToken: token).ConfigureAwait(false);
             if (reference.IsQuietMiss && reference.StandardOutput.Length == 0)
             {
-                return (HeadState.Unborn, branchName);
+                return new ResolvedHead(target, unborn: true);
             }
             if (!reference.IsSuccess)
             {
                 throw GitRepositoryContext.CreateClassifiedException(reference, args);
             }
-            return (HeadState.Attached, branchName);
+            return head;
         }
     }
 }

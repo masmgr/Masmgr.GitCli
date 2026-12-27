@@ -88,7 +88,7 @@ namespace GitWrapper.Models
     {
         private readonly IReadOnlyList<StatusEntry> _entries;
 
-        /// <summary>Gets the current branch name, or <see langword="null"/> if <c>HEAD</c> is detached.</summary>
+        /// <summary>Gets the local branch name, or <see langword="null"/> for a detached or non-local HEAD.</summary>
         public string? BranchName { get; }
 
         /// <summary>Gets the current <c>HEAD</c> commit ID, or <see langword="null"/> on an unborn branch.</summary>

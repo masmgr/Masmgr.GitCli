@@ -24,11 +24,11 @@ namespace GitWrapper.Operations
         internal static async Task<Branch?> GetHeadAsync(GitRepositoryContext context, CancellationToken cancellationToken)
         {
             using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
-            var name = await RevisionResolver.GetCurrentBranchNameAsync(lease.Context, cancellationToken).ConfigureAwait(false);
-            return await ReadHeadAsync(lease, name, cancellationToken).ConfigureAwait(false);
+            var head = await RevisionResolver.ResolveSymbolicHeadAsync(lease.Context, cancellationToken).ConfigureAwait(false);
+            return await ReadHeadAsync(lease, head, cancellationToken).ConfigureAwait(false);
         }
 
-        internal static async Task<(RepositoryInformation Info, string? BranchName)> ReadInfoAsync(
+        internal static async Task<(RepositoryInformation Info, ResolvedHead Head)> ReadInfoAsync(
             GitRepositoryContext.Lease lease, CancellationToken cancellationToken)
         {
             var context = lease.Context;
@@ -55,27 +55,26 @@ namespace GitWrapper.Operations
 
             var info = new RepositoryInformation(gitDir, workDir, parsed.IsBare,
                 head.State == HeadState.Detached, head.State == HeadState.Unborn);
-            return (info, head.BranchName);
+            return (info, head);
         }
 
         internal static async Task<Branch?> ReadHeadAsync(
-            GitRepositoryContext.Lease lease, string? name, CancellationToken cancellationToken)
+            GitRepositoryContext.Lease lease, ResolvedHead head, CancellationToken cancellationToken)
         {
             var context = lease.Context;
-            if (name != null)
+            if (head.LocalBranchReference is string local)
             {
-                var canonical = "refs/heads/" + name;
-                return await new BranchOperations(context).GetAsync(canonical, cancellationToken).ConfigureAwait(false)
-                    ?? CreateHead(name, null);
+                return await new BranchOperations(context).GetAsync(local, cancellationToken).ConfigureAwait(false)
+                    ?? CreateHead(head, null);
             }
 
-            // Detached HEAD fallback
-            var headCommit = await RevisionResolver.ResolveHeadTipAsync(context, cancellationToken).ConfigureAwait(false);
-            return headCommit == null ? null : CreateHead(null, headCommit);
+            // Detached and non-local symbolic HEADs have no local branch metadata.
+            var tip = await RevisionResolver.ResolveHeadTipAsync(context, cancellationToken).ConfigureAwait(false);
+            return tip == null ? null : CreateHead(head, tip);
         }
 
-        internal static Branch CreateHead(string? name, ObjectId? tip, RepositoryStatus? status = null) =>
-            new Branch(name ?? "(no branch)", name == null ? "HEAD" : "refs/heads/" + name,
+        internal static Branch CreateHead(ResolvedHead head, ObjectId? tip, RepositoryStatus? status = null) =>
+            new Branch(head.LocalBranchName ?? "(no branch)", head.LocalBranchReference ?? "HEAD",
                 tip, isRemote: false, isCurrentRepositoryHead: true,
                 status?.UpstreamBranchName, status?.AheadBy, status?.BehindBy);
     }

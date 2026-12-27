@@ -196,9 +196,11 @@ Explicit revision lookups such as `ResolveId("HEAD")` and `Lookup("HEAD")`
 follow Git's revision name resolution. They and standalone `RetrieveStatus()`
 can report a different ref's commit on an unborn branch.
 
-`GetSnapshot` and `RetrieveStatus` distinguish a branch named `(detached)` from
-a detached HEAD. The standalone porcelain parser has no repository context
-and continues to interpret that marker as a detached HEAD.
+`GetSnapshot` and `RetrieveStatus` preserve real local branches named
+`(detached)` or `(NULL)`. When HEAD points to a tag or remote-tracking ref,
+`IsHeadDetached` is false, the local branch name is null and both `GetHead`
+and the snapshot use `HEAD` as the canonical name. The standalone porcelain
+parser has no repository context and keeps its original marker handling.
 
 Branch queries use Git's `%(symref)` field to skip symbolic remote aliases.
 Direct remote refs such as `origin/release/HEAD` remain visible. The public

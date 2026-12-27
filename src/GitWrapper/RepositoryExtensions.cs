@@ -36,7 +36,7 @@ namespace GitWrapper
         public static void UnstageByPathSpec(this IGitRepository repo, string pathSpec) =>
             SyncRunner.Run(() => repo.UnstageByPathSpecAsync(pathSpec));
 
-        /// <summary>Gets the current local branch name, including before the first commit, or null when detached.</summary>
+        /// <summary>Gets the current local branch name, including before the first commit, or null for a detached or non-local HEAD.</summary>
         public static async Task<string?> GetCurrentBranchNameAsync(this IGitRepository repo, CancellationToken cancellationToken = default)
         {
             Guard.NotNull(repo, nameof(repo));

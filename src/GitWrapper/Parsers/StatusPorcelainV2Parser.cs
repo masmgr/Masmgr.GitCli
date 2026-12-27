@@ -187,8 +187,7 @@ namespace GitWrapper.Parsers
             _ => FileStatus.Unaltered
         };
 
-        // Porcelain uses the same text for a detached HEAD and a branch named "(detached)".
-        // Keep that text until the caller has a chance to supply the actual HEAD state.
+        // Both "(detached)" and "(NULL)" can also be real local branch names.
         internal sealed class ParsedStatus
         {
             internal List<StatusEntry> Entries { get; } = new List<StatusEntry>();
@@ -198,10 +197,12 @@ namespace GitWrapper.Parsers
             internal int? AheadBy;
             internal int? BehindBy;
 
-            internal bool HasDetachedMarker => BranchName == "(detached)";
+            internal bool HasAmbiguousBranchName => BranchName is "(detached)" or "(NULL)";
 
-            internal RepositoryStatus ToStatus(bool? isHeadDetached = null) =>
-                new RepositoryStatus(Entries, (isHeadDetached ?? HasDetachedMarker) ? null : BranchName,
+            internal RepositoryStatus ToStatus() => ToStatus(BranchName == "(detached)" ? null : BranchName);
+
+            internal RepositoryStatus ToStatus(string? branchName) =>
+                new RepositoryStatus(Entries, branchName,
                     HeadCommitId, UpstreamBranchName, AheadBy, BehindBy);
         }
     }

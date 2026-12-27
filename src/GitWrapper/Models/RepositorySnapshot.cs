@@ -8,7 +8,7 @@ namespace GitWrapper.Models
         /// <summary>Gets repository paths and HEAD state.</summary>
         public RepositoryInformation Info { get; }
 
-        /// <summary>Gets the current branch or detached HEAD.</summary>
+        /// <summary>Gets the current local branch, or HEAD when detached or pointing outside local branches.</summary>
         public Branch? Head { get; }
 
         /// <summary>Gets worktree status, or null for a bare repository.</summary>

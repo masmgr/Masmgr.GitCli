@@ -29,7 +29,7 @@ namespace GitWrapper.Operations
         {
             var query = new StatusQuery(options);
             using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
-            return await query.ReadAsync(lease, info: null, cancellationToken).ConfigureAwait(false);
+            return await query.ReadAsync(lease, head: null, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="RetrieveStatusAsync"/>.</summary>

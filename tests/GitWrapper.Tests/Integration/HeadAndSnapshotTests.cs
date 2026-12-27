@@ -116,12 +116,38 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task DetachedMarkerAsBranchName_AgreesAcrossHeadQueries(bool committed)
+        [InlineData("refs/remotes/origin/main")]
+        [InlineData("refs/tags/backup")]
+        public async Task NonLocalSymbolicHead_DoesNotInventALocalBranch(string target)
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path, "(detached)");
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var tip = await repo.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true });
+            await repo.ExecuteRawAsync(new[] { "update-ref", target, tip.Sha });
+            await repo.ExecuteRawAsync(new[] { "symbolic-ref", "HEAD", target });
+
+            var snapshot = await repo.GetSnapshotAsync();
+            Assert.False((await repo.GetInfoAsync()).IsHeadDetached);
+            Assert.False(snapshot.Info.IsHeadDetached);
+            Assert.False(snapshot.Info.IsHeadUnborn);
+            Assert.Null(await repo.GetCurrentBranchNameAsync());
+            Assert.Null((await repo.RetrieveStatusAsync()).BranchName);
+            Assert.Null(snapshot.Status!.BranchName);
+            Assert.Equal("HEAD", snapshot.Head!.CanonicalName);
+            Assert.Equal((await repo.GetHeadAsync())!.CanonicalName, snapshot.Head.CanonicalName);
+            Assert.Equal(tip.Id, snapshot.Head.TipId);
+            Assert.Equal(tip.Id, snapshot.Status.HeadCommitId);
+        }
+
+        [Theory]
+        [InlineData("(detached)", false)]
+        [InlineData("(detached)", true)]
+        [InlineData("(NULL)", false)]
+        [InlineData("(NULL)", true)]
+        public async Task PorcelainMarkerAsBranchName_AgreesAcrossHeadQueries(string name, bool committed)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path, name);
             if (committed)
             {
                 await repo.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true });
@@ -131,10 +157,11 @@ namespace GitWrapper.Tests.Integration
             Assert.False((await repo.GetInfoAsync()).IsHeadDetached);
             Assert.False(snapshot.Info.IsHeadDetached);
             Assert.Equal(!committed, snapshot.Info.IsHeadUnborn);
-            Assert.Equal("refs/heads/(detached)", snapshot.Head!.CanonicalName);
+            Assert.Equal(name, await repo.GetCurrentBranchNameAsync());
+            Assert.Equal("refs/heads/" + name, snapshot.Head!.CanonicalName);
             Assert.Equal((await repo.GetHeadAsync())!.CanonicalName, snapshot.Head.CanonicalName);
-            Assert.Equal("(detached)", snapshot.Status!.BranchName);
-            Assert.Equal("(detached)", (await repo.RetrieveStatusAsync()).BranchName);
+            Assert.Equal(name, snapshot.Status!.BranchName);
+            Assert.Equal(name, (await repo.RetrieveStatusAsync()).BranchName);
             Assert.Equal(snapshot.Status.HeadCommitId, snapshot.Head.TipId);
         }
 

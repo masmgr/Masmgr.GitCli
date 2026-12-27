@@ -117,22 +117,21 @@ namespace GitWrapper.Operations
             lease.Context.QueryAsync(args, environmentVariables: EnvironmentVariables, cancellationToken: cancellationToken);
 
         internal async Task<RepositoryStatus> ReadAsync(
-            GitRepositoryContext.Lease lease, RepositoryInformation? info, CancellationToken cancellationToken)
+            GitRepositoryContext.Lease lease, ResolvedHead? head, CancellationToken cancellationToken)
         {
             var result = await ExecuteAsync(lease, _args, cancellationToken).ConfigureAwait(false);
             var parsed = StatusPorcelainV2Parser.ParseRecords(result.StandardOutput, _includeUntracked);
             // A same-named tag can supply a misleading branch.oid for an unborn branch.
-            if (info?.IsHeadUnborn == true)
+            if (head?.State == HeadState.Unborn)
             {
                 parsed.HeadCommitId = null;
             }
-            var isHeadDetached = info?.IsHeadDetached;
-            if (parsed.HasDetachedMarker && isHeadDetached == null)
+            if (head == null && parsed.HasAmbiguousBranchName)
             {
-                isHeadDetached = await RevisionResolver.IsHeadDetachedAsync(lease.Context, cancellationToken).ConfigureAwait(false);
+                head = await RevisionResolver.ResolveSymbolicHeadAsync(lease.Context, cancellationToken).ConfigureAwait(false);
             }
 
-            return parsed.ToStatus(isHeadDetached);
+            return head == null ? parsed.ToStatus() : parsed.ToStatus(head.LocalBranchName);
         }
     }
 }

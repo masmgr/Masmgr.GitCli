@@ -113,11 +113,10 @@ Index entries retain their own spelling even if the worktree changes.
 If only descendants match, the path identifies a directory. An unrelated
 path raises `InvalidDataException`.
 
-The snapshot uses the detached and unborn flags from `RepositoryInfoReader`.
-Git also prints `# branch.head (detached)` for a real branch named `(detached)`.
-When a standalone status query sees this marker, it checks `symbolic-ref -q HEAD`
-under the same read lease. The snapshot already knows the HEAD state and skips
-this extra command.
+Git uses `(detached)` and `(NULL)` as status markers. Both are legal local
+branch names. A standalone status query checks `symbolic-ref -q HEAD` under
+the same read lease when it sees either marker. A snapshot already has the
+resolved HEAD and reuses it without another command.
 
 Ref names can contain Unicode whitespace. Strip only the delimiters defined by
 the Git output format. For example, `symbolic-ref` terminates its result with a
@@ -157,17 +156,20 @@ Only a quiet miss or Git's specific ambiguous HEAD diagnostic can omit it.
 Malformed metadata raises `InvalidDataException`.
 
 `RevisionResolver` compares the reported name with `symbolic-ref -q HEAD`.
+[ResolvedHead](../src/GitWrapper/Operations/ResolvedHead.cs) retains the full
+symbolic target. A detached HEAD has no target. A symbolic HEAD outside
+`refs/heads/` has a target but no local branch name. Both appear as `HEAD`
+in the branch view returned by `GetHead` and `GetSnapshot`.
+
 A tag, branch or symbolic alias named `HEAD` can resolve to another local
 branch before the first commit. If the names differ or the name is missing,
 `show-ref --verify --quiet` checks the actual local branch. A snapshot reuses
-this state and clears any misleading status ID on an unborn branch. A bare
-snapshot also reuses the branch name.
+this state and clears any misleading status ID on an unborn branch.
 
-`GetHeadCommit`, unstaging and merge state checks read the exact HEAD ID with
-`show-ref --verify --hash HEAD`. A missing HEAD counts as unborn only after
-confirming an absent local branch. Unstaging restores from the verified ID
-with a commit type check, or removes the selected index entries on an unborn
-branch. The probe and update share one exclusive lease.
+Operations that need the exact tip use `show-ref --verify --hash HEAD`.
+A missing HEAD counts as unborn only after confirming an absent local branch.
+Unstaging restores from the verified ID with a commit type check, or removes
+the selected index entries on an unborn branch.
 
 Once the repository is open, `GitRepositoryContext.CreateRequest` uses the same
 [RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs) for
