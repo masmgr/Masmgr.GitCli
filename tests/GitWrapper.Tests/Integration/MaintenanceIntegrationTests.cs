@@ -1,0 +1,76 @@
+using System.IO;
+using System.Threading.Tasks;
+using GitWrapper.Options;
+using Xunit;
+
+namespace GitWrapper.Tests.Integration
+{
+    public class MaintenanceIntegrationTests
+    {
+        [Fact]
+        public async Task Maintenance_CountObjectsGcRepackPruneFsckAndCommitGraph()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+
+            File.WriteAllText(Path.Combine(temp.Path, "a.txt"), "hello\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("C1", sig, sig);
+
+            var beforeGc = await repo.Maintenance.CountObjectsAsync();
+            Assert.True(beforeGc.LooseObjectCount > 0);
+
+            // Run GC to pack loose objects
+            await repo.Maintenance.GcAsync(new GcOptions { PruneExpire = "now" });
+            var afterGc = await repo.Maintenance.CountObjectsAsync();
+            Assert.True(afterGc.PackCount >= 1);
+            Assert.True(afterGc.PackedObjectCount > 0);
+
+            // Repack, Prune (dry-run), Fsck, WriteCommitGraph
+            await repo.Maintenance.RepackAsync(new RepackOptions { All = true, DeleteRedundantPacks = true });
+            await repo.Maintenance.PruneAsync(new PruneOptions { DryRun = true });
+
+            var fsck = await repo.Maintenance.FsckAsync(new FsckOptions { Full = true });
+            Assert.True(fsck.IsHealthy);
+
+            await repo.Maintenance.WriteCommitGraphAsync();
+            Assert.True(File.Exists(Path.Combine(temp.Path, ".git", "objects", "info", "commit-graph")));
+        }
+
+        [Fact]
+        public async Task GeometricRepack_SucceedsWithLooseObjects()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+
+            File.WriteAllText(Path.Combine(temp.Path, "file"), "content");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("initial", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+
+            await repo.Maintenance.RepackAsync(new RepackOptions { Geometric = true });
+        }
+
+        [Fact]
+        public async Task Clean_DryRunLeavesUntrackedFilesAndDirectoriesIntact()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await repo.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
+
+            var junkDir = Path.Combine(temp.Path, "junkdir");
+            Directory.CreateDirectory(junkDir);
+            File.WriteAllText(Path.Combine(junkDir, "tmp.txt"), "junk");
+            File.WriteAllText(Path.Combine(temp.Path, "untracked.tmp"), "junk");
+
+            var dryClean = await repo.Maintenance.CleanAsync(new CleanOptions { DryRun = true, IncludeDirectories = true });
+            Assert.NotEmpty(dryClean);
+            Assert.True(File.Exists(Path.Combine(temp.Path, "untracked.tmp")));
+
+            var realClean = await repo.Maintenance.CleanAsync(new CleanOptions { IncludeDirectories = true });
+            Assert.NotEmpty(realClean);
+            Assert.False(File.Exists(Path.Combine(temp.Path, "untracked.tmp")));
+            Assert.False(Directory.Exists(junkDir));
+        }
+    }
+}

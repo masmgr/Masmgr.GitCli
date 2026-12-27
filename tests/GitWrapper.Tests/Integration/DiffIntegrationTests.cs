@@ -8,7 +8,7 @@ using Xunit;
 
 namespace GitWrapper.Tests.Integration
 {
-    public class DiffObjectsAndMaintenanceTests
+    public class DiffIntegrationTests
     {
         [Fact]
         public async Task TagDiff_RenameOffOn_FileList_AndBatchObjectReads()
@@ -146,34 +146,57 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task Maintenance_CountObjectsGcRepackPruneFsckAndCommitGraph()
+        public async Task StagedAndCommitDiff_ReportBinaryChangesAndApplyPathSpec()
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
             var sig = TempDirectory.DefaultSignature;
 
-            File.WriteAllText(Path.Combine(temp.Path, "a.txt"), "hello\n");
+            var f1 = Path.Combine(temp.Path, "one.txt");
+            var bin = Path.Combine(temp.Path, "data.bin");
+            File.WriteAllText(f1, "a\nb\n");
+            await repo.StageAllAsync();
+            var c1 = await repo.CommitAsync("C1", sig, sig);
+
+            // Staged diff (--cached) including binary file
+            File.WriteAllText(f1, "a\nb\nc\n");
+            File.WriteAllBytes(bin, new byte[] { 0x00, 0x01, 0x02, 0xFF, 0x00 });
+            await repo.StageAllAsync();
+
+            var stagedDiff = await repo.Diff.CompareAsync(options: new DiffOptions { Staged = true });
+            Assert.Equal(2, stagedDiff.Files.Count);
+            Assert.Contains(stagedDiff.Files, d => d.Path == "data.bin" && d.IsBinary);
+            Assert.Equal(1, stagedDiff.Files.Single(d => d.Path == "one.txt").LinesAdded);
+
+            var c2 = await repo.CommitAsync("C2", sig, sig);
+
+            // Commit-to-commit diff with PathSpec
+            var rangeDiff = await repo.Diff.CompareAsync(c1.Sha, c2.Sha, new DiffOptions { PathSpec = new[] { "one.txt" } });
+            Assert.Single(rangeDiff.Files);
+            Assert.Equal("one.txt", rangeDiff.Files[0].Path);
+        }
+
+        [Fact]
+        public async Task WorkingTreeDiff_ReportsLineCountsAndPatch()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+
+            var filePath = Path.Combine(temp.Path, "code.cs");
+            File.WriteAllText(filePath, "line1\nline2\n");
             await repo.StageAllAsync();
             await repo.CommitAsync("C1", sig, sig);
 
-            var beforeGc = await repo.Maintenance.CountObjectsAsync();
-            Assert.True(beforeGc.LooseObjectCount > 0);
+            // Diff working tree
+            File.WriteAllText(filePath, "line1\nline2-edited\nline3\n");
+            var stats = await repo.Diff.CompareAsync();
+            Assert.Single(stats.Files);
+            Assert.Equal(2, stats.TotalLinesAdded);
+            Assert.Equal(1, stats.TotalLinesDeleted);
 
-            // Run GC to pack loose objects
-            await repo.Maintenance.GcAsync(new GcOptions { PruneExpire = "now" });
-            var afterGc = await repo.Maintenance.CountObjectsAsync();
-            Assert.True(afterGc.PackCount >= 1);
-            Assert.True(afterGc.PackedObjectCount > 0);
-
-            // Repack, Prune (dry-run), Fsck, WriteCommitGraph
-            await repo.Maintenance.RepackAsync(new RepackOptions { All = true, DeleteRedundantPacks = true });
-            await repo.Maintenance.PruneAsync(new PruneOptions { DryRun = true });
-
-            var fsck = await repo.Maintenance.FsckAsync(new FsckOptions { Full = true });
-            Assert.True(fsck.IsHealthy);
-
-            await repo.Maintenance.WriteCommitGraphAsync();
-            Assert.True(File.Exists(Path.Combine(temp.Path, ".git", "objects", "info", "commit-graph")));
+            var patch = await repo.Diff.ComparePatchAsync();
+            Assert.Contains("+line3", patch);
         }
     }
 }

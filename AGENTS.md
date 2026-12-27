@@ -28,9 +28,9 @@ src/GitWrapper/
 
 tests/GitWrapper.Tests/
   Execution/     # Mock executor argument tests, timeouts, cancellation, credential script tests
-  Integration/   # Real Git CLI E2E, concurrency/locking, and 300-file scale/batch tests
-  Parsers/       # Example-based parser tests
-  Properties/    # FsCheck stateless & stateful model-based property tests
+  Integration/   # Real Git CLI scenarios grouped by feature, concurrency and scale tests
+  Parsers/       # Example-based parser tests grouped by Git output format
+  Properties/    # FsCheck round trips by feature, parser robustness and stateful models
 ```
 
 ## Mandatory Engineering Conventions
@@ -91,5 +91,5 @@ dotnet test GitWrapper.sln --collect:"XPlat Code Coverage" --settings coverlet.r
 When adding a new Git command or parser:
 1. Add parser unit tests and include the parser in `ParserPropertyTests.AllParsers_NeverCrashOnArbitraryStrings`.
 2. Add mock `IGitCommandExecutor` argument tests to the matching `Execution/*CommandTests.cs` file. Keep cross-feature checks in `CommandArgumentBuilderTests` and synchronous command sequences in `SyncWrapperTests`.
-3. Add a real Git CLI integration test using `TempDirectory`.
+3. Add a real Git CLI integration test using `TempDirectory` in the matching feature suite.
 4. Ensure `dotnet build -c Release` succeeds with 0 warnings / 0 errors and all tests pass.

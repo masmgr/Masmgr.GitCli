@@ -151,3 +151,10 @@ exercise real readers and writers.
 [Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature
 using `RecordingGitCommandExecutor`. [SyncWrapperTests](../tests/GitWrapper.Tests/Execution/SyncWrapperTests.cs)
 verify the complete command sequence for synchronous calls.
+
+Group [integration tests](../tests/GitWrapper.Tests/Integration) by feature.
+Keep a multi-step scenario together when later assertions depend on earlier
+state. Give unrelated operations their own repository fixtures. Parser examples
+live in [Parsers](../tests/GitWrapper.Tests/Parsers). Round-trip properties live
+in [Properties](../tests/GitWrapper.Tests/Properties), alongside the shared
+`ParserPropertyTests.AllParsers_NeverCrashOnArbitraryStrings` check.

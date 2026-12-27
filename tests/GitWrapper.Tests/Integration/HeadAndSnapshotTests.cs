@@ -1,0 +1,96 @@
+using System.IO;
+using System.Threading.Tasks;
+using GitWrapper.Models;
+using GitWrapper.Options;
+using Xunit;
+
+namespace GitWrapper.Tests.Integration
+{
+    public class HeadAndSnapshotTests
+    {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DetachedMarkerAsBranchName_AgreesAcrossHeadQueries(bool committed)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path, "(detached)");
+            if (committed)
+            {
+                await repo.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true });
+            }
+
+            var snapshot = await repo.GetSnapshotAsync();
+            Assert.False((await repo.GetInfoAsync()).IsHeadDetached);
+            Assert.False(snapshot.Info.IsHeadDetached);
+            Assert.Equal(!committed, snapshot.Info.IsHeadUnborn);
+            Assert.Equal("refs/heads/(detached)", snapshot.Head!.CanonicalName);
+            Assert.Equal((await repo.GetHeadAsync())!.CanonicalName, snapshot.Head.CanonicalName);
+            Assert.Equal("(detached)", snapshot.Status!.BranchName);
+            Assert.Equal("(detached)", (await repo.RetrieveStatusAsync()).BranchName);
+            Assert.Equal(snapshot.Status.HeadCommitId, snapshot.Head.TipId);
+        }
+
+        [Fact]
+        public async Task Snapshot_RefreshesHeadAndIdentityInFourCalls()
+        {
+            using var temp = new TempDirectory();
+            Assert.False(GitRepository.TryOpenFrom(temp.Path, out var missing));
+            Assert.Null(missing);
+            Assert.Null(await GitRepository.TryOpenFromAsync(Path.Combine(temp.Path, "missing")));
+            var initial = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var file = Path.Combine(temp.Path, "file.cs");
+            File.WriteAllText(file, "one");
+            initial.StageByPathSpec("*.cs");
+            initial.UnstageByPathSpec("*.cs");
+            Assert.Equal(FileStatus.NewInWorkdir, initial.GetFileStatus("file.cs"));
+            initial.StageAll();
+            var first = initial.Commit("initial");
+            var calls = 0;
+            var repo = await GitRepository.TryOpenFromAsync(file, new GitRepositoryOptions { CommandTracer = _ => calls++ });
+            Assert.NotNull(repo);
+            Assert.Equal(1, calls);
+            calls = 0;
+            var provider = Assert.IsAssignableFrom<IRepositorySnapshotProvider>(repo);
+            var snapshot = await provider.GetSnapshotAsync();
+            Assert.Equal(4, calls);
+            Assert.Equal(first.Id, snapshot.Head!.TipId);
+            Assert.False(snapshot.Status!.IsDirty);
+            Assert.Equal("Test User", snapshot.DefaultSignature!.Name);
+            initial.Config.Set("user.name", "New name");
+            File.WriteAllText(file, "two");
+            var refreshed = provider.GetSnapshot();
+            Assert.True(refreshed.Status!.IsDirty);
+            Assert.Equal("New name", refreshed.DefaultSignature!.Name);
+            var commits = Assert.IsAssignableFrom<Operations.ICommitOperations>(repo.Commits);
+            Assert.Equal(first.Id, Assert.Single(commits.GetRecent(1)).Id);
+        }
+
+        [Fact]
+        public async Task Checkout_RestoresPathsAndReportsDetachedHead()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var sig = TempDirectory.DefaultSignature;
+
+            var file = Path.Combine(temp.Path, "file.txt");
+            File.WriteAllText(file, "v1\n");
+            await repo.StageAllAsync();
+            var c1 = await repo.CommitAsync("C1", sig, sig);
+
+            // CheckoutPathsAsync restores modified file from HEAD
+            File.WriteAllText(file, "dirty\n");
+            await repo.CheckoutPathsAsync("HEAD", new[] { "file.txt" });
+            Assert.Equal("v1", File.ReadAllText(file).Trim());
+
+            // Detached HEAD detection
+            await repo.CheckoutAsync(c1.Sha);
+            var detachedInfo = await repo.GetInfoAsync();
+            Assert.True(detachedInfo.IsHeadDetached);
+            var detachedHead = await repo.GetHeadAsync();
+            Assert.Equal(c1.Id, detachedHead?.TipId);
+
+            await repo.CheckoutAsync("main");
+        }
+    }
+}
