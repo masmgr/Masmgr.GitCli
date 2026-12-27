@@ -28,48 +28,20 @@ namespace GitWrapper.Tests.Integration
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var token = deadline.Token;
             var revision = await CreateLineBreakTreeAsync(temp.Path, token);
-            var order = new ConcurrentQueue<string>();
-            var writer = new GitRepository(temp.Path, new GitRepositoryOptions
-            {
-                MaxConcurrentReads = 1,
-                CommandTracer = trace =>
-                {
-                    if (trace.Command.StartsWith("git config ", StringComparison.Ordinal))
-                    {
-                        order.Enqueue("write");
-                    }
-                }
-            });
-            Task? update = null;
-            var reader = new GitRepository(temp.Path, new GitRepositoryOptions
-            {
-                MaxConcurrentReads = 1,
-                CommandTracer = trace =>
-                {
-                    if (trace.Command.StartsWith("git rev-parse --verify --quiet ", StringComparison.Ordinal))
-                    {
-                        order.Enqueue("resolve");
-                        update = writer.Config.SetAsync("test.key", "value", cancellationToken: token);
-                    }
-                    else if (trace.Command.StartsWith("git cat-file ", StringComparison.Ordinal))
-                    {
-                        order.Enqueue("read");
-                    }
-                }
-            });
 
             const string path = "line\nbreak";
-            if (readText)
+            await ReadWithQueuedWriteAsync(temp.Path, new[] { "rev-parse", "cat-file" }, async reader =>
             {
-                Assert.Equal("hello", await reader.Objects.ReadFileTextAsync(revision, path, cancellationToken: token));
-            }
-            else
-            {
-                Assert.Equal(System.Text.Encoding.UTF8.GetBytes("hello"), await reader.Objects.ReadFileBytesAsync(revision, path, token));
-            }
-            Assert.NotNull(update);
-            await update;
-            Assert.Equal(new[] { "resolve", "read", "write" }, order);
+                if (readText)
+                {
+                    Assert.Equal("hello", await reader.Objects.ReadFileTextAsync(revision, path, cancellationToken: token));
+                }
+                else
+                {
+                    var bytes = await reader.Objects.ReadFileBytesAsync(revision, path, token);
+                    Assert.Equal(System.Text.Encoding.UTF8.GetBytes("hello"), bytes);
+                }
+            }, writer => writer.Config.SetAsync("test.key", "value", cancellationToken: token));
         }
 
         private static async Task<string> CreateLineBreakTreeAsync(string path, CancellationToken token)
@@ -89,31 +61,25 @@ namespace GitWrapper.Tests.Integration
         public async Task HeadLookup_KeepsFirstCommitOutsideUnbornChecks(bool readDetails)
         {
             using var temp = new TempDirectory();
-            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            var writer = new GitRepository(temp.Path, new GitRepositoryOptions { MaxConcurrentReads = 1 });
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            Task<Models.Commit>? update = null;
-            var reader = new GitRepository(temp.Path, new GitRepositoryOptions
+            var token = deadline.Token;
+            Models.Commit? committed = null;
+
+            await ReadWithQueuedWriteAsync(temp.Path, new[] { "rev-parse", "symbolic-ref", "show-ref" }, async reader =>
             {
-                MaxConcurrentReads = 1,
-                CommandTracer = trace =>
-                {
-                    if (trace.Command == "git rev-parse --verify --quiet HEAD^{commit}" && update == null)
-                    {
-                        // Queue the first commit while the reader still holds the sole slot.
-                        update = writer.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true },
-                            cancellationToken: deadline.Token);
-                    }
-                }
+                var before = readDetails
+                    ? (await reader.Commits.LookupAsync("HEAD", token))?.Id
+                    : await reader.Commits.ResolveIdAsync("HEAD", token);
+                Assert.Null(before);
+            }, async writer =>
+            {
+                committed = await writer.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true },
+                    cancellationToken: token);
             });
 
-            var before = readDetails
-                ? (await reader.Commits.LookupAsync("HEAD", deadline.Token))?.Id
-                : await reader.Commits.ResolveIdAsync("HEAD", deadline.Token);
-            Assert.NotNull(update);
-            var committed = await update;
-            Assert.Null(before);
-            Assert.Equal(committed.Id, (await reader.Commits.LookupAsync("HEAD", deadline.Token))!.Id);
+            Assert.NotNull(committed);
+            Assert.Equal(committed.Id, (await repo.Commits.LookupAsync("HEAD", token))!.Id);
         }
 
         [Fact]
@@ -145,28 +111,62 @@ namespace GitWrapper.Tests.Integration
         public async Task Snapshot_KeepsQueuedWriterOutsideTheEntireRefresh()
         {
             using var temp = new TempDirectory();
-            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            var writer = new GitRepository(temp.Path, new GitRepositoryOptions { MaxConcurrentReads = 1 });
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            Task? update = null;
-            var reader = new GitRepository(temp.Path, new GitRepositoryOptions
-            {
-                MaxConcurrentReads = 1,
-                CommandTracer = trace =>
-                {
-                    if (trace.Command.StartsWith("git status ", StringComparison.Ordinal))
-                    {
-                        // Queue but never await the writer while the status command holds its slot.
-                        update = writer.Config.SetAsync("user.name", "After refresh", cancellationToken: deadline.Token);
-                    }
-                }
-            });
+            var token = deadline.Token;
 
-            var snapshot = await reader.GetSnapshotAsync(cancellationToken: deadline.Token);
-            Assert.NotNull(update);
-            await update;
-            Assert.Equal("Test User", snapshot.DefaultSignature!.Name);
-            Assert.Equal("After refresh", await reader.Config.GetAsync("user.name", cancellationToken: deadline.Token));
+            await ReadWithQueuedWriteAsync(temp.Path, new[] { "status", "config" }, async reader =>
+            {
+                var snapshot = await reader.GetSnapshotAsync(cancellationToken: token);
+                Assert.Equal("Test User", snapshot.DefaultSignature!.Name);
+            }, writer => writer.Config.SetAsync("user.name", "After refresh", cancellationToken: token));
+
+            Assert.Equal("After refresh", await repo.Config.GetAsync("user.name", cancellationToken: token));
+        }
+
+        private static async Task ReadWithQueuedWriteAsync(string path, string[] expectedReads,
+            Func<GitRepository, Task> read, Func<GitRepository, Task> write)
+        {
+            var reads = new ObservedGitCommandExecutor();
+            var writes = new ObservedGitCommandExecutor();
+            var reader = new GitRepository(path, new GitRepositoryOptions { MaxConcurrentReads = 1, CommandExecutor = reads });
+            var writer = new GitRepository(path, new GitRepositoryOptions { MaxConcurrentReads = 1, CommandExecutor = writes });
+            var order = new ConcurrentQueue<string>();
+            Task? pending = null;
+
+            // Arm after discovery. Start the writer inside the first relevant read's lease.
+            reads.Completed = request =>
+            {
+                var command = request.Arguments[0];
+                if (pending == null && command != expectedReads[0])
+                {
+                    return;
+                }
+
+                order.Enqueue(command);
+                pending ??= write(writer);
+                Assert.False(pending.IsCompleted);
+            };
+            writes.Starting = _ =>
+            {
+                order.Enqueue("write");
+                writes.Starting = null;
+            };
+
+            try
+            {
+                await read(reader);
+                Assert.NotNull(pending);
+            }
+            finally
+            {
+                // Never wait for a writer while the reader still owns its slot.
+                if (pending != null)
+                {
+                    await pending;
+                }
+            }
+            Assert.Equal(expectedReads.Concat(new[] { "write" }), order);
         }
 
         [Fact]

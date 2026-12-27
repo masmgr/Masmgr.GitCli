@@ -239,7 +239,9 @@ Run the [solution checks](versioning.md#building-testing-and-coverage).
 [RepositoryContextTests](../tests/GitWrapper.Tests/Execution/RepositoryContextTests.cs)
 cover nested scopes, configuration snapshots, byte budgets and cancellation.
 [ConcurrencyAndLockingTests](../tests/GitWrapper.Tests/Integration/ConcurrencyAndLockingTests.cs)
-exercise real readers and writers.
+exercise real readers and writers. `ObservedGitCommandExecutor` records when
+Git commands start and finish inside a lease. The ordering tests queue a
+writer after a specific read and check the command arguments directly.
 [Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature
 using `RecordingGitCommandExecutor.SingleRequest` to find a command by name.
 Use `TakeRequests()` to inspect one group of calls and start a fresh recording.
