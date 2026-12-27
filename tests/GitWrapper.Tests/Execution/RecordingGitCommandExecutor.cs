@@ -72,40 +72,59 @@ namespace GitWrapper.Tests.Execution
             return (result ?? _defaultResult, bytes);
         }
 
-        private GitBinaryCommandResult ResolveBinary(GitCommandRequest request, CancellationToken token)
+        private static Task<GitCommandResult> CompleteAsync(GitCommandRequest request, GitCommandResult result)
+        {
+            if (!result.IsSuccess && request.ThrowOnNonZeroExitCode)
+            {
+                var error = GitRepositoryContext.CreateClassifiedException(result, request.Arguments);
+                return Task.FromException<GitCommandResult>(error);
+            }
+
+            return Task.FromResult(result);
+        }
+
+        private static GitCommandResult WithoutOutput(GitCommandResult result) =>
+            new GitCommandResult(result.ExitCode, string.Empty, result.StandardError, result.Duration);
+
+        private (GitCommandResult Result, byte[] Bytes) ResolveBinary(GitCommandRequest request, CancellationToken token)
         {
             var (result, bytes) = RecordAndResolve(request, token);
-            return new GitBinaryCommandResult(result.ExitCode, bytes ?? Encoding.UTF8.GetBytes(result.StandardOutput),
-                result.StandardError, result.Duration);
+            return (WithoutOutput(result), bytes ?? Encoding.UTF8.GetBytes(result.StandardOutput));
         }
 
         public Task<GitCommandResult> ExecuteAsync(
             GitCommandRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(RecordAndResolve(request, cancellationToken).Result);
+            CancellationToken cancellationToken = default)
+        {
+            var result = RecordAndResolve(request, cancellationToken).Result;
+            return CompleteAsync(request, result);
+        }
 
-        public Task<GitBinaryCommandResult> ExecuteBinaryAsync(
+        public async Task<GitBinaryCommandResult> ExecuteBinaryAsync(
             GitCommandRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(ResolveBinary(request, cancellationToken));
+            CancellationToken cancellationToken = default)
+        {
+            var (result, bytes) = ResolveBinary(request, cancellationToken);
+            await CompleteAsync(request, result);
+            return new GitBinaryCommandResult(result.ExitCode, bytes, result.StandardError, result.Duration);
+        }
 
         public Task<GitCommandResult> ExecuteToStreamAsync(
             GitCommandRequest request,
             Stream standardOutputDestination,
             CancellationToken cancellationToken = default)
         {
-            var result = ResolveBinary(request, cancellationToken);
-            var bytes = result.StandardOutput;
+            var (result, bytes) = ResolveBinary(request, cancellationToken);
             // Exercise consumers that must accept a write before the first task is returned.
             standardOutputDestination.Write(bytes, 0, bytes.Length);
-            return Task.FromResult(new GitCommandResult(result.ExitCode, string.Empty, result.StandardError, result.Duration));
+            return CompleteAsync(request, result);
         }
 
         public async IAsyncEnumerable<string> StreamLinesAsync(
             GitCommandRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            var result = await ExecuteAsync(request, cancellationToken);
+            var result = RecordAndResolve(request, cancellationToken).Result;
             using var reader = new StringReader(result.StandardOutput);
             while (reader.ReadLine() is string line)
             {
@@ -113,10 +132,7 @@ namespace GitWrapper.Tests.Execution
                 yield return line;
             }
 
-            if (!result.IsSuccess && request.ThrowOnNonZeroExitCode)
-            {
-                throw GitRepositoryContext.CreateClassifiedException(result, request.Arguments);
-            }
+            await CompleteAsync(request, WithoutOutput(result));
         }
     }
 }

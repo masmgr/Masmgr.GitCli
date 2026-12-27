@@ -11,6 +11,33 @@ namespace GitWrapper.Tests.Execution
 {
     public class RecordingGitCommandExecutorTests
     {
+        [Fact]
+        public async Task ThrowOnNonZeroExitCode_ClassifiesFailuresAcrossOutputModes()
+        {
+            var recorder = new RecordingGitCommandExecutor(128, "partial", "fatal: not a git repository");
+            var request = new GitCommandRequest(new[] { "status" });
+            await Assert.ThrowsAsync<Exceptions.RepositoryNotFoundException>(() => recorder.ExecuteAsync(request));
+            await Assert.ThrowsAsync<Exceptions.RepositoryNotFoundException>(() => recorder.ExecuteBinaryAsync(request));
+
+            using var destination = new MemoryStream();
+            await Assert.ThrowsAsync<Exceptions.RepositoryNotFoundException>(() => recorder.ExecuteToStreamAsync(request, destination));
+            Assert.Equal(Encoding.UTF8.GetBytes("partial"), destination.ToArray());
+            await using var lines = recorder.StreamLinesAsync(request).GetAsyncEnumerator();
+            Assert.True(await lines.MoveNextAsync());
+            Assert.Equal("partial", lines.Current);
+            await Assert.ThrowsAsync<Exceptions.RepositoryNotFoundException>(() => lines.MoveNextAsync().AsTask());
+            Assert.Equal(4, recorder.Requests.Count);
+        }
+
+        [Fact]
+        public async Task Stage_PropagatesRecordedFailure()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(128, stderr: "fatal: cannot create index.lock");
+            var repo = recorder.CreateRepository(temp.Path);
+            await Assert.ThrowsAsync<Exceptions.LockedFileException>(() => repo.StageAsync("file"));
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -66,17 +93,6 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(Encoding.UTF8.GetBytes("fallback"), (await recorder.ExecuteBinaryAsync(other)).StandardOutput);
             Assert.Same(other, Assert.Single(recorder.Requests));
             Assert.Equal(new[] { request, request }, previous);
-        }
-
-        [Fact]
-        public async Task StreamLines_ReportsGitFailureAfterPartialOutput()
-        {
-            var recorder = new RecordingGitCommandExecutor(128, "partial\n", "fatal: not a git repository");
-            var request = new GitCommandRequest(new[] { "log" });
-            await using var lines = recorder.StreamLinesAsync(request).GetAsyncEnumerator();
-            Assert.True(await lines.MoveNextAsync());
-            Assert.Equal("partial", lines.Current);
-            await Assert.ThrowsAsync<Exceptions.RepositoryNotFoundException>(() => lines.MoveNextAsync().AsTask());
         }
 
         [Fact]
