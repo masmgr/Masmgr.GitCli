@@ -14,7 +14,7 @@ namespace GitWrapper.Operations
             {
                 throw new ArgumentException("Pass remoteName: null when fetching all remotes.", nameof(remoteName));
             }
-            if (remoteName == null && options.RefSpecs != null && options.RefSpecs.Count > 0)
+            if (remoteName == null && options.RefSpecs != null)
             {
                 throw new ArgumentException("Fetch refspecs require a single explicit remote.", nameof(remoteName));
             }
@@ -51,6 +51,10 @@ namespace GitWrapper.Operations
                 AppendRemote(args, remoteName);
                 if (options.RefSpecs != null)
                 {
+                    if (options.RefSpecs.Count == 0)
+                    {
+                        throw new ArgumentException("Specify at least one refspec or omit the filter.", nameof(options));
+                    }
                     foreach (var spec in options.RefSpecs)
                     {
                         args.Add(Guard.NotNullOrWhiteSpace(spec, nameof(options), "Fetch refspecs cannot be blank."));

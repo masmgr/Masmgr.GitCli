@@ -69,25 +69,17 @@ namespace GitWrapper.Operations
                 args.Add("--until=" + options.Until.Value.ToString("O"));
             }
 
-            if (!string.IsNullOrWhiteSpace(options.AuthorPattern))
+            if (options.AuthorPattern != null)
             {
-                args.Add("--author=" + options.AuthorPattern);
+                args.Add("--author=" + Guard.NotNullOrWhiteSpace(options.AuthorPattern, nameof(options.AuthorPattern)));
             }
 
-            if (!string.IsNullOrWhiteSpace(options.IncludeReachableFrom))
-            {
-                Guard.Operand(options.IncludeReachableFrom, nameof(options.IncludeReachableFrom));
-            }
-            if (!string.IsNullOrWhiteSpace(options.ExcludeReachableFrom))
-            {
-                Guard.Operand(options.ExcludeReachableFrom, nameof(options.ExcludeReachableFrom));
-            }
             AppendRevisionRange(args, options);
 
             args.Add("--");
-            if (options.PathSpec != null && options.PathSpec.Count > 0)
+            if (options.PathSpec != null)
             {
-                args.AddRange(Guard.Paths(options.PathSpec, nameof(options.PathSpec)));
+                args.AddRange(Guard.PathSpecs(options.PathSpec, nameof(options.PathSpec)));
             }
 
             return args;
@@ -95,18 +87,19 @@ namespace GitWrapper.Operations
 
         private static void AppendRevisionRange(List<string> args, LogOptions options)
         {
-            if (!string.IsNullOrWhiteSpace(options.ExcludeReachableFrom) &&
-                !string.IsNullOrWhiteSpace(options.IncludeReachableFrom))
+            var include = Guard.OptionalOperand(options.IncludeReachableFrom, nameof(options.IncludeReachableFrom));
+            var exclude = Guard.OptionalOperand(options.ExcludeReachableFrom, nameof(options.ExcludeReachableFrom));
+            if (exclude != null && include != null)
             {
-                args.Add($"{options.ExcludeReachableFrom}..{options.IncludeReachableFrom}");
+                args.Add($"{exclude}..{include}");
             }
-            else if (!string.IsNullOrWhiteSpace(options.IncludeReachableFrom))
+            else if (include != null)
             {
-                args.Add(options.IncludeReachableFrom!);
+                args.Add(include);
             }
-            else if (!string.IsNullOrWhiteSpace(options.ExcludeReachableFrom))
+            else if (exclude != null)
             {
-                args.Add("^" + options.ExcludeReachableFrom);
+                args.Add("^" + exclude);
                 args.Add("HEAD");
             }
         }

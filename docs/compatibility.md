@@ -109,6 +109,18 @@ omit `ListTree`'s optional `subPath` or pass `null`. Literal paths can still
 start with a dash. `GitCommandRequest` keeps a read-only copy of its arguments.
 Raw command arguments can be empty but cannot be null or contain NUL.
 
+Omit an optional revision or branch name, or pass `null`, to use its default.
+Empty and whitespace-only targets now raise `ArgumentException` before Git runs.
+For example, `Reset(ResetMode.Hard, " ")` can no longer discard changes by
+falling back to HEAD. The same validation applies to optional filters, archive
+prefixes, merge and stash messages, and pruning expiration values.
+
+| Option | Null or omitted | Empty collection |
+| --- | --- | --- |
+| `CleanOptions.PathSpec` | Clean the whole worktree according to the other flags | Return an empty result without running Git, including in dry runs |
+| Status, log, diff or archive `PathSpec` | Include all paths | Throw `ArgumentException` |
+| `FetchOptions.RefSpecs` | Use Git's defaults | Throw `ArgumentException` |
+
 Repository operations clear inherited repository locations in the child
 environment. To target a separate index or Git directory explicitly, pass a
 standalone `GitCommandRequest` to an executor. Custom executors should follow

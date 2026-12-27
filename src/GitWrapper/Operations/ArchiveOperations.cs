@@ -47,19 +47,19 @@ namespace GitWrapper.Operations
                 "--output=" + fullOutputPath
             };
 
-            if (!string.IsNullOrWhiteSpace(options.Prefix))
+            if (options.Prefix != null)
             {
-                args.Add("--prefix=" + Guard.Argument(options.Prefix, nameof(options.Prefix)));
+                args.Add("--prefix=" + Guard.NotNullOrWhiteSpace(options.Prefix, nameof(options.Prefix)));
             }
 
             args.Add(revisionSpec);
 
-            if (options.PathSpec != null && options.PathSpec.Count > 0)
+            if (options.PathSpec != null)
             {
                 args.Add("--");
-                foreach (var path in options.PathSpec)
+                foreach (var path in Guard.PathSpecs(options.PathSpec, nameof(options.PathSpec)))
                 {
-                    args.Add(RepositoryPaths.NormalizeTreePath(Guard.FilePath(path, nameof(options.PathSpec))));
+                    args.Add(Guard.FilePath(RepositoryPaths.NormalizeTreePath(path), nameof(options.PathSpec)));
                 }
             }
 

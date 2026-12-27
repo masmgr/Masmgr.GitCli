@@ -10,6 +10,22 @@ namespace GitWrapper.Tests.Integration
     public class BranchAndResetTests
     {
         [Fact]
+        public async Task HardReset_BlankTargetPreservesStagedAndUnstagedChanges()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await repo.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
+            var file = Path.Combine(temp.Path, "keep.txt");
+            File.WriteAllText(file, "staged");
+            await repo.StageAsync("keep.txt");
+            File.WriteAllText(file, "working");
+
+            await Assert.ThrowsAsync<System.ArgumentException>(() => repo.ResetAsync(ResetMode.Hard, " "));
+            Assert.Equal("working", File.ReadAllText(file));
+            Assert.Equal("staged", (await repo.ExecuteRawAsync(new[] { "show", ":keep.txt" })).StandardOutput);
+        }
+
+        [Fact]
         public async Task RenamedBranch_MergesOnceAndRejectsFastForwardAfterDivergence()
         {
             using var temp = new TempDirectory();

@@ -57,14 +57,14 @@ namespace GitWrapper.Operations
                 args.Add("--detach");
             }
 
-            if (!string.IsNullOrWhiteSpace(options.NewBranchName))
+            if (options.NewBranchName != null)
             {
                 args.Add("-b");
-                args.Add(options.NewBranchName!);
+                args.Add(Guard.Operand(options.NewBranchName, nameof(options.NewBranchName)));
             }
 
             args.Add(Path.GetFullPath(worktreePath));
-            if (!string.IsNullOrWhiteSpace(committish))
+            if (committish != null)
             {
                 args.Add(Guard.Operand(committish, nameof(committish)));
             }

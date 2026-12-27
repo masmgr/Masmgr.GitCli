@@ -194,6 +194,7 @@ namespace GitWrapper
         IReadOnlyList<BlameLine> Blame(string filePath, BlameOptions? options = null);
 
         /// <summary>Resets <c>HEAD</c> (and optionally index/working tree) according to <paramref name="resetMode"/>.</summary>
+        /// <remarks>Omit <paramref name="committish"/> or pass null to target HEAD. A blank target raises <see cref="System.ArgumentException"/>.</remarks>
         Task ResetAsync(ResetMode resetMode, string? committish = null, CancellationToken cancellationToken = default);
 
         /// <summary>Synchronous wrapper for <see cref="ResetAsync"/>.</summary>

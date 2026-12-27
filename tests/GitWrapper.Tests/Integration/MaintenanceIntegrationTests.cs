@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Options;
@@ -49,6 +50,20 @@ namespace GitWrapper.Tests.Integration
             await repo.CommitAsync("initial", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
 
             await repo.Maintenance.RepackAsync(new RepackOptions { Geometric = true });
+        }
+
+        [Fact]
+        public async Task Clean_EmptySelectionPreservesUntrackedFiles()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var file = Path.Combine(temp.Path, "keep.txt");
+            File.WriteAllText(file, "untracked");
+
+            var options = new CleanOptions { PathSpec = Array.Empty<string>() };
+            Assert.Empty(await repo.Maintenance.CleanAsync(options));
+            Assert.Equal("untracked", File.ReadAllText(file));
+            Assert.Contains("keep.txt", await repo.Maintenance.CleanAsync(new CleanOptions { DryRun = true }));
         }
 
         [Fact]

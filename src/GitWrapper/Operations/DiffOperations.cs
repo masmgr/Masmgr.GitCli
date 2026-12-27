@@ -172,9 +172,9 @@ namespace GitWrapper.Operations
             AppendRevisionArguments(args, fromCommittish, toCommittish, options.UseMergeBase);
 
             args.Add("--");
-            if (options.PathSpec != null && options.PathSpec.Count > 0)
+            if (options.PathSpec != null)
             {
-                args.AddRange(Guard.Paths(options.PathSpec, nameof(options.PathSpec)));
+                args.AddRange(Guard.PathSpecs(options.PathSpec, nameof(options.PathSpec)));
             }
 
             return args;
@@ -183,14 +183,14 @@ namespace GitWrapper.Operations
         private static void AppendDiffFilter(List<string> args, DiffOptions options)
         {
             var kinds = options.ChangeKinds;
-            if (!string.IsNullOrWhiteSpace(options.DiffFilter))
+            if (options.DiffFilter != null)
             {
                 if (kinds != DiffFilter.None)
                 {
                     throw new ArgumentException("Specify either DiffFilter or ChangeKinds.", nameof(options));
                 }
 
-                args.Add("--diff-filter=" + options.DiffFilter);
+                args.Add("--diff-filter=" + Guard.NotNullOrWhiteSpace(options.DiffFilter, nameof(options.DiffFilter)));
                 return;
             }
 
@@ -258,31 +258,22 @@ namespace GitWrapper.Operations
             string? toCommittish,
             bool useMergeBase)
         {
-            var hasFrom = !string.IsNullOrWhiteSpace(fromCommittish);
-            var hasTo = !string.IsNullOrWhiteSpace(toCommittish);
-
-            if (!string.IsNullOrWhiteSpace(fromCommittish))
+            var from = Guard.OptionalOperand(fromCommittish, nameof(fromCommittish));
+            var to = Guard.OptionalOperand(toCommittish, nameof(toCommittish));
+            if (useMergeBase && from != null && to != null)
             {
-                Guard.Operand(fromCommittish, nameof(fromCommittish));
-            }
-            if (!string.IsNullOrWhiteSpace(toCommittish))
-            {
-                Guard.Operand(toCommittish, nameof(toCommittish));
-            }
-            if (useMergeBase && hasFrom && hasTo)
-            {
-                args.Add($"{fromCommittish}...{toCommittish}");
+                args.Add($"{from}...{to}");
                 return;
             }
 
-            if (hasFrom)
+            if (from != null)
             {
-                args.Add(fromCommittish!);
+                args.Add(from);
             }
 
-            if (hasTo)
+            if (to != null)
             {
-                args.Add(toCommittish!);
+                args.Add(to);
             }
         }
     }

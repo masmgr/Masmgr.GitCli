@@ -31,10 +31,10 @@ namespace GitWrapper.Operations
                 _args.Add("--ignored=matching");
             }
 
-            if (options.PathSpec != null && options.PathSpec.Count > 0)
+            if (options.PathSpec != null)
             {
                 _args.Add("--");
-                _args.AddRange(Guard.Paths(options.PathSpec, nameof(options.PathSpec)));
+                _args.AddRange(Guard.PathSpecs(options.PathSpec, nameof(options.PathSpec)));
             }
         }
 

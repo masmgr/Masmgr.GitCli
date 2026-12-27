@@ -106,6 +106,77 @@ namespace GitWrapper.Tests.Execution
             Assert.Empty(recorder.Requests);
         }
 
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        [InlineData("\t")]
+        public async Task BlankTargets_CannotSelectTheDefaultRevision(string target)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.ResetAsync(ResetMode.Hard, target));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Branches.AddAsync("topic", target, allowOverwrite: true));
+            var tag = new TagOptions { Target = target, Force = true };
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Tags.AddAsync("release", tag));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Tags.AddAnnotatedAsync("release", "tag", options: tag));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.CheckoutAsync("topic", new CheckoutOptions { CreateBranch = true, StartPoint = target }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Worktrees.AddAsync("other", target));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.RebaseAsync("main", new RebaseOptions { Onto = target }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.BlameAsync("file", new BlameOptions { RevisionSpec = target }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Diff.CompareAsync(target, "HEAD"));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Diff.ComparePatchAsync("HEAD", target));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.QueryByAsync(new LogOptions { IncludeReachableFrom = target }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.QuerySummariesAsync(new LogOptions { ExcludeReachableFrom = target }));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task BlankOptions_AreRejectedBeforeSideEffects()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+            var repo = recorder.CreateRepository(temp.Path);
+            var destination = Path.Combine(temp.Path, "unused");
+            await Assert.ThrowsAsync<ArgumentException>(() => GitRepository.InitAsync(destination, new InitOptions { InitialBranchName = "" }, options));
+            await Assert.ThrowsAsync<ArgumentException>(() => GitRepository.CloneAsync("source", destination, new CloneOptions { BranchName = " " }, options));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Worktrees.AddAsync(destination, options: new WorktreeAddOptions { NewBranchName = "" }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Maintenance.PruneAsync(new PruneOptions { Expire = "" }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Maintenance.GcAsync(new GcOptions { PruneExpire = " " }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.MergeAsync("main", options: new MergeOptions { Message = " " }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Stashes.AddAsync(""));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.QueryByAsync(new LogOptions { AuthorPattern = " " }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Diff.CompareAsync(options: new DiffOptions { DiffFilter = "" }));
+            Assert.False(Directory.Exists(destination));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task EmptyFilters_CannotExpandTheScopeOfACommand()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            var empty = Array.Empty<string>();
+            var directory = Path.Combine(temp.Path, "unused");
+            var archive = Path.Combine(directory, "out.zip");
+
+            Assert.Empty(await repo.Maintenance.CleanAsync(new CleanOptions { PathSpec = empty, IncludeIgnored = true }));
+            Assert.Empty(repo.Maintenance.Clean(new CleanOptions { PathSpec = empty, DryRun = true }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.RetrieveStatusAsync(new StatusOptions { PathSpec = empty }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.GetSnapshotAsync(new StatusOptions { PathSpec = empty }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.QueryByAsync(new LogOptions { PathSpec = empty }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Diff.CompareAsync(options: new DiffOptions { PathSpec = empty }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Network.FetchAsync("origin", new FetchOptions { RefSpecs = empty }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ExportArchiveAsync("HEAD", archive, new ArchiveOptions { PathSpec = empty }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ExportArchiveAsync("HEAD", archive, new ArchiveOptions { PathSpec = new[] { "/" } }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ExportArchiveAsync("HEAD", archive, new ArchiveOptions { Prefix = " " }));
+            Assert.False(Directory.Exists(directory));
+            Assert.Empty(recorder.Requests);
+        }
+
         [Fact]
         public async Task InvalidEnumValues_AreRejectedBeforeSideEffects()
         {

@@ -49,7 +49,7 @@ namespace GitWrapper.Operations
             {
                 args.Add("-b");
                 args.Add(branchOrCommit);
-                if (!string.IsNullOrWhiteSpace(options.StartPoint))
+                if (options.StartPoint != null)
                 {
                     args.Add(Guard.Operand(options.StartPoint, nameof(options.StartPoint)));
                 }
@@ -103,10 +103,10 @@ namespace GitWrapper.Operations
                 args.Add("--squash");
             }
 
-            if (!string.IsNullOrWhiteSpace(options.Message))
+            if (options.Message != null)
             {
                 args.Add("-m");
-                args.Add(Guard.Argument(options.Message, nameof(options.Message)));
+                args.Add(Guard.NotNullOrWhiteSpace(options.Message, nameof(options.Message)));
             }
 
             args.Add(branchOrCommit);
@@ -196,10 +196,10 @@ namespace GitWrapper.Operations
                 args.Add("--autostash");
             }
 
-            if (!string.IsNullOrWhiteSpace(options.Onto))
+            if (options.Onto != null)
             {
                 args.Add("--onto");
-                args.Add(Guard.Argument(options.Onto, nameof(options.Onto)));
+                args.Add(Guard.Operand(options.Onto, nameof(options.Onto)));
             }
 
             args.Add(upstream);
@@ -243,7 +243,7 @@ namespace GitWrapper.Operations
                 args.Add($"-L{start},{end}");
             }
 
-            if (!string.IsNullOrWhiteSpace(options.RevisionSpec))
+            if (options.RevisionSpec != null)
             {
                 args.Add(Guard.Operand(options.RevisionSpec, nameof(options.RevisionSpec)));
             }
@@ -269,7 +269,7 @@ namespace GitWrapper.Operations
             };
 
             var args = new List<string> { "reset", modeFlag };
-            if (!string.IsNullOrWhiteSpace(committish))
+            if (committish != null)
             {
                 args.Add(Guard.Operand(committish, nameof(committish)));
             }

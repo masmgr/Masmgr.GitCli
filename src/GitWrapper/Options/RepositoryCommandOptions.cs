@@ -49,7 +49,7 @@ namespace GitWrapper.Options
         /// <summary>Gets or sets a value indicating whether to include untracked files. Defaults to <see langword="true"/>.</summary>
         public bool IncludeUntracked { get; set; } = true;
 
-        /// <summary>Gets or sets optional pathspecs to restrict status inspection.</summary>
+        /// <summary>Gets or sets a nonempty list of pathspecs for status inspection, or null for all paths.</summary>
         public IReadOnlyList<string>? PathSpec { get; set; }
     }
 
@@ -103,7 +103,7 @@ namespace GitWrapper.Options
         /// <summary>Gets or sets a regex pattern filtering commits by author (<c>--author</c>).</summary>
         public string? AuthorPattern { get; set; }
 
-        /// <summary>Gets or sets optional pathspecs to limit history to specific files or directories.</summary>
+        /// <summary>Gets or sets a nonempty list of pathspecs for history queries, or null for all paths.</summary>
         public IReadOnlyList<string>? PathSpec { get; set; }
     }
 
@@ -236,7 +236,7 @@ namespace GitWrapper.Options
         /// </summary>
         public bool UseMergeBase { get; set; }
 
-        /// <summary>Gets or sets optional pathspecs to limit the diff scope.</summary>
+        /// <summary>Gets or sets a nonempty list of pathspecs for the diff, or null for all paths.</summary>
         public IReadOnlyList<string>? PathSpec { get; set; }
     }
 

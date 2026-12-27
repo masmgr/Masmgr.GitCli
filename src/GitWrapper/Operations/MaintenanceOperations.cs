@@ -86,9 +86,9 @@ namespace GitWrapper.Operations
             {
                 args.Add("--no-prune");
             }
-            else if (!string.IsNullOrWhiteSpace(options.PruneExpire))
+            else if (options.PruneExpire != null)
             {
-                args.Add("--prune=" + options.PruneExpire);
+                args.Add("--prune=" + Guard.NotNullOrWhiteSpace(options.PruneExpire, nameof(options.PruneExpire)));
             }
 
             return _context.RunExclusiveAsync(args, progress: options.Progress, cancellationToken: cancellationToken);
@@ -108,9 +108,9 @@ namespace GitWrapper.Operations
                 args.Add("--dry-run");
             }
 
-            if (!string.IsNullOrWhiteSpace(options.Expire))
+            if (options.Expire != null)
             {
-                args.Add("--expire=" + options.Expire);
+                args.Add("--expire=" + Guard.NotNullOrWhiteSpace(options.Expire, nameof(options.Expire)));
             }
 
             return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
@@ -207,6 +207,7 @@ namespace GitWrapper.Operations
         /// <summary>
         /// Removes untracked (and optionally ignored) files from the working tree (<c>git clean</c>)
         /// and returns the list of removed (or dry-run matched) paths.
+        /// An empty <see cref="CleanOptions.PathSpec"/> returns an empty result without running Git.
         /// </summary>
         public async Task<IReadOnlyList<string>> CleanAsync(
             CleanOptions? options = null,
@@ -229,10 +230,15 @@ namespace GitWrapper.Operations
                 args.Add("-x");
             }
 
-            if (options.PathSpec != null && options.PathSpec.Count > 0)
+            if (options.PathSpec != null)
             {
+                var paths = Guard.Paths(options.PathSpec, nameof(options.PathSpec));
+                if (paths.Count == 0)
+                {
+                    return Array.Empty<string>();
+                }
                 args.Add("--");
-                args.AddRange(Guard.Paths(options.PathSpec, nameof(options.PathSpec)));
+                args.AddRange(paths);
             }
 
             var result = await _context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);

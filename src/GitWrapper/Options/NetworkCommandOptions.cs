@@ -20,7 +20,7 @@ namespace GitWrapper.Options
         /// <summary>Gets or sets a positive shallow fetch depth (<c>--depth</c>).</summary>
         public int? Depth { get; set; }
 
-        /// <summary>Gets or sets optional explicit refspecs to fetch.</summary>
+        /// <summary>Gets or sets a nonempty list of explicit refspecs to fetch, or null for Git's defaults.</summary>
         public IReadOnlyList<string>? RefSpecs { get; set; }
 
         /// <summary>Gets or sets optional per-call credentials.</summary>

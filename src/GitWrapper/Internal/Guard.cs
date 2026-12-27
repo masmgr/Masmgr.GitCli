@@ -19,6 +19,10 @@ namespace GitWrapper.Internal
             return operand;
         }
 
+        // Only null selects Git's default revision. A blank target is usually a caller error.
+        internal static string? OptionalOperand(string? value, string paramName) =>
+            value == null ? null : Operand(value, paramName);
+
         // A NUL can truncate an argument at the process or batch protocol boundary.
         // Empty arguments are valid for raw commands and configuration values.
         internal static string Argument(string? value, string paramName)
@@ -43,6 +47,15 @@ namespace GitWrapper.Internal
                 result.Add(FilePath(path, paramName));
             }
             return result;
+        }
+
+        // Omitting a filter in a Git command would silently select the entire tree.
+        internal static List<string> PathSpecs(IEnumerable<string> paths, string paramName)
+        {
+            var result = Paths(paths, paramName);
+            return result.Count == 0
+                ? throw new ArgumentException("Specify at least one pathspec or omit the filter.", paramName)
+                : result;
         }
 
         internal static void NonNegative(int? value, string paramName)

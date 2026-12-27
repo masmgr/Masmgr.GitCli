@@ -22,7 +22,7 @@ namespace GitWrapper.Options
         /// <summary>Gets or sets an optional path prefix prepended to every entry in the archive (<c>--prefix</c>).</summary>
         public string? Prefix { get; set; }
 
-        /// <summary>Gets or sets optional pathspecs restricting which files are included in the archive.</summary>
+        /// <summary>Gets or sets a nonempty list of pathspecs for the archive, or null for the entire tree.</summary>
         public IReadOnlyList<string>? PathSpec { get; set; }
     }
 
@@ -87,7 +87,7 @@ namespace GitWrapper.Options
         /// <summary>Gets or sets a value indicating whether to perform a dry run without deleting files (<c>-n</c>).</summary>
         public bool DryRun { get; set; }
 
-        /// <summary>Gets or sets optional pathspecs to limit cleaning scope.</summary>
+        /// <summary>Gets or sets the pathspecs to clean. Null selects the whole worktree. An empty list selects nothing.</summary>
         public IReadOnlyList<string>? PathSpec { get; set; }
     }
 

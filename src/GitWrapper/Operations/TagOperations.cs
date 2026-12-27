@@ -72,7 +72,7 @@ namespace GitWrapper.Operations
             }
 
             args.Add(tagName);
-            if (!string.IsNullOrWhiteSpace(options.Target))
+            if (options.Target != null)
             {
                 args.Add(Guard.Operand(options.Target, nameof(options.Target)));
             }
@@ -105,7 +105,7 @@ namespace GitWrapper.Operations
             }
 
             args.Add(tagName);
-            if (!string.IsNullOrWhiteSpace(options.Target))
+            if (options.Target != null)
             {
                 args.Add(Guard.Operand(options.Target, nameof(options.Target)));
             }

@@ -87,7 +87,7 @@ namespace GitWrapper.Operations
             }
 
             args.Add(name);
-            args.Add(string.IsNullOrWhiteSpace(committish) ? "HEAD" : Guard.Operand(committish, nameof(committish)));
+            args.Add(Guard.OptionalOperand(committish, nameof(committish)) ?? "HEAD");
 
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
             await lease.Context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);

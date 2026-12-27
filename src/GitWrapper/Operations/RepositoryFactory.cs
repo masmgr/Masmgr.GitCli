@@ -35,9 +35,9 @@ namespace GitWrapper.Operations
                 args.Add("--bare");
             }
 
-            if (!string.IsNullOrWhiteSpace(initOptions.InitialBranchName))
+            if (initOptions.InitialBranchName != null)
             {
-                args.Add("--initial-branch=" + initOptions.InitialBranchName);
+                args.Add("--initial-branch=" + Guard.Operand(initOptions.InitialBranchName, nameof(initOptions.InitialBranchName)));
             }
 
             args.Add(fullPath);
@@ -71,10 +71,10 @@ namespace GitWrapper.Operations
                 args.Add("--bare");
             }
 
-            if (!string.IsNullOrWhiteSpace(cloneOptions.BranchName))
+            if (cloneOptions.BranchName != null)
             {
                 args.Add("--branch");
-                args.Add(cloneOptions.BranchName!);
+                args.Add(Guard.Operand(cloneOptions.BranchName, nameof(cloneOptions.BranchName)));
             }
 
             if (cloneOptions.RecurseSubmodules)

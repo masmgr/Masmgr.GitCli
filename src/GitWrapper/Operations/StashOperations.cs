@@ -61,10 +61,10 @@ namespace GitWrapper.Operations
                 args.Add("--keep-index");
             }
 
-            if (!string.IsNullOrWhiteSpace(message))
+            if (message != null)
             {
                 args.Add("-m");
-                args.Add(message!);
+                args.Add(Guard.NotNullOrWhiteSpace(message, nameof(message)));
             }
 
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
