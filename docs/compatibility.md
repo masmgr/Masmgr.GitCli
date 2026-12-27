@@ -89,7 +89,7 @@ For a bare repository, `WorkingDirectory` is the bare repository directory and w
 | --- | --- |
 | `status.Staged` included every indexed change. | `Staged` contains staged modifications to existing files. Use `AllStaged` for additions, modifications, deletions, renames and type changes together. |
 | `RetrieveStatus()` omitted ignored entries. | Use `new StatusOptions { IncludeIgnored = false }` to retain the former behavior. |
-| `Commit.Message` discarded trailing line breaks. | It preserves trailing newlines, including a missing final newline. Use `MessageShort` for a subject line. |
+| `Commit.Message` discarded trailing line breaks. | Both buffered and streamed history preserve CR, LF, CRLF and a missing final newline. Use `MessageShort` for a subject line. |
 | A range could return a single commit from `LookupCommit`. | Use `repo.Commits.GetRange("v1", "v2")` for ranges. Single-commit lookups and ID resolution return null for `v1..v2`. |
 
 ```csharp
@@ -99,6 +99,18 @@ foreach (var entry in status.AllStaged)
     Console.WriteLine($"{entry.State} {entry.FilePath}");
 }
 ```
+
+### Reading files and worktrees
+
+A missing revision or path returns `null` from `ReadFileBytes` and `ReadFileText`,
+a `null` entry from `ReadFilesBatch`, and `false` from `CopyFileToStream`.
+A directory at the requested path causes `InvalidDataException` in all four APIs.
+For direct `cat-file blob` requests, custom executors should preserve Git's
+exit code and C-locale diagnostics so the wrapper can distinguish lookup
+failures from other Git errors.
+
+`Worktrees.List()` reports a null `HeadId` before the first commit, including
+when Git prints an all-zero SHA-1 or SHA-256 ID.
 
 ### Handling missing commits and failures
 

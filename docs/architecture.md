@@ -9,11 +9,16 @@ repository lifetime, Git operations, concurrency and process execution.
 ```mermaid
 flowchart TD
     Repo[GitRepository] --> Factory[RepositoryFactory]
-    Repo --> State[RepositoryStateReader]
+    Repo --> Discovery[RepositoryDiscovery]
+    Discovery --> Factory
+    Repo --> Info[RepositoryInfoReader]
+    Repo --> Snapshot[RepositorySnapshotReader]
     Repo --> Ops[Feature operations]
-    State --> Ops
+    Snapshot --> Info
+    Snapshot --> Ops
     Factory --> Context[GitRepositoryContext]
-    State --> Context
+    Discovery --> Context
+    Info --> Context
     Ops --> Context
     Ops --> Parsers[Parsers]
     Parsers --> Models[Models]
@@ -26,8 +31,10 @@ flowchart TD
 | Responsibility | Owner | Example |
 | --- | --- | --- |
 | Public entry points and synchronous wrappers | [GitRepository](../src/GitWrapper/GitRepository.cs) | Delegate a status query to `Index` and use `SyncRunner` for synchronous calls |
-| Opening, initializing, cloning and discovery | [RepositoryFactory](../src/GitWrapper/Operations/RepositoryFactory.cs) | Lock the clone destination while running Git outside that directory |
-| Repository information, HEAD and snapshots | [RepositoryStateReader](../src/GitWrapper/Operations/RepositoryStateReader.cs) | Combine status and identity under a single read lease |
+| Initialization, cloning and context creation | [RepositoryFactory](../src/GitWrapper/Operations/RepositoryFactory.cs) | Lock the clone destination while running Git outside that directory |
+| Discovery and validation | [RepositoryDiscovery](../src/GitWrapper/Operations/RepositoryDiscovery.cs) | Distinguish an exact root from a file or directory inside a worktree |
+| Repository information and HEAD | [RepositoryInfoReader](../src/GitWrapper/Operations/RepositoryInfoReader.cs) | Distinguish a detached HEAD from an unborn branch |
+| Snapshot assembly | [RepositorySnapshotReader](../src/GitWrapper/Operations/RepositorySnapshotReader.cs) | Combine status and identity under a single read lease |
 | Command arguments, access mode and exit semantics | [Operations](../src/GitWrapper/Operations) | Interpret a silent exit 1 from a configuration lookup as an absent key |
 | Repository commands and lease lifetime | [GitRepositoryContext](../src/GitWrapper/Operations/GitRepositoryContext.cs) | Hold the read slot until the caller disposes the log enumerator |
 | Cross-instance and cross-process coordination | [RepositoryGate](../src/GitWrapper/Internal/RepositoryGate.cs) | Wait for readers to finish before admitting an exclusive command |
@@ -52,7 +59,7 @@ coordinates readers and writers. It does not parse Git command lines.
   before the first command. Pass `lease.Context` to every nested operation.
   Dispose the lease when the last dependent command finishes. A read lease
   rejects exclusive commands and a disposed lease rejects further use.
-- The factory can supply a full `GitCommandRequest` with an explicit access mode
+- The factory and discovery code can supply a full `GitCommandRequest` with an explicit access mode
   when the process directory differs from the repository being coordinated.
   The standalone `GitEnvironment` probe has no repository to lock.
 
@@ -63,7 +70,23 @@ repository reads HEAD separately and skips status. Other Git clients and direct
 filesystem changes can still affect the result. See
 [repository concurrency](performance.md#repository-concurrency) for limits.
 
+## Incremental history
+
+`QueryByAsync` and `StreamAsync` use the same NUL-separated fields from `git log -z`.
+For streamed history, the executor writes raw output to `CommitRecordStream` via
+`ExecuteToStreamAsync`. Custom executors must preserve all bytes, including NUL,
+CR and LF. Splitting stdout into lines loses the original message endings.
+The stream decodes each complete UTF-8 field and passes it to the same record
+parser as buffered history. `CallbackStream` waits for the consumer to advance
+before publishing the next commit or blob. Disposing the enumerator stops the
+producer and releases its read lease.
+
 ## Binary output and custom executors
+
+`FileContentReader` handles single files. `FileBatchReader` groups paths and asks
+`TreeQueryPlanner` whether a large batch can use bounded, literal tree queries.
+`BlobBatchExecutor` runs the batch protocol under the current lease.
+`ArchiveOperations` builds the separate `git archive` request.
 
 Operations use the context for all repository I/O. Only the execution layer
 uses CliWrap pipes. The built-in executor implements the internal
@@ -73,7 +96,9 @@ finish before the stream is released. Custom executors use their existing
 read-only memory stream. The executor owns that initial allocation.
 
 Both paths use `BlobBatchReader` for batch response validation, including object
-types, payload lengths, missing paths and memory budgets. The public
+types, payload lengths, missing paths and memory budgets. `BatchInput` owns the
+shared buffer and checks the final LF and end of output. `BlobStream` limits
+each consumer to one payload. The public
 `CatFileBatchParser.Parse` retains its tolerant behavior for callers parsing
 already buffered data. Single-file reads on custom executors keep the
 `cat-file blob` request form.
@@ -85,5 +110,6 @@ Run the [solution checks](versioning.md#building-testing-and-coverage).
 cover nested scopes and cancellation.
 [ConcurrencyAndLockingTests](../tests/GitWrapper.Tests/Integration/ConcurrencyAndLockingTests.cs)
 exercise real readers and writers.
-[CommandArgumentBuilderTests](../tests/GitWrapper.Tests/Execution/CommandArgumentBuilderTests.cs)
-check command contracts with a custom executor.
+[Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature
+using `RecordingGitCommandExecutor`. [SyncWrapperTests](../tests/GitWrapper.Tests/Execution/SyncWrapperTests.cs)
+verify the complete command sequence for synchronous calls.
