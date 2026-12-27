@@ -27,7 +27,7 @@ namespace GitWrapper.Operations
         }
 
         /// <summary>
-        /// Reads raw bytes of a file at the specified revision (commit SHA, tag, or branch).
+        /// Reads raw file bytes at a commit, tag or branch into a caller-owned array.
         /// Returns <see langword="null"/> if the revision or path is missing.
         /// </summary>
         /// <exception cref="InvalidDataException">A requested path identifies a directory instead of a blob.</exception>
@@ -77,7 +77,7 @@ namespace GitWrapper.Operations
 
         /// <summary>
         /// Reads raw bytes of multiple files at the specified revision using <c>git cat-file --batch</c>. Paths with line breaks are read individually.
-        /// A missing revision or path produces a null value for each affected entry.
+        /// Each distinct path key has an independent array. A missing revision or path produces a null value for each affected entry.
         /// </summary>
         /// <exception cref="InvalidDataException">A requested path identifies a directory instead of a blob.</exception>
         public Task<IReadOnlyDictionary<string, byte[]?>> ReadFilesBatchAsync(

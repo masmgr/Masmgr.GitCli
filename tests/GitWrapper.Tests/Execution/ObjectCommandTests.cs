@@ -47,6 +47,26 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task FileBytes_OwnTheirBufferAcrossExecutorReuse()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var shared = new byte[] { 1, 2 };
+            recorder.BinaryOutputs["cat-file"] = shared;
+            var repo = recorder.CreateRepository(temp.Path);
+
+            var first = await repo.Objects.ReadFileBytesAsync("HEAD", "one");
+            shared[0] = 9;
+            var second = await repo.Objects.ReadFileBytesAsync("HEAD", "two");
+
+            Assert.Equal(new byte[] { 1, 2 }, first);
+            Assert.Equal(new byte[] { 9, 2 }, second);
+            second![1] = 99;
+            Assert.Equal(2, shared[1]);
+            Assert.Equal(2, recorder.Requests.Count);
+        }
+
+        [Fact]
         public async Task FileBatch_IndividualReadsOwnTheirBuffersEvenWhenTheExecutorReusesOne()
         {
             using var temp = new Integration.TempDirectory();

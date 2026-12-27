@@ -29,7 +29,13 @@ namespace GitWrapper.Operations
                     token).ConfigureAwait(false);
             }
 
-            // Custom executors retain the binary request contract and own the original allocation.
+            // Only arrays returned to callers need a copy. Streaming reads already allocate their own.
+            var bytes = await ReadExecutorBufferAsync(spec, budget, token).ConfigureAwait(false);
+            return bytes == null ? null : (byte[])bytes.Clone();
+        }
+
+        private async Task<byte[]?> ReadExecutorBufferAsync(string spec, BlobReadBudget budget, CancellationToken token)
+        {
             var args = new[] { "cat-file", "blob", spec };
             var result = await context.ReadBinaryAsync(
                 args,
@@ -134,7 +140,7 @@ namespace GitWrapper.Operations
                 }, cancellationToken).ConfigureAwait(false);
             }
 
-            var bytes = await ReadBytesBySpecAsync(spec, budget, cancellationToken).ConfigureAwait(false);
+            var bytes = await ReadExecutorBufferAsync(spec, budget, cancellationToken).ConfigureAwait(false);
             if (bytes == null)
             {
                 return null;

@@ -44,9 +44,7 @@ namespace GitWrapper.Operations
                 foreach (var path in individual)
                 {
                     var spec = path.ToObjectSpec(revision);
-                    var bytes = await reader.ReadBytesBySpecAsync(spec, budget, cancellationToken).ConfigureAwait(false);
-                    // A custom executor can reuse its buffer on the next call. The budget already counts this path.
-                    results[path.Original] = bytes != null && !locked.SupportsStreamingReads ? (byte[])bytes.Clone() : bytes;
+                    results[path.Original] = await reader.ReadBytesBySpecAsync(spec, budget, cancellationToken).ConfigureAwait(false);
                 }
             }
             if (ids != null)

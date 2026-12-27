@@ -156,6 +156,10 @@ The last blame line must be at or after the first.
 
 ### Reading files and worktrees
 
+`ReadFileBytes` returns a caller-owned array. `ReadFilesBatch` returns a
+separate array for each distinct key with data. Callers can modify the bytes without
+changing another result or a custom executor's buffer.
+
 A missing revision or path returns `null` from `ReadFileBytes` and `ReadFileText`,
 a `null` entry from `ReadFilesBatch`, and `false` from `CopyFileToStream`.
 A directory at the requested path causes `InvalidDataException` in all four APIs.

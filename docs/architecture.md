@@ -209,9 +209,12 @@ When several queries are needed, it resolves the tree once. If a lookup cannot
 provide all blob IDs, the fallback uses that same tree for path-based requests.
 `BlobBatchExecutor` sends paths or object IDs to `cat-file --batch`. All reads
 in a batch share one byte budget, including copies for distinct paths that
-refer to the same blob. Individual reads for paths containing line breaks
-copy custom executor buffers before the next request can reuse them. Each
-distinct result key consumes its payload size once.
+refer to the same blob. Each distinct result key consumes its payload size once.
+
+`FileContentReader` copies a custom executor's buffer when returning a byte
+array, including individual reads for paths containing line breaks in a
+batch. Text decoding consumes the original buffer directly. Streaming reads
+already allocate independent arrays when buffering a blob.
 
 `ArchiveOperations` validates the export options before acquiring an exclusive
 lease. It creates the output directory and runs `git archive` inside that lease.
