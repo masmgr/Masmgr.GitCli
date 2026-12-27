@@ -22,6 +22,9 @@ namespace GitWrapper.Execution
         /// <summary>Gets a value indicating whether the command exited with code 0.</summary>
         public bool IsSuccess => ExitCode == 0;
 
+        // Only for queries whose "not found" result is a silent exit 1.
+        internal bool IsQuietMiss => ExitCode == 1 && string.IsNullOrEmpty(StandardError);
+
         /// <summary>Initializes a new instance of <see cref="GitCommandResult"/>.</summary>
         /// <param name="exitCode">The process exit code.</param>
         /// <param name="standardOutput">The captured standard output text.</param>

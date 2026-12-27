@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using GitWrapper.Exceptions;
 using GitWrapper.Models;
 using GitWrapper.Options;
 using Xunit;
@@ -10,6 +11,41 @@ namespace GitWrapper.Tests.Integration
 {
     public class RepositoryRegressionTests
     {
+        [Theory]
+        [InlineData("invalid-ref-value")]
+        [InlineData("1111111111111111111111111111111111111111")]
+        public async Task BrokenHead_DoesNotUnstageTrackedFiles(string brokenRef)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var path = Path.Combine(temp.Path, "tracked");
+            File.WriteAllText(path, "original");
+            await repo.StageAsync("tracked");
+            await repo.CommitAsync("initial");
+            File.WriteAllText(path, "staged");
+            await repo.StageAsync("tracked");
+            var listIndex = new[] { "ls-files", "--stage" };
+            var before = (await repo.ExecuteRawAsync(listIndex)).StandardOutput;
+            Assert.NotEmpty(before);
+
+            File.WriteAllText(Path.Combine(temp.Path, ".git", "refs", "heads", "main"), brokenRef + "\n");
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.UnstageAsync("tracked"));
+            Assert.Equal(before, (await repo.ExecuteRawAsync(listIndex)).StandardOutput);
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.Commits.ResolveIdAsync("HEAD"));
+        }
+
+        [Fact]
+        public async Task ConfigGet_DistinguishesAbsentEmptyAndInvalidKeys()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            Assert.Null(await repo.Config.GetAsync("test.missing", ConfigurationLevel.Local));
+            await repo.Config.SetAsync("test.empty", string.Empty);
+            Assert.Equal(string.Empty, repo.Config.Get("test.empty", ConfigurationLevel.Local));
+            var error = await Assert.ThrowsAsync<GitException>(() => repo.Config.GetAsync("noSection"));
+            Assert.NotEmpty(error.StandardError);
+        }
+
         [Fact]
         public async Task OpenFrom_IgnoresEmptyNestedGitDirectory()
         {

@@ -18,7 +18,6 @@ namespace GitWrapper.Operations
     public sealed class IndexOperations : IIndexOperations
     {
         private static readonly string[] AddAllArgs = { "add", "--all" };
-        private static readonly string[] VerifyHeadArgs = { "rev-parse", "--verify", "HEAD" };
 
         private readonly GitRepositoryContext _context;
 
@@ -189,27 +188,22 @@ namespace GitWrapper.Operations
 
             // Check if HEAD exists; on an unborn branch, use `git rm --cached`.
             using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            var headCheck = await lease.Context.RunAsync(
-                VerifyHeadArgs,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+            var head = await RevisionResolver.ResolveCommitAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
 
             var args = literal ? new List<string> { "--literal-pathspecs" } : new List<string>();
-            if (headCheck.IsSuccess)
+            if (head != null)
             {
                 args.Add("restore");
                 args.Add("--staged");
-                args.Add("--");
-                args.AddRange(pathList);
             }
             else
             {
                 args.Add("rm");
                 args.Add("--cached");
                 args.Add("-r");
-                args.Add("--");
-                args.AddRange(pathList);
             }
+            args.Add("--");
+            args.AddRange(pathList);
 
             await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }

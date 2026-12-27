@@ -12,8 +12,6 @@ namespace GitWrapper
     /// <summary>Convenience queries for repository state and identity.</summary>
     public static class RepositoryExtensions
     {
-        private static readonly string[] SymbolicHead = { "symbolic-ref", "-q", "HEAD" };
-
         /// <summary>Gets combined flags for a literal file path.</summary>
         public static Task<FileStatus> GetFileStatusAsync(this IGitRepository repo, string path, CancellationToken cancellationToken = default) =>
             Guard.NotNull(repo, nameof(repo)).Index.GetFileStatusAsync(path, cancellationToken);
@@ -42,15 +40,15 @@ namespace GitWrapper
         public static async Task<string?> GetCurrentBranchNameAsync(this IGitRepository repo, CancellationToken cancellationToken = default)
         {
             Guard.NotNull(repo, nameof(repo));
-            var result = await repo.ExecuteRawAsync(SymbolicHead, false, cancellationToken).ConfigureAwait(false);
-            if (result.ExitCode == 1)
+            var result = await repo.ExecuteRawAsync(RevisionResolver.SymbolicHead, false, cancellationToken).ConfigureAwait(false);
+            if (result.IsQuietMiss)
             {
                 return null;
             }
 
             if (!result.IsSuccess)
             {
-                throw GitRepositoryContext.CreateClassifiedException(result, SymbolicHead);
+                throw GitRepositoryContext.CreateClassifiedException(result, RevisionResolver.SymbolicHead);
             }
 
             const string prefix = "refs/heads/";

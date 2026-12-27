@@ -334,25 +334,7 @@ namespace GitWrapper.Operations
                 return null;
             }
 
-            var args = new[] { "rev-parse", "--verify", "--quiet", revisionSpec + "^{commit}" };
-            var result = await _context.RunAsync(
-                args,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            if (result.ExitCode == 1 && string.IsNullOrWhiteSpace(result.StandardError))
-            {
-                return null;
-            }
-
-            if (!result.IsSuccess)
-            {
-                throw GitRepositoryContext.CreateClassifiedException(result, args);
-            }
-
-            return ObjectId.TryParse(result.StandardOutput.Trim(), out var id)
-                ? id
-                : throw new System.IO.InvalidDataException("Git returned an invalid commit ID.");
+            return await RevisionResolver.ResolveCommitAsync(_context, revisionSpec, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="ResolveIdAsync"/>.</summary>

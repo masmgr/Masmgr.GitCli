@@ -108,6 +108,16 @@ you only need the ID, or a history query to load many commits at once.
 Git command failures such as running outside a repository now propagate as `GitException` subclasses.
 Catch `RepositoryNotFoundException` separately when the application can prompt for another directory.
 
+When Git cannot resolve HEAD, GitWrapper checks that it points to an absent local
+branch before treating it as unborn. A broken ref or a missing commit object
+raises a `GitException` before `Unstage` changes the index. A normal committed
+HEAD still needs only one lookup.
+
+`Config.Get` returns `null` for an absent key and an empty string for an empty
+value. An invalid key reported by Git now raises a `GitException`. Callers that
+previously treated invalid keys as absent should validate the key or handle
+the exception.
+
 ### Handling merge results
 
 ```csharp

@@ -37,6 +37,38 @@ namespace GitWrapper.Tests.Execution
             Assert.Empty(recorder.Requests);
         }
 
+        [Theory]
+        [InlineData(1, "fatal: unable to read HEAD")]
+        [InlineData(128, "fatal: not a git repository")]
+        public async Task HeadProbeFailure_StopsBeforeAnyMutation(int exitCode, string stderr)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(exitCode, stderr: stderr);
+            var repo = recorder.CreateRepository(temp.Path);
+            var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.UnstageAsync("file"));
+            Assert.Equal(stderr, error.StandardError);
+            Assert.Single(recorder.Requests);
+            recorder.Requests.Clear();
+            await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.MergeAsync("topic"));
+            Assert.Single(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task Unstage_ConfirmsUnbornBranchBeforeRemovingFromIndex()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            recorder.Responses.Enqueue(new GitCommandResult(1, "", "", TimeSpan.Zero));
+            recorder.Responses.Enqueue(new GitCommandResult(0, "refs/heads/main\n", "", TimeSpan.Zero));
+            recorder.Responses.Enqueue(new GitCommandResult(1, "", "", TimeSpan.Zero));
+            await recorder.CreateRepository(temp.Path).UnstageAsync("file");
+            Assert.Collection(recorder.Requests,
+                r => Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "HEAD^{commit}" }, r.Arguments),
+                r => Assert.Equal(new[] { "symbolic-ref", "-q", "HEAD" }, r.Arguments),
+                r => Assert.Equal(new[] { "show-ref", "--verify", "--quiet", "refs/heads/main" }, r.Arguments),
+                r => Assert.Equal(new[] { "--literal-pathspecs", "rm", "--cached", "-r", "--", "file" }, r.Arguments));
+        }
+
         [Fact]
         public async Task MergeAsync_ChecksAncestryWhenHeadIsUnchanged()
         {
@@ -45,7 +77,7 @@ namespace GitWrapper.Tests.Execution
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
             await repo.MergeAsync("feature");
-            Assert.Equal(new[] { "rev-parse", "--verify", "feature^{commit}" }, recorder.Requests[1].Arguments);
+            Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "feature^{commit}" }, recorder.Requests[1].Arguments);
             Assert.Equal(new[] { "merge-base", "--is-ancestor", id, id }, recorder.Requests[4].Arguments);
         }
 
@@ -170,7 +202,7 @@ namespace GitWrapper.Tests.Execution
         [Fact]
         public async Task PullAsync_BuildsRebasePruneAndFastForwardFlags()
         {
-            var recorder = new RecordingGitCommandExecutor(stdout: "Already up to date.\n");
+            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
 
@@ -275,7 +307,7 @@ namespace GitWrapper.Tests.Execution
         [Fact]
         public async Task SetUpstreamStashClearAndMultiPathStageUnstage_BuildExpectedArguments()
         {
-            var recorder = new RecordingGitCommandExecutor();
+            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
 
@@ -299,7 +331,7 @@ namespace GitWrapper.Tests.Execution
         [Fact]
         public void SyncWrappers_WireThroughToUnderlyingCommands()
         {
-            var recorder = new RecordingGitCommandExecutor(stdout: "Already up to date.\n");
+            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
 
@@ -320,6 +352,7 @@ namespace GitWrapper.Tests.Execution
             repo.Branches.SetUpstream("main", "origin/main");
 
             repo.Commits.QueryBy();
+            recorder.Responses.Enqueue(new GitCommandResult(0, "invalid", "", TimeSpan.Zero));
             Assert.Throws<InvalidDataException>(() => repo.Commits.Lookup("HEAD"));
 
             repo.Config.Get("user.name");
@@ -354,6 +387,7 @@ namespace GitWrapper.Tests.Execution
             repo.Tags.Get("v1.0");
             repo.Tags.Remove("v1.0");
 
+            recorder.Responses.Enqueue(new GitCommandResult(0, "invalid", "", TimeSpan.Zero));
             Assert.Throws<InvalidDataException>(() => repo.Commits.ResolveId("HEAD"));
             repo.Diff.CompareFileChanges("v1", "v2");
             repo.Diff.CompareFileNames("v1", "v2");
@@ -470,7 +504,7 @@ namespace GitWrapper.Tests.Execution
         [Fact]
         public async Task ExtendedCommands_SubmodulesWorktreesCleanArchiveAndSequencers_BuildExpectedArguments()
         {
-            var recorder = new RecordingGitCommandExecutor(stdout: "Removing temp.log\n");
+            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
 
@@ -498,6 +532,7 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new[] { "rebase", "--autostash", "--onto", "base", "main" }, recorder.Requests[1].Arguments);
 
             recorder.Requests.Clear();
+            recorder.Responses.Enqueue(new GitCommandResult(0, "Removing temp.log\n", "", TimeSpan.Zero));
             var cleaned = await repo.Maintenance.CleanAsync(new CleanOptions { IncludeDirectories = true, OnlyIgnored = true, DryRun = true, PathSpec = new[] { "out/" } });
             Assert.Equal(new[] { "clean", "-n", "-d", "-X", "--", "out/" }, Assert.Single(recorder.Requests).Arguments);
             Assert.Equal(new[] { "temp.log" }, cleaned);
@@ -618,12 +653,13 @@ namespace GitWrapper.Tests.Execution
         public async Task ConvenienceOperations_KeepPathspecsExplicitAndHonorTracking()
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor(stdout: "refs/heads/topic\tteam\trefs/heads/shared\n");
+            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
             var repo = recorder.CreateRepository(temp.Path);
             repo.StageByPathSpec("*.cs", new StageOptions { UpdateOnly = true });
             Assert.Equal(new[] { "add", "--update", "--", "*.cs" }, recorder.Requests[0].Arguments);
             await repo.UnstageByPathSpecAsync("*.cs");
             Assert.Equal(new[] { "restore", "--staged", "--", "*.cs" }, recorder.Requests[2].Arguments);
+            recorder.Responses.Enqueue(new GitCommandResult(0, "refs/heads/topic\tteam\trefs/heads/shared\n", "", TimeSpan.Zero));
             await repo.Network.PushCurrentBranchAsync();
             Assert.Equal(new[] { "push", "--", "team", "refs/heads/topic:refs/heads/shared" }, recorder.Requests[4].Arguments);
             var options = new FetchOptions { Prune = true };
@@ -734,6 +770,8 @@ namespace GitWrapper.Tests.Execution
 
             public List<GitCommandRequest> Requests { get; } = new();
 
+            public Queue<GitCommandResult> Responses { get; } = new();
+
             // Argument tests start with an open context so discovery does not consume a recorded response.
             public GitRepository CreateRepository(string path, GitCredentials? credentials = null) =>
                 new GitRepository(new Operations.GitRepositoryContext(path, this, credentials));
@@ -750,7 +788,9 @@ namespace GitWrapper.Tests.Execution
                 CancellationToken cancellationToken = default)
             {
                 Requests.Add(request);
-                return Task.FromResult(new GitCommandResult(_exitCode, _stdout, _stderr, TimeSpan.Zero));
+                return Task.FromResult(Responses.Count > 0
+                    ? Responses.Dequeue()
+                    : new GitCommandResult(_exitCode, _stdout, _stderr, TimeSpan.Zero));
             }
 
             public Task<GitBinaryCommandResult> ExecuteBinaryAsync(

@@ -369,7 +369,8 @@ namespace GitWrapper
             var infoRes = await _context.RunAsync(
                 HeadInfoArgs, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!infoRes.IsSuccess && (infoRes.ExitCode != 1 || !string.IsNullOrEmpty(infoRes.StandardError)))
+            if (!infoRes.IsSuccess && (!infoRes.IsQuietMiss ||
+                !await RevisionResolver.IsUnbornHeadAsync(_context, cancellationToken).ConfigureAwait(false)))
             {
                 throw GitRepositoryContext.CreateClassifiedException(infoRes, HeadInfoArgs);
             }
@@ -388,10 +389,11 @@ namespace GitWrapper
                     RevParseTopLevelArgs,
                     throwOnNonZeroExitCode: false,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
-                if (topLevelRes.IsSuccess && !string.IsNullOrWhiteSpace(topLevelRes.StandardOutput))
+                if (!topLevelRes.IsSuccess)
                 {
-                    workDir = Path.GetFullPath(topLevelRes.StandardOutput.Trim());
+                    throw GitRepositoryContext.CreateClassifiedException(topLevelRes, RevParseTopLevelArgs);
                 }
+                workDir = Path.GetFullPath(topLevelRes.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators));
             }
 
             var isHeadUnborn = !infoRes.IsSuccess;

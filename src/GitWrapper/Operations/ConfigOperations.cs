@@ -29,13 +29,12 @@ namespace GitWrapper.Operations
         {
             var args = new[] { "config", "--null", "--get-regexp", "^user[.](name|email)$" };
             var result = await _context.RunAsync(args, throwOnNonZeroExitCode: false, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (result.IsQuietMiss)
+            {
+                return null;
+            }
             if (!result.IsSuccess)
             {
-                if (result.ExitCode == 1 && string.IsNullOrEmpty(result.StandardError))
-                {
-                    return null;
-                }
-
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
@@ -70,8 +69,7 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            // Exit code 1 means key was not found.
-            if (result.ExitCode == 1)
+            if (result.IsQuietMiss)
             {
                 return null;
             }

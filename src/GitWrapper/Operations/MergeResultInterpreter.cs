@@ -34,20 +34,20 @@ namespace GitWrapper.Operations
                 var conflicts = await GetConflictedFilesAsync(context, cancellationToken).ConfigureAwait(false);
                 if (conflicts.Count > 0)
                 {
-                    var stoppedHead = await ResolveAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
+                    var stoppedHead = await RevisionResolver.ResolveCommitAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
                     return new MergeResult(MergeStatus.Conflicts, previousHead, stoppedHead, conflicts, combined);
                 }
 
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
-            var head = await ResolveAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
+            var head = await RevisionResolver.ResolveCommitAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
             MergeStatus status;
             if (args[0] == "merge" || args[0] == "pull")
             {
                 if (args[0] == "pull")
                 {
-                    target = await ResolveAsync(context, "FETCH_HEAD", cancellationToken).ConfigureAwait(false);
+                    target = await RevisionResolver.ResolveCommitAsync(context, "FETCH_HEAD", cancellationToken).ConfigureAwait(false);
                 }
 
                 status = await ClassifyMergeAsync(context, previousHead, head, target, cancellationToken).ConfigureAwait(false);
@@ -139,20 +139,6 @@ namespace GitWrapper.Operations
             }
 
             return diffResult.StandardOutput.Split(ParserPrimitives.NullSeparator, StringSplitOptions.RemoveEmptyEntries);
-        }
-
-        public static async Task<ObjectId?> ResolveAsync(
-            GitRepositoryContext context, string revision,
-            CancellationToken cancellationToken)
-        {
-            var revResult = await context.RunAsync(
-                new[] { "rev-parse", "--verify", revision + "^{commit}" },
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return revResult.IsSuccess && ObjectId.TryParse(revResult.StandardOutput.Trim(), out var id)
-                ? id
-                : null;
         }
     }
 }

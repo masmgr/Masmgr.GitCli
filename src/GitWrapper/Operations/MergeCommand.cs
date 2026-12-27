@@ -34,9 +34,9 @@ namespace GitWrapper.Operations
             // Keep both HEAD snapshots and conflict inspection under the same write lease.
             using var lease = await context.LockAsync(true, cancellationToken).ConfigureAwait(false);
             var locked = lease.Context;
-            var previousHead = await MergeResultInterpreter.ResolveAsync(locked, "HEAD", cancellationToken).ConfigureAwait(false);
+            var previousHead = await RevisionResolver.ResolveCommitAsync(locked, "HEAD", cancellationToken).ConfigureAwait(false);
             var target = mergeTarget == null ? null
-                : await MergeResultInterpreter.ResolveAsync(locked, mergeTarget, cancellationToken).ConfigureAwait(false);
+                : await RevisionResolver.ResolveCommitAsync(locked, mergeTarget, cancellationToken).ConfigureAwait(false);
 
             var result = await locked.RunAsync(
                 args,
