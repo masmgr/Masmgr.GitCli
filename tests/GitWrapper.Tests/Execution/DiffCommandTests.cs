@@ -9,7 +9,7 @@ namespace GitWrapper.Tests.Execution
     public class DiffCommandTests
     {
         [Fact]
-        public async Task DiffOptions_BuildsRenameDetectionDiffFilterAndMergeBaseFlags()
+        public async Task CompareFileNames_DisablesRenamesAndAppliesFilterToMergeBaseRange()
         {
             var recorder = new RecordingGitCommandExecutor();
             using var temp = new Integration.TempDirectory();
@@ -22,35 +22,46 @@ namespace GitWrapper.Tests.Execution
                 UseMergeBase = true
             });
 
-            var args = Assert.Single(recorder.TakeRequests()).Arguments;
+            var args = Assert.Single(recorder.Requests).Arguments;
             Assert.Contains("--no-renames", args);
             Assert.Contains("--diff-filter=AM", args);
             Assert.Contains("v1.0...v2.0", args);
+        }
+
+        [Theory]
+        [InlineData(RenameDetectionMode.Renames, 1, "-M1%")]
+        [InlineData(RenameDetectionMode.Renames, 75, "-M75%")]
+        [InlineData(RenameDetectionMode.Copies, 60, "-C60%")]
+        [InlineData(RenameDetectionMode.Copies, 100, "-C100%")]
+        [InlineData(RenameDetectionMode.Renames, null, "-M")]
+        [InlineData(RenameDetectionMode.Copies, null, "-C")]
+        public async Task CompareFileChanges_BuildsSimilarityFlag(RenameDetectionMode mode, int? threshold, string expected)
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            using var temp = new Integration.TempDirectory();
+            var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions
             {
-                RenameDetection = RenameDetectionMode.Renames,
-                RenameSimilarityThreshold = 75
+                RenameDetection = mode,
+                RenameSimilarityThreshold = threshold
             });
-            Assert.Contains("-M75%", Assert.Single(recorder.TakeRequests()).Arguments);
 
-            await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions
-            {
-                RenameDetection = RenameDetectionMode.Copies,
-                RenameSimilarityThreshold = 60
-            });
-            Assert.Contains("-C60%", Assert.Single(recorder.TakeRequests()).Arguments);
+            Assert.Contains(expected, Assert.Single(recorder.Requests).Arguments);
+        }
 
-            await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameDetection = RenameDetectionMode.Renames });
-            Assert.Contains("-M", Assert.Single(recorder.TakeRequests()).Arguments);
-
-            await repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameDetection = RenameDetectionMode.Copies });
-            Assert.Contains("-C", Assert.Single(recorder.TakeRequests()).Arguments);
+        [Theory]
+        [InlineData(0)]
+        [InlineData(101)]
+        public async Task CompareFileChanges_RejectsInvalidSimilarityBeforeExecution(int threshold)
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            using var temp = new Integration.TempDirectory();
+            var repo = recorder.CreateRepository(temp.Path);
 
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-                repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameSimilarityThreshold = 0 }));
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-                repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameSimilarityThreshold = 101 }));
+                repo.Diff.CompareFileChangesAsync("v1.0", "v2.0", new DiffOptions { RenameSimilarityThreshold = threshold }));
+            Assert.Empty(recorder.Requests);
         }
 
         [Fact]
