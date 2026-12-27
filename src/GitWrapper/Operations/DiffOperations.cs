@@ -146,6 +146,7 @@ namespace GitWrapper.Operations
             params string[] formatFlags)
         {
             options ??= new DiffOptions();
+            Guard.NonNegative(options.ContextLines, nameof(options.ContextLines));
             var args = new List<string> { "diff" };
             args.AddRange(formatFlags);
 
@@ -231,6 +232,8 @@ namespace GitWrapper.Operations
 
             switch (options.RenameDetection)
             {
+                case RenameDetectionMode.Default:
+                    break;
                 case RenameDetectionMode.Disabled:
                     args.Add("--no-renames");
                     break;
@@ -244,6 +247,8 @@ namespace GitWrapper.Operations
                         ? $"-C{options.RenameSimilarityThreshold.Value.ToString(CultureInfo.InvariantCulture)}%"
                         : "-C");
                     break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(options), options.RenameDetection, "Invalid rename detection mode.");
             }
         }
 

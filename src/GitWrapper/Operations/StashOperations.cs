@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
 using GitWrapper.Parsers;
@@ -81,6 +82,12 @@ namespace GitWrapper.Operations
         public Stash? Add(string? message = null, StashOptions? options = null) =>
             SyncRunner.Run(() => AddAsync(message, options));
 
+        private static string Selector(int index)
+        {
+            Guard.NonNegative(index, nameof(index));
+            return $"stash@{{{index}}}";
+        }
+
         /// <summary>Applies a stash entry to the working tree without removing it from the stash list.</summary>
         public Task ApplyAsync(int index = 0, bool restoreIndex = false, CancellationToken cancellationToken = default)
         {
@@ -90,7 +97,7 @@ namespace GitWrapper.Operations
                 args.Add("--index");
             }
 
-            args.Add($"stash@{{{index}}}");
+            args.Add(Selector(index));
             return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
@@ -107,7 +114,7 @@ namespace GitWrapper.Operations
                 args.Add("--index");
             }
 
-            args.Add($"stash@{{{index}}}");
+            args.Add(Selector(index));
             return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
@@ -119,7 +126,7 @@ namespace GitWrapper.Operations
         public Task RemoveAsync(int index = 0, CancellationToken cancellationToken = default)
         {
             return _context.RunExclusiveAsync(
-                new[] { "stash", "drop", $"stash@{{{index}}}" },
+                new[] { "stash", "drop", Selector(index) },
                 cancellationToken: cancellationToken);
         }
 

@@ -109,6 +109,11 @@ omit `ListTree`'s optional `subPath` or pass `null`. Literal paths can still
 start with a dash. `GitCommandRequest` keeps a read-only copy of its arguments.
 Raw command arguments can be empty but cannot be null or contain NUL.
 
+Undefined enum values and invalid numeric options raise `ArgumentOutOfRangeException`.
+Log limits, skip counts, diff context lines and stash indices start at zero.
+Clone and fetch depths, mainline parent numbers and blame line numbers start at one.
+The last blame line must be at or after the first.
+
 ### Reading files and worktrees
 
 A missing revision or path returns `null` from `ReadFileBytes` and `ReadFileText`,

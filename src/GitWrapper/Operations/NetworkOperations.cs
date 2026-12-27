@@ -295,10 +295,7 @@ namespace GitWrapper.Operations
                 }
             }
 
-            if (options.Depth <= 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(options), options.Depth, "Fetch depth must be positive.");
-            }
+            Guard.Positive(options.Depth, nameof(options.Depth));
 
             if (options.RefSpecs != null && options.RefSpecs.Count > 0)
             {
@@ -324,11 +321,6 @@ namespace GitWrapper.Operations
             if (branchName != null)
             {
                 Guard.NotNullOrWhiteSpace(branchName, nameof(branchName));
-            }
-
-            if (options.FastForwardStrategy is not (FastForwardStrategy.Default or FastForwardStrategy.FastForwardOnly or FastForwardStrategy.NoFastForward))
-            {
-                throw new ArgumentOutOfRangeException(nameof(options), options.FastForwardStrategy, "Invalid fast-forward strategy.");
             }
 
             if (options.Rebase && options.FastForwardStrategy == FastForwardStrategy.FastForwardOnly)

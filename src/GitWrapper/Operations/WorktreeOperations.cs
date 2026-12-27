@@ -167,6 +167,7 @@ namespace GitWrapper.Operations
                 args.Add("--no-commit");
             }
 
+            Guard.Positive(mainlineParent, nameof(CherryPickOptions.MainlineParentNumber));
             if (mainlineParent.HasValue)
             {
                 args.Add("-m");
@@ -224,6 +225,13 @@ namespace GitWrapper.Operations
             if (options.IgnoreWhitespace)
             {
                 args.Add("-w");
+            }
+
+            Guard.Positive(options.StartLine, nameof(options.StartLine));
+            Guard.Positive(options.EndLine, nameof(options.EndLine));
+            if (options.EndLine < options.StartLine)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), options.EndLine, "End line cannot precede start line.");
             }
 
             if (options.StartLine.HasValue || options.EndLine.HasValue)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,16 +21,20 @@ namespace GitWrapper.Operations
 
     internal static class MergeCommand
     {
-        public static void AppendFastForwardStrategy(List<string> args, FastForwardStrategy strategy)
+        internal static void AppendFastForwardStrategy(List<string> args, FastForwardStrategy strategy)
         {
             switch (strategy)
             {
+                case FastForwardStrategy.Default:
+                    break;
                 case FastForwardStrategy.FastForwardOnly:
                     args.Add("--ff-only");
                     break;
                 case FastForwardStrategy.NoFastForward:
                     args.Add("--no-ff");
                     break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(strategy), strategy, "Invalid fast-forward strategy.");
             }
         }
 

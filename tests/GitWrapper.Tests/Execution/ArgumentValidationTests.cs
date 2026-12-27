@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Models;
 using GitWrapper.Options;
 using Xunit;
 
@@ -86,6 +87,51 @@ namespace GitWrapper.Tests.Execution
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.QueryByAsync(new LogOptions { PathSpec = paths }));
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Maintenance.CleanAsync(new CleanOptions { PathSpec = paths }));
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Diff.CompareAsync(options: new DiffOptions { PathSpec = paths }));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task InvalidEnumValues_AreRejectedBeforeSideEffects()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            var strategy = (FastForwardStrategy)42;
+            const ConfigurationLevel level = (ConfigurationLevel)42;
+
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.MergeAsync("topic", options: new MergeOptions { FastForwardStrategy = strategy }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Network.PullAsync(options: new PullOptions { FastForwardStrategy = strategy }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Config.SetAsync("user.name", "Alice", level));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Config.GetAsync("user.name", level));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Config.ListAsync(level));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Config.UnsetAsync("user.name", level));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Diff.CompareAsync(options: new DiffOptions { RenameDetection = (RenameDetectionMode)42 }));
+            var subdir = Path.Combine(temp.Path, "unused");
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Objects.ExportArchiveAsync(
+                "HEAD", Path.Combine(subdir, "out.zip"), new ArchiveOptions { Format = (ArchiveFormat)42 }));
+            Assert.False(Directory.Exists(subdir));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task InvalidNumericOptions_AreRejectedBeforeAnyCommand()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Commits.QueryByAsync(new LogOptions { MaxCount = -1 }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Commits.QuerySummariesAsync(new LogOptions { Skip = -1 }));
+            await using var log = repo.Commits.StreamAsync(new LogOptions { MaxCount = -1 }).GetAsyncEnumerator();
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => log.MoveNextAsync().AsTask());
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Diff.ComparePatchAsync(options: new DiffOptions { ContextLines = -1 }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.CherryPickAsync("HEAD", options: new CherryPickOptions { MainlineParentNumber = 0 }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.RevertAsync("HEAD", options: new RevertOptions { MainlineParentNumber = -1 }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.BlameAsync("file", new BlameOptions { StartLine = 0 }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.BlameAsync("file", new BlameOptions { StartLine = 3, EndLine = 2 }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repo.Stashes.RemoveAsync(-1));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => GitRepository.CloneAsync("source", temp.Path,
+                new CloneOptions { Depth = 0 }, new GitRepositoryOptions { CommandExecutor = recorder }));
             Assert.Empty(recorder.Requests);
         }
 

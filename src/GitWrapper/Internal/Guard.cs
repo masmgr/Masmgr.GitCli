@@ -45,6 +45,22 @@ namespace GitWrapper.Internal
             return result;
         }
 
+        internal static void NonNegative(int? value, string paramName)
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(paramName, value, "Value must be non-negative.");
+            }
+        }
+
+        internal static void Positive(int? value, string paramName)
+        {
+            if (value <= 0)
+            {
+                throw new ArgumentOutOfRangeException(paramName, value, "Value must be positive.");
+            }
+        }
+
         public static T NotNull<T>(T value, string paramName)
             where T : class
         {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -17,7 +18,12 @@ namespace GitWrapper.Operations
 
             var fullOutputPath = Path.GetFullPath(outputFilePath);
             options ??= new ArchiveOptions();
-            var formatStr = options.Format == ArchiveFormat.Tar ? "tar" : "zip";
+            var formatStr = options.Format switch
+            {
+                ArchiveFormat.Zip => "zip",
+                ArchiveFormat.Tar => "tar",
+                _ => throw new ArgumentOutOfRangeException(nameof(options), options.Format, "Invalid archive format.")
+            };
             var args = new List<string>
             {
                 "archive",

@@ -63,6 +63,7 @@ namespace GitWrapper.Operations
 
             var fullPath = Path.GetFullPath(workdirPath);
             cloneOptions ??= new CloneOptions();
+            Guard.Positive(cloneOptions.Depth, nameof(cloneOptions.Depth));
 
             var args = new List<string> { "clone" };
             if (cloneOptions.IsBare)

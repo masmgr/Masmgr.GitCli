@@ -40,6 +40,8 @@ namespace GitWrapper.Operations
 
         private static List<string> BuildLogArgs(LogOptions options, string formatString)
         {
+            Guard.NonNegative(options.MaxCount, nameof(options.MaxCount));
+            Guard.NonNegative(options.Skip, nameof(options.Skip));
             var args = new List<string> { "log", "--format=" + formatString, "-z" };
 
             if (options.MaxCount.HasValue)

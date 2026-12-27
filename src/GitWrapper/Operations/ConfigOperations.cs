@@ -180,6 +180,8 @@ namespace GitWrapper.Operations
                 case ConfigurationLevel.System:
                     args.Add("--system");
                     break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(level), level, "Invalid configuration level.");
             }
         }
     }

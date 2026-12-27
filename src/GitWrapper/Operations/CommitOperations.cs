@@ -74,10 +74,7 @@ namespace GitWrapper.Operations
         /// <summary>Gets up to the specified number of commits from HEAD, newest first.</summary>
         public Task<IReadOnlyList<Commit>> GetRecentAsync(int count, CancellationToken cancellationToken = default)
         {
-            if (count < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(count), count, "Count must be non-negative.");
-            }
+            Guard.NonNegative(count, nameof(count));
 
             return QueryByAsync(new LogOptions { MaxCount = count }, cancellationToken);
         }
