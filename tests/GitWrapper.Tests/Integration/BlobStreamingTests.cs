@@ -107,9 +107,18 @@ namespace GitWrapper.Tests.Integration
             using var temp = new TempDirectory();
             var (_, _, last) = await CreateBlobsAsync(temp.Path);
 
-            var timed = new GitRepository(temp.Path, new GitRepositoryOptions { DefaultTimeout = TimeSpan.FromSeconds(1) });
+            var timed = new GitRepository(temp.Path, new GitRepositoryOptions { DefaultTimeout = TimeSpan.FromSeconds(3) });
+            Task? pending = null;
             await Assert.ThrowsAsync<TimeoutException>(() => timed.Objects.ProcessBlobsAsync(new[] { last },
-                (_, _, token) => Task.Delay(TimeSpan.FromSeconds(4), token)));
+                (_, _, token) =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    pending = Task.Delay(TimeSpan.FromSeconds(15), token);
+                    return pending;
+                }));
+
+            Assert.NotNull(pending);
+            Assert.True(pending.IsCanceled, "The timeout did not cancel the callback's pending work.");
         }
 
         private static ObjectId[] BatchIds(ObjectId first, ObjectId last)
