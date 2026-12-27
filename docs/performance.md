@@ -42,8 +42,9 @@ var changes = await repo.Diff.CompareRawAsync(oldSha, newSha, cancellationToken:
 - Separate machines, different temporary directories, path aliases such as symlinks,
   other Git clients and direct executor calls do not share these guarantees.
   Git's own lock errors can still occur. Never remove Git lock files automatically.
-- Compound reads such as `GetSnapshotAsync`, `GetHeadAsync`, `ReadFilesBatchAsync`
-  and the two queries in `Diff.CompareAsync` share one read slot per operation.
+- Compound reads such as `GetSnapshotAsync`, `GetHeadAsync`, `Commits.ResolveIdAsync`,
+  `Commits.LookupAsync`, `ReadFilesBatchAsync` and the two queries in
+  `Diff.CompareAsync` share one read slot per operation.
   A commit and its HEAD lookup share one exclusive lease.
   Archive export also takes an exclusive lease, including when the output is
   outside the worktree. It waits for active readers before creating directories.

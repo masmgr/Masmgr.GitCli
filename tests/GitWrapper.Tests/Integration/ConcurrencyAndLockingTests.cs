@@ -16,6 +16,39 @@ namespace GitWrapper.Tests.Integration
     [Trait("Category", "Concurrency")]
     public class ConcurrencyAndLockingTests
     {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task HeadLookup_KeepsFirstCommitOutsideUnbornChecks(bool readDetails)
+        {
+            using var temp = new TempDirectory();
+            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var writer = new GitRepository(temp.Path, new GitRepositoryOptions { MaxConcurrentReads = 1 });
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            Task<Models.Commit>? update = null;
+            var reader = new GitRepository(temp.Path, new GitRepositoryOptions
+            {
+                MaxConcurrentReads = 1,
+                CommandTracer = trace =>
+                {
+                    if (trace.Command == "git rev-parse --verify --quiet HEAD^{commit}" && update == null)
+                    {
+                        // Queue the first commit while the reader still holds the sole slot.
+                        update = writer.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true },
+                            cancellationToken: deadline.Token);
+                    }
+                }
+            });
+
+            var before = readDetails
+                ? (await reader.Commits.LookupAsync("HEAD", deadline.Token))?.Id
+                : await reader.Commits.ResolveIdAsync("HEAD", deadline.Token);
+            Assert.NotNull(update);
+            var committed = await update;
+            Assert.Null(before);
+            Assert.Equal(committed.Id, (await reader.Commits.LookupAsync("HEAD", deadline.Token))!.Id);
+        }
+
         [Fact]
         public async Task Archive_WaitsForReadersBeforeCreatingTheOutputDirectory()
         {

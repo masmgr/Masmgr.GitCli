@@ -138,8 +138,14 @@ namespace GitWrapper.Operations
             string revisionSpec,
             CancellationToken cancellationToken = default)
         {
-            var id = await ResolveIdAsync(revisionSpec, cancellationToken).ConfigureAwait(false);
-            return id == null ? null : await ReadCommitAsync(_context, id.Sha, cancellationToken).ConfigureAwait(false);
+            if (!IsLookupCandidate(revisionSpec, cancellationToken))
+            {
+                return null;
+            }
+
+            using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            var id = await RevisionResolver.ResolveCommitAsync(lease.Context, revisionSpec, cancellationToken).ConfigureAwait(false);
+            return id == null ? null : await ReadCommitAsync(lease.Context, id.Sha, cancellationToken).ConfigureAwait(false);
         }
 
         private static async Task<Commit?> ReadCommitAsync(GitRepositoryContext context, string revision, CancellationToken cancellationToken)
@@ -170,16 +176,22 @@ namespace GitWrapper.Operations
             string revisionSpec,
             CancellationToken cancellationToken = default)
         {
-            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
-
-            cancellationToken.ThrowIfCancellationRequested();
-            // rev-parse can report success with a negated ID for an exclusion.
-            if (revisionSpec.StartsWith("^", StringComparison.Ordinal))
+            if (!IsLookupCandidate(revisionSpec, cancellationToken))
             {
                 return null;
             }
 
-            return await RevisionResolver.ResolveCommitAsync(_context, revisionSpec, cancellationToken).ConfigureAwait(false);
+            // A quiet HEAD miss can require symbolic-ref and show-ref to confirm an unborn branch.
+            using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            return await RevisionResolver.ResolveCommitAsync(lease.Context, revisionSpec, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static bool IsLookupCandidate(string revisionSpec, CancellationToken cancellationToken)
+        {
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            cancellationToken.ThrowIfCancellationRequested();
+            // rev-parse can report success with a negated ID for an exclusion.
+            return !revisionSpec.StartsWith("^", StringComparison.Ordinal);
         }
 
         /// <summary>Synchronous wrapper for <see cref="ResolveIdAsync"/>.</summary>
