@@ -1,4 +1,3 @@
-using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Options;
 using Xunit;
@@ -42,7 +41,7 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task RefLookup_DistinguishesTagsBranchesAndNamePrefixes()
+        public async Task GetHead_ReportsTheUnbornBranch()
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
@@ -52,57 +51,97 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal("main", unborn.FriendlyName);
             Assert.Equal("refs/heads/main", unborn.CanonicalName);
             Assert.True(unborn.IsCurrentRepositoryHead);
-            File.WriteAllText(Path.Combine(temp.Path, "file"), "content");
-            await repo.StageAllAsync();
-            await repo.CommitAsync("initial", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+        }
+
+        [Fact]
+        public async Task RefLookup_DistinguishesATagFromTheCurrentBranchWithTheSameName()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await CommitAsync(repo, "initial");
+
             Assert.Equal("main", (await repo.Tags.AddAsync("main")).FriendlyName);
             Assert.Equal("main", (await repo.GetHeadAsync())!.FriendlyName);
-            await repo.Tags.AddAsync("release/v1");
-            Assert.Null(await repo.Tags.GetAsync("release"));
-            Assert.Equal("release/v1", (await repo.Branches.AddAsync("release/v1")).FriendlyName);
-            Assert.Null(await repo.Branches.GetAsync("release"));
             Assert.Equal("refs/tags/main", (await repo.Tags.GetAsync("refs/tags/main"))!.CanonicalName);
         }
 
         [Fact]
-        public async Task Tags_TargetSpecificCommitsAndPreserveAnnotations()
+        public async Task RefLookup_DoesNotMatchPrefixesOfBranchOrTagNames()
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            var sig = TempDirectory.DefaultSignature;
+            await CommitAsync(repo, "initial");
 
-            var filePath = Path.Combine(temp.Path, "code.cs");
-            File.WriteAllText(filePath, "line1\nline2\n");
-            await repo.StageAllAsync();
-            var c1 = await repo.CommitAsync("C1", sig, sig);
-
-            File.WriteAllText(filePath, "line1\nline2-edited\nline3\n");
-
-            await repo.StageAllAsync();
-            var c2 = await repo.CommitAsync("C2", sig, sig);
-
-            // Tags (lightweight & annotated)
-            var t1 = await repo.Tags.AddAsync("v0.1.0", new TagOptions { Target = c1.Sha });
-            Assert.False(t1.IsAnnotated);
-            Assert.Equal(c1.Id, t1.TargetId);
-
-            var t2 = await repo.Tags.AddAnnotatedAsync("v0.2.0", "Release 0.2.0", sig);
-            Assert.True(t2.IsAnnotated);
-            Assert.Equal(c2.Id, t2.TargetId);
-            Assert.Contains("Release 0.2.0", t2.AnnotationMessage);
-
-            var v2Tag = await repo.Tags.GetAsync("v0.2.0");
-            Assert.NotNull(v2Tag);
-            Assert.True(v2Tag!.IsAnnotated);
-            Assert.Equal(c2.Id, v2Tag.TargetId);
-            Assert.Null(await repo.Tags.GetAsync("nonexistent-tag"));
-
-            Assert.Equal(c1.Id, await repo.Commits.ResolveIdAsync("v0.1.0"));
-            Assert.Equal(c2.Id, await repo.Commits.ResolveIdAsync("v0.2.0"));
-            Assert.Null(await repo.Commits.ResolveIdAsync("no-such-rev"));
-
-            await repo.Tags.RemoveAsync("v0.1.0");
-            Assert.Single(await repo.Tags.ListAsync());
+            await repo.Tags.AddAsync("release/v1");
+            Assert.Null(await repo.Tags.GetAsync("release"));
+            Assert.Equal("release/v1", (await repo.Branches.AddAsync("release/v1")).FriendlyName);
+            Assert.Null(await repo.Branches.GetAsync("release"));
         }
+
+        [Fact]
+        public async Task LightweightTag_TargetsTheSpecifiedCommitInsteadOfHead()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var first = await CommitAsync(repo, "first");
+            await CommitAsync(repo, "second");
+
+            var tag = await repo.Tags.AddAsync("v1", new TagOptions { Target = first.Sha });
+
+            Assert.False(tag.IsAnnotated);
+            Assert.Equal(first.Id, tag.TargetId);
+        }
+
+        [Fact]
+        public async Task AnnotatedTag_PreservesTheMessageAndHeadCommitOnLookup()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var head = await CommitAsync(repo, "release");
+
+            var created = await repo.Tags.AddAnnotatedAsync("v2", "Release 2.0", TempDirectory.DefaultSignature);
+            Assert.True(created.IsAnnotated);
+            Assert.Equal(head.Id, created.TargetId);
+            Assert.Equal("Release 2.0", created.AnnotationMessage);
+
+            var tag = await repo.Tags.GetAsync("v2");
+            Assert.NotNull(tag);
+            Assert.True(tag.IsAnnotated);
+            Assert.Equal(head.Id, tag.TargetId);
+            Assert.Equal(created.AnnotationMessage, tag.AnnotationMessage);
+        }
+
+        [Fact]
+        public async Task ResolveId_ResolvesBothTagKindsToTheirRespectiveCommits()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var first = await CommitAsync(repo, "first");
+            await repo.Tags.AddAsync("v1");
+            var second = await CommitAsync(repo, "second");
+            await repo.Tags.AddAnnotatedAsync("v2", "Release 2.0");
+
+            Assert.Equal(first.Id, await repo.Commits.ResolveIdAsync("v1"));
+            Assert.Equal(second.Id, await repo.Commits.ResolveIdAsync("v2"));
+            Assert.Null(await repo.Commits.ResolveIdAsync("no-such-rev"));
+        }
+
+        [Fact]
+        public async Task RemoveTag_LeavesOtherTagsIntact()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await CommitAsync(repo, "release");
+            await repo.Tags.AddAsync("v1");
+            await repo.Tags.AddAnnotatedAsync("v2", "Release 2.0");
+
+            await repo.Tags.RemoveAsync("v1");
+
+            Assert.Null(await repo.Tags.GetAsync("v1"));
+            Assert.Equal("v2", Assert.Single(await repo.Tags.ListAsync()).FriendlyName);
+        }
+
+        private static Task<Models.Commit> CommitAsync(GitRepository repo, string message) =>
+            repo.CommitAsync(message, options: new CommitOptions { AllowEmptyCommit = true });
     }
 }
