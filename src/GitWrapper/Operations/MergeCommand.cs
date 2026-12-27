@@ -19,7 +19,7 @@ namespace GitWrapper.Operations
         Rebase
     }
 
-    internal static class MergeCommand
+    internal sealed class MergeCommand(MergeOperation operation, IReadOnlyList<string> arguments, string? mergeTarget = null)
     {
         private static readonly string[] UnmergedIndexArgs = { "ls-files", "--unmerged", "-z" };
 
@@ -40,19 +40,30 @@ namespace GitWrapper.Operations
             }
         }
 
-        public static async Task<MergeResult> RunAsync(
+        internal async Task<MergeResult> RunAsync(
             GitRepositoryContext context,
-            MergeOperation operation,
-            IReadOnlyList<string> args,
             CancellationToken cancellationToken,
             Signature? author = null,
             Signature? committer = null,
-            string? mergeTarget = null,
             GitCredentials? credentials = null)
         {
             // Keep both HEAD snapshots and conflict inspection under the same write lease.
             using var lease = await context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
             var locked = lease.Context;
+            var before = await CaptureStateAsync(locked, cancellationToken).ConfigureAwait(false);
+            var result = await locked.RunExclusiveAsync(
+                arguments,
+                environmentVariables: SignatureEnvironment.Create(author, committer),
+                credentials: credentials,
+                throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            return await MergeResultInterpreter.InterpretAsync(
+                locked, before, result, arguments, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<MergeState> CaptureStateAsync(GitRepositoryContext locked, CancellationToken cancellationToken)
+        {
             var previousHead = await RevisionResolver.ResolveCommitAsync(locked, "HEAD", cancellationToken).ConfigureAwait(false);
             var target = mergeTarget == null ? null
                 : await RevisionResolver.ResolveCommitAsync(locked, mergeTarget, cancellationToken).ConfigureAwait(false);
@@ -65,17 +76,7 @@ namespace GitWrapper.Operations
             {
                 throw GitRepositoryContext.CreateClassifiedException(index, UnmergedIndexArgs);
             }
-            var hadConflicts = index.StandardOutput.Length != 0;
-
-            var result = await locked.RunExclusiveAsync(
-                args,
-                environmentVariables: SignatureEnvironment.Create(author, committer),
-                credentials: credentials,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return await MergeResultInterpreter.InterpretAsync(
-                locked, operation, result, args, previousHead, target, hadConflicts, cancellationToken).ConfigureAwait(false);
+            return new MergeState(operation, previousHead, target, hadConflicts: index.StandardOutput.Length != 0);
         }
     }
 }

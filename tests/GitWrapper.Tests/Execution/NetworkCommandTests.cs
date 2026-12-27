@@ -80,7 +80,7 @@ namespace GitWrapper.Tests.Execution
             var previous = new string('a', 40);
             var merged = new string('b', 40);
             var fetched = new string('c', 40);
-            foreach (var output in new[] { previous, "", "", merged, fetched, "" })
+            foreach (var output in new[] { previous, "", "", "", merged, fetched, "" })
             {
                 recorder.Responses.Enqueue(new GitCommandResult(0, output, "", TimeSpan.Zero));
             }
@@ -88,7 +88,26 @@ namespace GitWrapper.Tests.Execution
             var result = await recorder.CreateRepository(temp.Path).Network.PullAsync("--rebase", "main");
             Assert.Equal(MergeStatus.NonFastForward, result.Status);
             Assert.Equal(new[] { "pull", "--", "--rebase", "main" }, recorder.Requests[2].Arguments);
-            Assert.Equal(new[] { "merge-base", "--is-ancestor", previous, merged }, recorder.Requests[5].Arguments);
+            var ancestry = Assert.Single(recorder.Requests, request => request.Arguments[0] == "merge-base");
+            Assert.Equal(new[] { "merge-base", "--is-ancestor", previous, merged }, ancestry.Arguments);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Pull_ReportsUnmergedFilesEvenOnSuccessfulExit(bool rebase)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, new string('a', 40), "", TimeSpan.Zero);
+            recorder.CommandResults["diff"] = new GitCommandResult(0, "a b\0line\nbreak\0", "", TimeSpan.Zero);
+            var result = await recorder.CreateRepository(temp.Path).Network.PullAsync(options: new PullOptions { Rebase = rebase });
+
+            Assert.Equal(MergeStatus.Conflicts, result.Status);
+            Assert.Equal(new[] { "a b", "line\nbreak" }, result.ConflictedFiles);
+            Assert.Null(result.CommitId);
+            Assert.NotNull(result.ResultingHeadId);
+            Assert.DoesNotContain(recorder.Requests, request => request.Arguments[0] == "merge-base");
         }
 
         [Fact]

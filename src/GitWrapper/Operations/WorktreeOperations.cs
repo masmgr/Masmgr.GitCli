@@ -111,8 +111,8 @@ namespace GitWrapper.Operations
 
             args.Add(branchOrCommit);
 
-            return await MergeCommand.RunAsync(_context, operation, args, cancellationToken, author: merger, committer: merger,
-                mergeTarget: branchOrCommit).ConfigureAwait(false);
+            var command = new MergeCommand(operation, args, branchOrCommit);
+            return await command.RunAsync(_context, cancellationToken, author: merger, committer: merger).ConfigureAwait(false);
         }
 
         public Task AbortMergeAsync(CancellationToken cancellationToken = default) =>
@@ -132,8 +132,8 @@ namespace GitWrapper.Operations
             AppendCommitOptions(args, options.NoCommit, options.MainlineParentNumber);
             args.Add(committish);
 
-            return await MergeCommand.RunAsync(_context, MergeOperation.CherryPick, args, cancellationToken,
-                committer: committer).ConfigureAwait(false);
+            var command = new MergeCommand(MergeOperation.CherryPick, args);
+            return await command.RunAsync(_context, cancellationToken, committer: committer).ConfigureAwait(false);
         }
 
         public Task AbortCherryPickAsync(CancellationToken cancellationToken = default) =>
@@ -156,8 +156,8 @@ namespace GitWrapper.Operations
             AppendCommitOptions(args, options.NoCommit, options.MainlineParentNumber);
             args.Add(committish);
 
-            return await MergeCommand.RunAsync(_context, MergeOperation.Revert, args, cancellationToken,
-                author: committer, committer: committer).ConfigureAwait(false);
+            var command = new MergeCommand(MergeOperation.Revert, args);
+            return await command.RunAsync(_context, cancellationToken, author: committer, committer: committer).ConfigureAwait(false);
         }
 
         private static void AppendCommitOptions(List<string> args, bool noCommit, int? mainlineParent)
@@ -203,7 +203,8 @@ namespace GitWrapper.Operations
             }
 
             args.Add(upstream);
-            return await MergeCommand.RunAsync(_context, MergeOperation.Rebase, args, cancellationToken).ConfigureAwait(false);
+            var command = new MergeCommand(MergeOperation.Rebase, args);
+            return await command.RunAsync(_context, cancellationToken).ConfigureAwait(false);
         }
 
         public Task AbortRebaseAsync(CancellationToken cancellationToken = default) =>

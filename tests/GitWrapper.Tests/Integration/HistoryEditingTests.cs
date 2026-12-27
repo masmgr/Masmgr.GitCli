@@ -52,6 +52,44 @@ namespace GitWrapper.Tests.Integration
             Assert.All(traces, t => Assert.StartsWith("git ", t.Command));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Rebase_AutoStashConflictsPreserveTheAdvancedHead(bool useConfig)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            const string path = "local change.txt";
+            var file = Path.Combine(temp.Path, path);
+            File.WriteAllText(file, "base\n");
+            await repo.StageAsync(path);
+            var previous = await repo.CommitAsync("base");
+            await repo.Branches.AddAsync("topic");
+
+            File.WriteAllText(file, "upstream\n");
+            await repo.StageAsync(path);
+            var upstream = await repo.CommitAsync("upstream change");
+            await repo.CheckoutAsync("topic");
+            File.WriteAllText(file, "local\n");
+
+            if (useConfig)
+            {
+                await repo.Config.SetAsync("rebase.autoStash", "true");
+            }
+            var result = await repo.RebaseAsync("main", new RebaseOptions { AutoStash = !useConfig });
+
+            Assert.Equal(MergeStatus.Conflicts, result.Status);
+            Assert.True(result.HasConflicts);
+            Assert.False(result.RequiresCommit);
+            Assert.Null(result.CommitId);
+            Assert.Equal(previous.Id, result.PreviousHeadId);
+            Assert.Equal(upstream.Id, result.ResultingHeadId);
+            Assert.Equal(result.ResultingHeadId, await repo.Commits.ResolveIdAsync("HEAD"));
+            Assert.Equal(path, Assert.Single(result.ConflictedFiles));
+            Assert.Equal(path, Assert.Single((await repo.RetrieveStatusAsync()).Conflicted).FilePath);
+            Assert.Single(await repo.Stashes.ListAsync());
+        }
+
         [Fact]
         public async Task Rebase_ReplaysTopicChangesOntoMain()
         {

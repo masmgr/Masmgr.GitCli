@@ -107,11 +107,18 @@ branch. A tracking push or pull holds the same exclusive lease from
 remote, the destination uses the local branch name. Otherwise the configured
 upstream can have a different name.
 
-Merge, pull, rebase, cherry-pick and revert check the index with
-`git ls-files --unmerged -z` before running the command under an exclusive lease.
-This costs one extra Git process per operation. If the command fails with
-pre-existing conflicts, the caller receives the classified command error.
-When the index was clear, a follow-up diff identifies any newly conflicted paths.
+`MergeCommand` captures the operation, HEAD, merge target and pre-existing
+conflicts in `MergeState` under the same exclusive lease used for the mutation
+and result checks. The initial `git ls-files --unmerged -z` probe allows
+`MergeResultInterpreter` to preserve the original Git error on an already
+conflicted index.
+
+With a previously clear index, a failed command triggers a diff for unmerged
+paths. Merge, squash, pull and rebase also run this extra diff after a zero
+exit code because restoring an autostash can leave conflicts. Git configuration
+can enable this behavior. If both the command and the diff fail, the original
+command error takes precedence. A failed diff after a successful command raises
+the diff error.
 
 ## Incremental history
 

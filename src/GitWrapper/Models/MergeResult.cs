@@ -17,7 +17,7 @@ namespace GitWrapper.Models
         /// <summary>A three-way merge commit was created.</summary>
         NonFastForward,
 
-        /// <summary>Merge stopped due to unresolved conflicts.</summary>
+        /// <summary>Unresolved conflicts remain after integration or automatic stash restoration.</summary>
         Conflicts,
 
         /// <summary>Changes were applied without advancing HEAD and await a commit.</summary>
@@ -38,7 +38,7 @@ namespace GitWrapper.Models
         /// <summary>Gets the resulting merge status.</summary>
         public MergeStatus Status { get; }
 
-        /// <summary>Gets whether unresolved conflicts stopped the operation.</summary>
+        /// <summary>Gets whether the operation left unresolved conflicts, including during automatic stash restoration.</summary>
         public bool HasConflicts => Status == MergeStatus.Conflicts;
 
         /// <summary>Gets whether a successful operation left changes awaiting a commit.</summary>
@@ -47,10 +47,10 @@ namespace GitWrapper.Models
         /// <summary>Gets HEAD before the operation, if available.</summary>
         public ObjectId? PreviousHeadId { get; }
 
-        /// <summary>Gets HEAD after the operation, including when it stopped for conflicts.</summary>
+        /// <summary>Gets HEAD after the operation. It can advance even when restoring an autostash caused conflicts.</summary>
         public ObjectId? ResultingHeadId { get; }
 
-        /// <summary>Gets the resulting <c>HEAD</c> commit ID when the merge succeeded.</summary>
+        /// <summary>Gets the resulting <c>HEAD</c> commit ID for a conflict-free result. For conflicts, use <see cref="ResultingHeadId"/>.</summary>
         public ObjectId? CommitId { get; }
 
         /// <summary>Gets the list of conflicted file paths when <see cref="Status"/> is <see cref="MergeStatus.Conflicts"/>.</summary>

@@ -16,70 +16,59 @@ namespace GitWrapper.Operations
         private static readonly string[] ConflictedDiffArgs = { "diff", "--name-only", "--diff-filter=U", "-z" };
         private static readonly string[] StagedDiffArgs = { "diff", "--cached", "--quiet", "--" };
 
-        public static async Task<MergeResult> InterpretAsync(
+        internal static async Task<MergeResult> InterpretAsync(
             GitRepositoryContext context,
-            MergeOperation operation,
+            MergeState before,
             GitCommandResult result,
             IReadOnlyList<string> args,
-            ObjectId? previousHead,
-            ObjectId? target,
-            bool hadConflicts,
             CancellationToken cancellationToken)
         {
             var combined = string.IsNullOrWhiteSpace(result.StandardError)
                 ? result.StandardOutput
                 : result.StandardOutput + "\n" + result.StandardError;
 
-            if (!result.IsSuccess)
+            // Restoring an autostash can leave unresolved paths even when Git exits zero.
+            // A pre-existing conflict must never hide the original command error.
+            var conflicts = !before.HadConflicts && (!result.IsSuccess || before.CanAutoStash)
+                ? await GetConflictedFilesAsync(context, result.IsSuccess, cancellationToken).ConfigureAwait(false)
+                : Array.Empty<string>();
+            if (!result.IsSuccess && conflicts.Count == 0)
             {
-                // Only attribute newly unmerged paths to this operation. A pre-existing
-                // conflict must not hide its actual error, such as a bad revision.
-                if (hadConflicts)
-                {
-                    throw GitRepositoryContext.CreateClassifiedException(result, args);
-                }
-
-                var conflicts = await GetConflictedFilesAsync(context, cancellationToken).ConfigureAwait(false);
-                if (conflicts.Count > 0)
-                {
-                    var stoppedHead = await RevisionResolver.ResolveCommitAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
-                    return new MergeResult(MergeStatus.Conflicts, previousHead, stoppedHead, conflicts, combined);
-                }
-
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
             var head = await RevisionResolver.ResolveCommitAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
-            var status = await ClassifySuccessAsync(context, operation, previousHead, head, target, cancellationToken).ConfigureAwait(false);
-            return new MergeResult(status, previousHead, head, null, combined);
+            var status = conflicts.Count > 0
+                ? MergeStatus.Conflicts
+                : await ClassifySuccessAsync(context, before, head, cancellationToken).ConfigureAwait(false);
+            return new MergeResult(status, before.Head, head, conflicts, combined);
         }
 
         private static async Task<MergeStatus> ClassifySuccessAsync(
-            GitRepositoryContext context, MergeOperation operation, ObjectId? before, ObjectId? after,
-            ObjectId? target, CancellationToken token)
+            GitRepositoryContext context, MergeState before, ObjectId? head, CancellationToken token)
         {
-            switch (operation)
+            switch (before.Operation)
             {
                 case MergeOperation.Merge:
                 case MergeOperation.Squash:
-                    var status = await ClassifyMergeAsync(context, before, after, target, token).ConfigureAwait(false);
+                    var status = await ClassifyMergeAsync(context, before.Head, head, before.Target, token).ConfigureAwait(false);
                     // A repeated squash can be empty. A normal --no-commit merge still needs
                     // a merge commit even when both trees are identical.
-                    return operation == MergeOperation.Squash && status == MergeStatus.PendingCommit
+                    return before.Operation == MergeOperation.Squash && status == MergeStatus.PendingCommit
                         ? await GetStagedStatusAsync(context, token).ConfigureAwait(false)
                         : status;
                 case MergeOperation.Pull:
                 case MergeOperation.PullWithRebase:
-                    return await ClassifyPullAsync(context, operation, before, after, token).ConfigureAwait(false);
+                    return await ClassifyPullAsync(context, before.Operation, before.Head, head, token).ConfigureAwait(false);
                 case MergeOperation.Rebase:
-                    return before == after ? MergeStatus.UpToDate : MergeStatus.Rebased;
+                    return before.Head == head ? MergeStatus.UpToDate : MergeStatus.Rebased;
                 case MergeOperation.CherryPick:
                 case MergeOperation.Revert:
-                    return before == after
+                    return before.Head == head
                         ? await GetStagedStatusAsync(context, token).ConfigureAwait(false)
                         : MergeStatus.Committed;
                 default:
-                    throw new ArgumentOutOfRangeException(nameof(operation), operation, null);
+                    throw new ArgumentOutOfRangeException(nameof(before), before.Operation, null);
             }
         }
 
@@ -149,6 +138,7 @@ namespace GitWrapper.Operations
 
         private static async Task<IReadOnlyList<string>> GetConflictedFilesAsync(
             GitRepositoryContext context,
+            bool commandSucceeded,
             CancellationToken cancellationToken)
         {
             var diffResult = await context.QueryAsync(
@@ -156,8 +146,13 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            if (!diffResult.IsSuccess || string.IsNullOrEmpty(diffResult.StandardOutput))
+            if (!diffResult.IsSuccess)
             {
+                // Prefer the mutation's error if both Git commands failed.
+                if (commandSucceeded)
+                {
+                    throw GitRepositoryContext.CreateClassifiedException(diffResult, ConflictedDiffArgs);
+                }
                 return Array.Empty<string>();
             }
 

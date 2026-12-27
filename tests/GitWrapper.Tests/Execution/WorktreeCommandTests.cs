@@ -12,13 +12,34 @@ namespace GitWrapper.Tests.Execution
         public async Task MergeAsync_ChecksAncestryWhenHeadIsUnchanged()
         {
             var id = new string('a', 40);
-            var recorder = new RecordingGitCommandExecutor(stdout: id);
+            var recorder = new RecordingGitCommandExecutor();
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, id, "", TimeSpan.Zero);
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
             await repo.MergeAsync("feature");
             Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "feature^{commit}" }, recorder.Requests[1].Arguments);
             Assert.Equal(new[] { "ls-files", "--unmerged", "-z" }, recorder.Requests[2].Arguments);
-            Assert.Equal(new[] { "merge-base", "--is-ancestor", id, id }, recorder.Requests[5].Arguments);
+            var ancestry = Assert.Single(recorder.Requests, request => request.Arguments[0] == "merge-base");
+            Assert.Equal(new[] { "merge-base", "--is-ancestor", id, id }, ancestry.Arguments);
+        }
+
+        [Theory]
+        [InlineData(0, "fatal: cannot inspect index")]
+        [InlineData(128, "fatal: invalid upstream")]
+        public async Task FailedConflictCheck_PreservesTheFirstGitError(int exitCode, string expectedError)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, new string('a', 40), "", TimeSpan.Zero);
+            recorder.CommandResults["rebase"] = new GitCommandResult(exitCode, "", exitCode == 0 ? "" : "fatal: invalid upstream", TimeSpan.Zero);
+            recorder.CommandResults["diff"] = new GitCommandResult(128, "", "fatal: cannot inspect index", TimeSpan.Zero);
+
+            var failure = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() =>
+                recorder.CreateRepository(temp.Path).RebaseAsync("main"));
+
+            Assert.Equal(expectedError, failure.StandardError);
+            var check = Assert.Single(recorder.Requests, request => request.Arguments[0] == "diff");
+            Assert.Equal(new[] { "diff", "--name-only", "--diff-filter=U", "-z" }, check.Arguments);
         }
 
         [Fact]

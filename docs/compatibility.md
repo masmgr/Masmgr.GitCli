@@ -200,7 +200,10 @@ The merge message and remote name do not select a merge strategy. For example,
 a message of `--squash` still leaves a regular no-commit merge pending even
 when both trees are identical.
 `CommitId` remains the resulting HEAD on success, including the unchanged HEAD for a pending commit.
-On conflicts, `CommitId` is null and `ResultingHeadId` reports HEAD at the stop point when available.
+On conflicts, `CommitId` is null and `ResultingHeadId` reports the actual HEAD
+when available. A merge, pull or rebase can advance HEAD and then encounter
+conflicts while restoring an autostash. Check `HasConflicts` and inspect
+`ConflictedFiles` before proceeding, even when HEAD has advanced.
 If the index already contained conflicts when the operation started, a failed
 command raises a `GitException` with its original diagnostics. Use
 `RetrieveStatus().Conflicted` to inspect those earlier conflicts.
