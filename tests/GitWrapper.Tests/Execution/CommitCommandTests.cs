@@ -11,6 +11,33 @@ namespace GitWrapper.Tests.Execution
     public class CommitCommandTests
     {
         [Fact]
+        public async Task ImplicitLogFailure_RequiresAnAbsentLocalBranch()
+        {
+            using var temp = new Integration.TempDirectory();
+            const string message = "fatal: your current branch 'main\u3000' does not have any commits yet\n";
+            var recorder = new RecordingGitCommandExecutor();
+            recorder.CommandResults["log"] = new GitCommandResult(128, "", message, TimeSpan.Zero);
+            recorder.CommandResults["symbolic-ref"] = new GitCommandResult(0, "refs/heads/main\u3000\r\n", "", TimeSpan.Zero);
+            var repo = recorder.CreateRepository(temp.Path);
+            var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Commits.QueryByAsync());
+            Assert.Equal(message, error.StandardError);
+            var check = recorder.SingleRequest("show-ref");
+            Assert.Equal(new[] { "show-ref", "--verify", "--quiet", "refs/heads/main\u3000" }, check.Arguments);
+        }
+
+        [Fact]
+        public async Task ExplicitRange_NeverFallsBackToCheckingHead()
+        {
+            using var temp = new Integration.TempDirectory();
+            const string message = "fatal: your current branch 'main' does not have any commits yet";
+            var recorder = new RecordingGitCommandExecutor(128, stderr: message);
+            var repo = recorder.CreateRepository(temp.Path);
+            await Assert.ThrowsAnyAsync<Exceptions.GitException>(() =>
+                repo.Commits.QueryByAsync(new LogOptions { ExcludeReachableFrom = "missing" }));
+            Assert.Equal("log", Assert.Single(recorder.Requests).Arguments[0]);
+        }
+
+        [Fact]
         public async Task CommitQueryByAsync_BuildsAllLogOptionFlagsAndRanges()
         {
             var recorder = new RecordingGitCommandExecutor();
@@ -124,11 +151,13 @@ namespace GitWrapper.Tests.Execution
             await Assert.ThrowsAsync<InvalidDataException>(() => commits.MoveNextAsync().AsTask());
         }
 
-        [Fact]
-        public async Task StreamAsync_ReportsGitFailureBeforeIncompleteOutput()
+        [Theory]
+        [InlineData("fatal: unable to read object")]
+        [InlineData("fatal: your current branch 'main' does not have any commits yet")]
+        public async Task StreamAsync_ReportsGitFailureBeforeIncompleteOutput(string message)
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor(128, stderr: "fatal: unable to read object")
+            var recorder = new RecordingGitCommandExecutor(128, stderr: message)
             {
                 BinaryOutput = Encoding.UTF8.GetBytes("partial")
             };
@@ -136,7 +165,8 @@ namespace GitWrapper.Tests.Execution
             await using var commits = repo.Commits.StreamAsync().GetAsyncEnumerator();
 
             var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => commits.MoveNextAsync().AsTask());
-            Assert.Equal("fatal: unable to read object", error.StandardError);
+            Assert.Equal(message, error.StandardError);
+            Assert.Equal("log", Assert.Single(recorder.Requests).Arguments[0]);
         }
 
         [Theory]

@@ -11,6 +11,37 @@ namespace GitWrapper.Tests.Integration
     public class CommitHistoryTests
     {
         [Fact]
+        public async Task ImplicitHistory_IsEmptyBeforeTheFirstCommitAcrossReadModes()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path, "main\u3000");
+            Assert.Null(await repo.Commits.LookupAsync("nonexistent-ref"));
+            Assert.Empty(await repo.Commits.QueryByAsync());
+            Assert.Empty(await repo.Commits.QuerySummariesAsync());
+            await using var stream = repo.Commits.StreamAsync().GetAsyncEnumerator();
+            Assert.False(await stream.MoveNextAsync());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task InvalidExplicitRevision_CannotMimicAnUnbornHead(bool committed)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            if (committed)
+            {
+                await repo.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
+            }
+
+            var options = new LogOptions { IncludeReachableFrom = "does not have any commits yet" };
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.Commits.QueryByAsync(options));
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.Commits.QuerySummariesAsync(options));
+            await using var stream = repo.Commits.StreamAsync(options).GetAsyncEnumerator();
+            await Assert.ThrowsAnyAsync<GitException>(() => stream.MoveNextAsync().AsTask());
+        }
+
+        [Fact]
         public async Task RevisionLookup_DoesNotFallBackToAPath()
         {
             using var temp = new TempDirectory();

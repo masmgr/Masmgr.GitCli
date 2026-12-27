@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using GitWrapper.Exceptions;
 using GitWrapper.Execution;
 using GitWrapper.Internal;
 using GitWrapper.Models;
@@ -13,29 +14,43 @@ namespace GitWrapper.Operations
 {
     internal static class CommitLogReader
     {
-        internal static async Task<string> ReadAsync(GitRepositoryContext context, LogOptions? options, string format, CancellationToken cancellationToken)
+        internal static Task<string> ReadAsync(GitRepositoryContext context, LogOptions? options,
+            string format, CancellationToken cancellationToken) =>
+            ExecuteAsync(context, options ?? new LogOptions(), format, null, cancellationToken);
+
+        private static async Task<string> ExecuteAsync(GitRepositoryContext context, LogOptions options,
+            string format, CommitRecordStream? records, CancellationToken token)
         {
-            var args = BuildLogArgs(options ?? new LogOptions(), format);
-
-            var result = await context.QueryAsync(
-                args,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return HasHistory(result, args) ? result.StandardOutput : string.Empty;
-        }
-
-        private static bool HasHistory(GitCommandResult result, IReadOnlyList<string> args)
-        {
+            var useDefaultHead = options.IncludeReachableFrom == null && options.ExcludeReachableFrom == null;
+            var args = BuildLogArgs(options, format);
+            using var lease = await context.AcquireReadAsync(token).ConfigureAwait(false);
+            var locked = lease.Context;
+            var result = records == null
+                ? await locked.QueryAsync(args, throwOnNonZeroExitCode: false, cancellationToken: token).ConfigureAwait(false)
+                : await locked.ReadToStreamAsync(args, records, throwOnNonZeroExitCode: false, cancellationToken: token).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                return true;
+                records?.EnsureComplete();
+                return result.StandardOutput;
             }
-            if (result.StandardError.IndexOf("does not have any commits yet", StringComparison.OrdinalIgnoreCase) >= 0)
+
+            // Never reinterpret a bad explicit revision or a failure after partial output as empty history.
+            if (useDefaultHead && records?.HasOutput != true && IsUnbornDiagnostic(result) &&
+                await RevisionResolver.IsUnbornHeadAsync(locked, token).ConfigureAwait(false))
             {
-                return false;
+                return string.Empty;
             }
+
             throw GitRepositoryContext.CreateClassifiedException(result, args);
+        }
+
+        private static bool IsUnbornDiagnostic(GitCommandResult result)
+        {
+            var message = result.StandardError.TrimEnd(ParserPrimitives.LineSeparators);
+            return result.ExitCode == GitException.FatalExitCode && result.StandardOutput.Length == 0 &&
+                message.IndexOfAny(ParserPrimitives.LineSeparators) < 0 &&
+                message.StartsWith("fatal: your current branch '", StringComparison.Ordinal) &&
+                message.EndsWith("' does not have any commits yet", StringComparison.Ordinal);
         }
 
         private static List<string> BuildLogArgs(LogOptions options, string formatString)
@@ -114,14 +129,8 @@ namespace GitWrapper.Operations
         private static async Task StreamCoreAsync(GitRepositoryContext context, LogOptions? options,
             Func<Commit, CancellationToken, Task> publish, CancellationToken token)
         {
-            var args = BuildLogArgs(options ?? new LogOptions(), LogParser.WireFormat);
             using var records = new CommitRecordStream(publish, token);
-            var result = await context.ReadToStreamAsync(args, records, throwOnNonZeroExitCode: false,
-                cancellationToken: token).ConfigureAwait(false);
-            if (HasHistory(result, args))
-            {
-                records.EnsureComplete();
-            }
+            await ExecuteAsync(context, options ?? new LogOptions(), LogParser.WireFormat, records, token).ConfigureAwait(false);
         }
     }
 }

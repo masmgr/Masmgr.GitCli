@@ -167,6 +167,12 @@ branch before treating it as unborn. A broken ref or a missing commit object
 raises a `GitException` before `Unstage` changes the index. A normal committed
 HEAD still needs only one lookup.
 
+Before the first commit, `QueryBy`, `QuerySummaries` and `StreamAsync` return
+empty history when the revision is omitted. A Git error for an explicit
+revision or range raises a `GitException` even when its text resembles Git's
+message for a branch with no commits. Errors after partial output also
+propagate to the caller.
+
 `Config.Get` returns `null` for an absent key and an empty string for an empty
 value. An invalid key reported by Git now raises a `GitException`. Callers that
 previously treated invalid keys as absent should validate the key or handle

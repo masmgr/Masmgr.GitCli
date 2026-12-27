@@ -16,6 +16,8 @@ namespace GitWrapper.Parsers
         private readonly MemoryStream _field = new MemoryStream();
         private int _index;
 
+        internal bool HasOutput { get; private set; }
+
         public override bool CanRead => false;
         public override bool CanSeek => false;
         public override bool CanWrite => true;
@@ -38,6 +40,7 @@ namespace GitWrapper.Parsers
 
         public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
+            HasOutput |= count > 0;
             var end = offset + count;
             while (offset < end)
             {

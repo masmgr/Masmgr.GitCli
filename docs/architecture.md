@@ -126,6 +126,12 @@ the diff error.
 
 ## Incremental history
 
+`CommitLogReader` applies the same failure checks to full, summary and streamed
+queries. Only a query using the implicit HEAD can turn a failed `git log` into
+empty history. Git must have produced no output and reported the initial branch
+diagnostic. `RevisionResolver` then checks that HEAD points to an absent local
+branch under the same read lease. A successful log needs no extra commands.
+
 `QueryByAsync` and `StreamAsync` use the same NUL-separated fields from `git log -z`.
 Each full record has ten NUL-terminated fields. Each summary has four.
 Custom executors must keep the final NUL even for empty fields. A partial
