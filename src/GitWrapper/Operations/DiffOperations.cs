@@ -1,11 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
-using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
 using GitWrapper.Parsers;
@@ -17,9 +14,6 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class DiffOperations : IDiffOperations
     {
-        private const int MinRenameSimilarity = 1;
-        private const int MaxRenameSimilarity = 100;
-
         private readonly GitRepositoryContext _context;
 
         internal DiffOperations(GitRepositoryContext context)
@@ -37,12 +31,11 @@ namespace GitWrapper.Operations
             DiffOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            var nameStatusArgs = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--name-status", "-z");
-            var numStatArgs = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--numstat", "-z");
+            var args = new DiffArguments(fromCommittish, toCommittish, options);
 
             using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
-            var nameStatusResult = await lease.Context.QueryAsync(nameStatusArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
-            var numStatResult = await lease.Context.QueryAsync(numStatArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var nameStatusResult = await lease.Context.QueryAsync(args.NameStatus(), cancellationToken: cancellationToken).ConfigureAwait(false);
+            var numStatResult = await lease.Context.QueryAsync(args.NumStat(), cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var nameEntries = DiffParser.ParseNameStatusZ(nameStatusResult.StandardOutput);
             var statEntries = DiffParser.ParseNumStatZ(numStatResult.StandardOutput);
@@ -63,7 +56,7 @@ namespace GitWrapper.Operations
             string? fromCommittish = null, string? toCommittish = null, DiffOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--raw", "--no-abbrev", "-z");
+            var args = new DiffArguments(fromCommittish, toCommittish, options).Raw();
             var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return DiffParser.ParseRawZ(result.StandardOutput);
         }
@@ -82,7 +75,7 @@ namespace GitWrapper.Operations
             DiffOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--name-status", "-z");
+            var args = new DiffArguments(fromCommittish, toCommittish, options).NameStatus();
             var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return DiffParser.ParseNameStatusZ(result.StandardOutput);
         }
@@ -103,7 +96,7 @@ namespace GitWrapper.Operations
             DiffOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--name-only", "-z");
+            var args = new DiffArguments(fromCommittish, toCommittish, options).NameOnly();
             var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (string.IsNullOrEmpty(result.StandardOutput))
             {
@@ -127,7 +120,7 @@ namespace GitWrapper.Operations
             DiffOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--patch");
+            var args = new DiffArguments(fromCommittish, toCommittish, options).Patch();
             var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return result.StandardOutput;
         }
@@ -138,143 +131,5 @@ namespace GitWrapper.Operations
             string? toCommittish = null,
             DiffOptions? options = null) =>
             SyncRunner.Run(() => ComparePatchAsync(fromCommittish, toCommittish, options));
-
-        private static List<string> BuildBaseDiffArgs(
-            string? fromCommittish,
-            string? toCommittish,
-            DiffOptions? options,
-            params string[] formatFlags)
-        {
-            options ??= new DiffOptions();
-            Guard.NonNegative(options.ContextLines, nameof(options.ContextLines));
-            var args = new List<string> { "diff" };
-            args.AddRange(formatFlags);
-
-            if (options.Staged)
-            {
-                args.Add("--cached");
-            }
-
-            if (options.ContextLines.HasValue && formatFlags[0] == "--patch")
-            {
-                args.Add("-U" + options.ContextLines.Value.ToString(CultureInfo.InvariantCulture));
-            }
-
-            if (options.IgnoreWhitespace)
-            {
-                args.Add("-w");
-            }
-
-            AppendRenameDetectionFlags(args, options);
-
-            AppendDiffFilter(args, options);
-
-            AppendRevisionArguments(args, fromCommittish, toCommittish, options.UseMergeBase);
-
-            args.Add("--");
-            if (options.PathSpec != null)
-            {
-                args.AddRange(Guard.PathSpecs(options.PathSpec, nameof(options.PathSpec)));
-            }
-
-            return args;
-        }
-
-        private static void AppendDiffFilter(List<string> args, DiffOptions options)
-        {
-            var kinds = options.ChangeKinds;
-            if (options.DiffFilter != null)
-            {
-                if (kinds != DiffFilter.None)
-                {
-                    throw new ArgumentException("Specify either DiffFilter or ChangeKinds.", nameof(options));
-                }
-
-                args.Add("--diff-filter=" + Guard.NotNullOrWhiteSpace(options.DiffFilter, nameof(options.DiffFilter)));
-                return;
-            }
-
-            if (kinds == DiffFilter.None)
-            {
-                return;
-            }
-
-            // Each letter corresponds to one bit of DiffFilter, starting with Added.
-            const string codes = "ACDMRTUXB";
-            if ((uint)kinds >= (1u << codes.Length))
-            {
-                throw new ArgumentOutOfRangeException(nameof(options), kinds, "Invalid change types.");
-            }
-
-            var filter = new StringBuilder("--diff-filter=");
-            for (var i = 0; i < codes.Length; i++)
-            {
-                if (((int)kinds & (1 << i)) != 0)
-                {
-                    filter.Append(codes[i]);
-                }
-            }
-
-            args.Add(filter.ToString());
-        }
-
-        private static void AppendRenameDetectionFlags(List<string> args, DiffOptions options)
-        {
-            if (options.RenameSimilarityThreshold.HasValue &&
-                (options.RenameSimilarityThreshold.Value < MinRenameSimilarity ||
-                 options.RenameSimilarityThreshold.Value > MaxRenameSimilarity))
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(options),
-                    options.RenameSimilarityThreshold.Value,
-                    $"RenameSimilarityThreshold must be between {MinRenameSimilarity} and {MaxRenameSimilarity}.");
-            }
-
-            switch (options.RenameDetection)
-            {
-                case RenameDetectionMode.Default:
-                    break;
-                case RenameDetectionMode.Disabled:
-                    args.Add("--no-renames");
-                    break;
-                case RenameDetectionMode.Renames:
-                    args.Add(options.RenameSimilarityThreshold.HasValue
-                        ? $"-M{options.RenameSimilarityThreshold.Value.ToString(CultureInfo.InvariantCulture)}%"
-                        : "-M");
-                    break;
-                case RenameDetectionMode.Copies:
-                    args.Add(options.RenameSimilarityThreshold.HasValue
-                        ? $"-C{options.RenameSimilarityThreshold.Value.ToString(CultureInfo.InvariantCulture)}%"
-                        : "-C");
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(options), options.RenameDetection, "Invalid rename detection mode.");
-            }
-        }
-
-        private static void AppendRevisionArguments(
-            List<string> args,
-            string? fromCommittish,
-            string? toCommittish,
-            bool useMergeBase)
-        {
-            var from = Guard.OptionalOperand(fromCommittish, nameof(fromCommittish));
-            var to = Guard.OptionalOperand(toCommittish, nameof(toCommittish));
-            if (useMergeBase && from != null && to != null)
-            {
-                args.Add($"{from}...{to}");
-                return;
-            }
-
-            if (from != null)
-            {
-                args.Add(from);
-            }
-
-            if (to != null)
-            {
-                args.Add(to);
-            }
-        }
     }
 }

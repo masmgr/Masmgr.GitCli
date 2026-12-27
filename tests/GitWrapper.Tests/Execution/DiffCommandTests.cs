@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using GitWrapper.Models;
 using GitWrapper.Options;
@@ -8,6 +10,77 @@ namespace GitWrapper.Tests.Execution
 {
     public class DiffCommandTests
     {
+        private sealed class CountingPathSpecs(params string[] paths) : IReadOnlyList<string>
+        {
+            public int Enumerations { get; private set; }
+            public int Count => paths.Length;
+            public string this[int index] => paths[index];
+
+            public IEnumerator<string> GetEnumerator()
+            {
+                Enumerations++;
+                return ((IEnumerable<string>)paths).GetEnumerator();
+            }
+
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        [Fact]
+        public async Task Compare_CapturesOptionsAndPathSpecsOnceForBothStatisticsCommands()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            var source = new[] { "src/*.cs", "-notes" };
+            var paths = new CountingPathSpecs(source);
+            var options = new DiffOptions
+            {
+                ContextLines = 3,
+                IgnoreWhitespace = true,
+                RenameDetection = RenameDetectionMode.Renames,
+                RenameSimilarityThreshold = 75,
+                ChangeKinds = DiffFilter.Added | DiffFilter.Modified,
+                UseMergeBase = true,
+                PathSpec = paths
+            };
+
+            // Changes after the first command starts must not affect the second.
+            recorder.Respond = _ =>
+            {
+                options.Staged = true;
+                options.IgnoreWhitespace = false;
+                source[0] = "other";
+                recorder.Respond = null;
+                return null;
+            };
+
+            await repo.Diff.CompareAsync("base", "topic", options);
+
+            Assert.Equal(1, paths.Enumerations);
+            Assert.Collection(recorder.Requests,
+                r => Assert.Equal(Expected("--name-status"), r.Arguments),
+                r => Assert.Equal(Expected("--numstat"), r.Arguments));
+
+            static string[] Expected(string format) =>
+                new[] { "diff", format, "-z", "-w", "-M75%", "--diff-filter=AM", "base...topic", "--", "src/*.cs", "-notes" };
+        }
+
+        [Fact]
+        public async Task StagedDiff_OnlyIncludesContextLinesInPatches()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            var options = new DiffOptions { Staged = true, ContextLines = 2, IgnoreWhitespace = true };
+
+            await repo.Diff.ComparePatchAsync("HEAD", options: options);
+            await repo.Diff.CompareFileNamesAsync("HEAD", options: options);
+
+            Assert.Collection(recorder.Requests,
+                r => Assert.Equal(new[] { "diff", "--patch", "--cached", "-U2", "-w", "HEAD", "--" }, r.Arguments),
+                r => Assert.Equal(new[] { "diff", "--name-only", "-z", "--cached", "-w", "HEAD", "--" }, r.Arguments));
+        }
+
         [Fact]
         public async Task CompareFileNames_DisablesRenamesAndAppliesFilterToMergeBaseRange()
         {

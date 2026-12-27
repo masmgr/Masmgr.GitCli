@@ -41,6 +41,7 @@ flowchart TD
 | Checkout and reset | [CheckoutOperations](../src/GitWrapper/Operations/CheckoutOperations.cs) | Separate revisions from literal file paths |
 | History edits | [HistoryEditOperations](../src/GitWrapper/Operations/HistoryEditOperations.cs) | Prepare merge, cherry-pick, revert and rebase commands and handle continue and abort requests |
 | Line history | [BlameOperations](../src/GitWrapper/Operations/BlameOperations.cs) | Validate the requested line range and read `blame --line-porcelain` output |
+| Diff commands | [DiffArguments](../src/GitWrapper/Operations/DiffArguments.cs) | Capture one comparison and build the requested output formats from it |
 | Network commands | [NetworkArguments](../src/GitWrapper/Operations/NetworkArguments.cs) | Validate fetch, pull and push options and separate the remote from flags with `--` |
 | Branch tracking | [TrackingTargetResolver](../src/GitWrapper/Operations/TrackingTargetResolver.cs) | Resolve the local branch, remote and destination ref under the caller's lease |
 | Snapshot assembly | [RepositorySnapshotReader](../src/GitWrapper/Operations/RepositorySnapshotReader.cs) | Combine status and identity under a single read lease |
@@ -248,6 +249,14 @@ exit code because restoring an autostash can leave conflicts. Git configuration
 can enable this behavior. If both the command and the diff fail, the original
 command error takes precedence. A failed diff after a successful command raises
 the diff error.
+
+## Diff commands
+
+`DiffArguments` validates the options and revisions and copies the pathspecs
+before the first await. `DiffOperations.CompareAsync` uses that same comparison
+for `--name-status` and `--numstat` under one read lease. Each command gets its
+own argument list. Only the patch builder applies `ContextLines` as `-U`.
+The raw, name-only and name-status queries each run one command.
 
 ## Incremental history
 
