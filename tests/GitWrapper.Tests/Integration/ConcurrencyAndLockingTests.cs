@@ -78,12 +78,12 @@ namespace GitWrapper.Tests.Integration
                     scriptPaths[i] = scope.ScriptPath;
 
                     var userOut = await Cli.Wrap(scope.ScriptPath)
-                        .WithArguments("Username for 'https://example.com':")
+                        .WithArguments(args => args.Add("Username for 'https://example.com':"))
                         .WithEnvironmentVariables(env)
                         .ExecuteBufferedAsync();
 
                     var passOut = await Cli.Wrap(scope.ScriptPath)
-                        .WithArguments("Password for 'https://example.com':")
+                        .WithArguments(args => args.Add("Password for 'https://example.com':"))
                         .WithEnvironmentVariables(env)
                         .ExecuteBufferedAsync();
 

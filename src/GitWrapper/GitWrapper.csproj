@@ -26,7 +26,10 @@
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Remove="icon.png" />
     <None Include="icon.png" Pack="true" PackagePath="/" />
-    <PackageReference Include="CliWrap" Version="3.12.0" />
+    <!-- The netstandard2.0 WhenEach polyfill can lose a continuation when Git and its pipes
+         finish concurrently. 3.10.1 uses Task.WhenAll and registers Exited before Start. -->
+    <PackageReference Include="CliWrap" Version="[3.10.1]" Condition="'$(TargetFramework)' == 'netstandard2.0'" />
+    <PackageReference Include="CliWrap" Version="3.12.0" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" Condition="'$(TargetFramework)' == 'netstandard2.0'" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0">
       <PrivateAssets>all</PrivateAssets>

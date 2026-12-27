@@ -39,6 +39,12 @@ select the local feed in Manage NuGet Packages, enable prerelease versions and i
 the version you packed. The examples use modern C# syntax. You can use the synchronous
 methods inside existing .NET Framework applications.
 
+The `netstandard2.0` build pins CliWrap to 3.10.1. This version uses
+`Task.WhenAll` for pipe completion and registers the exit handler before
+starting Git. Later builds tested on .NET Framework can lose a completion
+notification under parallel load. Avoid overriding the package version in
+the consuming application. The `net10.0` build uses CliWrap 3.12.0.
+
 ### Check Git before opening a repository
 
 ```csharp

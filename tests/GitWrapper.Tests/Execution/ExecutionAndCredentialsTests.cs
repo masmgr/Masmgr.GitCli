@@ -15,6 +15,58 @@ namespace GitWrapper.Tests.Execution
 {
     public class ExecutionAndCredentialsTests
     {
+#if NET48
+        [Fact]
+        [Trait("Category", "Concurrency")]
+        public async Task ParallelShortCommands_CompleteAfterProcessAndPipesFinish()
+        {
+            // Exercise the executor directly so repository admission does not stagger completion.
+            var executor = new CliWrapGitCommandExecutor();
+            var request = new GitCommandRequest(new[] { "hash-object", "--stdin" }, standardInput: "parallel\n");
+            using var stop = new CancellationTokenSource();
+            var workers = new Task[6];
+            for (var i = 0; i < workers.Length; i++)
+            {
+                workers[i] = RunCommandsAsync();
+            }
+
+            // A lost continuation can outlive the child process and its command timeout.
+            var all = Task.WhenAll(workers);
+            var completed = await Task.WhenAny(all, Task.Delay(TimeSpan.FromSeconds(45), stop.Token));
+            stop.Cancel();
+            Assert.Same(all, completed);
+            await all;
+
+            async Task RunCommandsAsync()
+            {
+                for (var i = 0; i < 8; i++)
+                {
+                    var result = await executor.ExecuteAsync(request, stop.Token);
+                    Assert.True(ObjectId.TryParse(result.StandardOutput.Trim(), out _));
+                }
+            }
+        }
+
+        [Fact]
+        public async Task CliWrap_ObservesExitBeforePipeSetupCompletes()
+        {
+            // Force the short-lived process to signal Exited before CliWrap starts its
+            // asynchronous wait. A late subscription would wait forever for a second event.
+            var run = Cli.Wrap("git").WithArguments("--version").ExecuteAsync(null, process =>
+            {
+                process.EnableRaisingEvents = true;
+                Assert.True(process.WaitForExit(10000));
+                Assert.True(process.HasExited);
+            });
+
+            using var watchdog = new CancellationTokenSource();
+            var completed = await Task.WhenAny(run.Task, Task.Delay(TimeSpan.FromSeconds(5), watchdog.Token));
+            watchdog.Cancel();
+            Assert.Same(run.Task, completed);
+            Assert.Equal(0, (await run.Task).ExitCode);
+        }
+#endif
+
         [Theory]
         [InlineData("fatal: not a git repository (or any of the parent directories): .git", typeof(RepositoryNotFoundException))]
         [InlineData("fatal: Unable to create '/repo/.git/index.lock': File exists.", typeof(LockedFileException))]
@@ -134,12 +186,12 @@ namespace GitWrapper.Tests.Execution
             using var scope = GitAskPassScope.Create("octocat", "ghp_TestToken_987", env);
 
             var userRes = await Cli.Wrap(scope.ScriptPath)
-                .WithArguments("Username for 'https://github.com':")
+                .WithArguments(args => args.Add("Username for 'https://github.com':"))
                 .WithEnvironmentVariables(env)
                 .ExecuteBufferedAsync();
 
             var passRes = await Cli.Wrap(scope.ScriptPath)
-                .WithArguments("Password for 'https://octocat@github.com':")
+                .WithArguments(args => args.Add("Password for 'https://octocat@github.com':"))
                 .WithEnvironmentVariables(env)
                 .ExecuteBufferedAsync();
 
@@ -155,7 +207,7 @@ namespace GitWrapper.Tests.Execution
             using var scope = GitAskPassScope.Create("user&name", specialPassword, env);
 
             var passRes = await Cli.Wrap(scope.ScriptPath)
-                .WithArguments("Password for 'https://example.com/a&b':")
+                .WithArguments(args => args.Add("Password for 'https://example.com/a&b':"))
                 .WithEnvironmentVariables(env)
                 .ExecuteBufferedAsync();
 

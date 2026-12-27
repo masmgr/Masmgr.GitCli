@@ -19,9 +19,22 @@ path for a Git installation check only.
 | No upstream or rejected push | Review `git branch -vv` and fetch the intended remote. | Set tracking on first publication. For `NonFastForwardException`, review divergence and integrate before retrying. |
 | Merge requires action | Inspect `HasConflicts`, `ConflictedFiles` and `RequiresCommit`. | Follow the [merge result guide](compatibility.md#handling-merge-results). |
 | Timeout or cancellation | Check per-command timeout and caller cancellation separately. | Inspect status and refs before retrying a write. Cancellation does not roll back earlier commands. |
+| A .NET Framework command waits after Git exits | Check the resolved CliWrap package and the DLL loaded by the application. | Restore the [pinned dependency](installation.md#installation) and remove conflicting version overrides. |
 | Package changes are missing | Check the selected feed and restored version. | Pack a distinct local version and restore with the [local feed instructions](installation.md#installation). |
 
 For other Git failures, capture the exception type, exit code, Git version and
 a minimal reproduction. Review stderr and traces for private paths and credentials
 before sharing them. Use [command tracing](quick-start.md#opening-a-project-and-refreshing-a-view)
 to identify slow operations.
+
+### Diagnosing a process completion hang on .NET Framework
+
+In affected CliWrap builds, the process exit task and all three pipe tasks
+can be complete while the internal `WhenEach` iterator is suspended after
+yielding a result. Its private `ManualResetValueTaskSourceCore` can create
+different completion sources for the producer and the waiting continuation.
+This wait can persist even after cancellation. Increasing the command timeout
+does not restore a missed notification.
+
+Before changing the pinned version, run the full solution tests in parallel
+repeatedly, including the .NET Framework short-command and early-exit tests.
