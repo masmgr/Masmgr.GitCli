@@ -28,7 +28,7 @@ namespace GitWrapper.Tests.Execution
                 IncludeReachableFrom = "main"
             });
 
-            var firstArgs = recorder.Requests[0].Arguments;
+            var firstArgs = Assert.Single(recorder.Requests).Arguments;
             Assert.Contains("--first-parent", firstArgs);
             Assert.Contains("--since=" + since.ToString("O"), firstArgs);
             Assert.Contains("--until=" + until.ToString("O"), firstArgs);
@@ -49,7 +49,8 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
             await Assert.ThrowsAsync<Exceptions.GitException>(() => repo.Commits.LookupAsync("main"));
             await Assert.ThrowsAsync<Exceptions.GitException>(() => repo.Commits.ResolveIdAsync("main"));
-            Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "main^{commit}" }, recorder.Requests[1].Arguments);
+            Assert.Equal(2, recorder.Requests.Count);
+            Assert.All(recorder.Requests, r => Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "main^{commit}" }, r.Arguments));
         }
 
         [Fact]
@@ -71,15 +72,18 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             repo.Commits.GetRecent(3);
-            Assert.Contains("--max-count=3", recorder.Requests[0].Arguments);
+            Assert.Contains("--max-count=3", recorder.SingleRequest("log").Arguments);
+            recorder.Requests.Clear();
             await repo.Commits.GetFileHistoryAsync("a[1]");
-            Assert.Contains(":(literal)a[1]", recorder.Requests[1].Arguments);
+            Assert.Contains(":(literal)a[1]", recorder.SingleRequest("log").Arguments);
+            recorder.Requests.Clear();
             repo.Commits.GetRange("v1", "v2");
-            Assert.Contains("v1..v2", recorder.Requests[2].Arguments);
+            Assert.Contains("v1..v2", recorder.SingleRequest("log").Arguments);
+            recorder.Requests.Clear();
             Assert.Throws<ArgumentOutOfRangeException>(() => repo.Commits.GetRecent(-1));
             Assert.Throws<ArgumentException>(() => repo.Commits.GetRange("--all", "HEAD"));
             Assert.Throws<ArgumentException>(() => repo.Commits.GetFileHistory(" "));
-            Assert.Equal(3, recorder.Requests.Count);
+            Assert.Empty(recorder.Requests);
         }
 
         [Fact]
@@ -94,6 +98,8 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             var buffered = await repo.Commits.QueryByAsync();
+            var bufferedArgs = Assert.Single(recorder.Requests).Arguments;
+            recorder.Requests.Clear();
             var index = 0;
             await foreach (var commit in repo.Commits.StreamAsync())
             {
@@ -102,8 +108,7 @@ namespace GitWrapper.Tests.Execution
             }
 
             Assert.Equal(2, index);
-            Assert.Equal(2, recorder.Requests.Count);
-            Assert.Equal(recorder.Requests[0].Arguments, recorder.Requests[1].Arguments);
+            Assert.Equal(bufferedArgs, Assert.Single(recorder.Requests).Arguments);
         }
 
         [Theory]

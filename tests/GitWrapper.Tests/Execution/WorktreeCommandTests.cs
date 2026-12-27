@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
 using GitWrapper.Options;
@@ -17,9 +18,10 @@ namespace GitWrapper.Tests.Execution
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
             await repo.MergeAsync("feature");
-            Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "feature^{commit}" }, recorder.Requests[1].Arguments);
-            Assert.Equal(new[] { "ls-files", "--unmerged", "-z" }, recorder.Requests[2].Arguments);
-            var ancestry = Assert.Single(recorder.Requests, request => request.Arguments[0] == "merge-base");
+            var target = Assert.Single(recorder.Requests, r => r.Arguments.Contains("feature^{commit}"));
+            Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "feature^{commit}" }, target.Arguments);
+            Assert.Equal(new[] { "ls-files", "--unmerged", "-z" }, recorder.SingleRequest("ls-files").Arguments);
+            var ancestry = recorder.SingleRequest("merge-base");
             Assert.Equal(new[] { "merge-base", "--is-ancestor", id, id }, ancestry.Arguments);
         }
 
@@ -38,7 +40,7 @@ namespace GitWrapper.Tests.Execution
                 recorder.CreateRepository(temp.Path).RebaseAsync("main"));
 
             Assert.Equal(expectedError, failure.StandardError);
-            var check = Assert.Single(recorder.Requests, request => request.Arguments[0] == "diff");
+            var check = recorder.SingleRequest("diff");
             Assert.Equal(new[] { "diff", "--name-only", "--diff-filter=U", "-z" }, check.Arguments);
         }
 
@@ -77,7 +79,7 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Submodules.ListAsync(recursive: true);
-            Assert.Equal(new[] { "submodule", "status", "--recursive" }, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "submodule", "status", "--recursive" }, Assert.Single(recorder.Requests).Arguments);
 
             recorder.Requests.Clear();
             await repo.Submodules.UpdateAsync(new SubmoduleUpdateOptions { Init = true, Recursive = true, Remote = true });
@@ -96,15 +98,15 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.CherryPickAsync("abc123", options: new CherryPickOptions { NoCommit = true, MainlineParentNumber = 1 });
-            Assert.Equal(new[] { "cherry-pick", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[2].Arguments);
+            Assert.Equal(new[] { "cherry-pick", "--no-commit", "-m", "1", "abc123" }, recorder.SingleRequest("cherry-pick").Arguments);
 
             recorder.Requests.Clear();
             await repo.RevertAsync("abc123", options: new RevertOptions { NoCommit = true, MainlineParentNumber = 1 });
-            Assert.Equal(new[] { "revert", "--no-edit", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[2].Arguments);
+            Assert.Equal(new[] { "revert", "--no-edit", "--no-commit", "-m", "1", "abc123" }, recorder.SingleRequest("revert").Arguments);
 
             recorder.Requests.Clear();
             await repo.RebaseAsync("main", new RebaseOptions { AutoStash = true, Onto = "base" });
-            Assert.Equal(new[] { "rebase", "--autostash", "--onto", "base", "main" }, recorder.Requests[2].Arguments);
+            Assert.Equal(new[] { "rebase", "--autostash", "--onto", "base", "main" }, recorder.SingleRequest("rebase").Arguments);
         }
     }
 }

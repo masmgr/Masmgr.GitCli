@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
 using GitWrapper.Execution;
+using Xunit;
 
 namespace GitWrapper.Tests.Execution
 {
@@ -17,11 +18,19 @@ namespace GitWrapper.Tests.Execution
 
         public List<GitCommandRequest> Requests { get; } = new();
 
-        public Queue<GitCommandResult> Responses { get; } = new();
+        public Func<GitCommandRequest, GitCommandResult?>? Respond { get; set; }
 
         public Dictionary<string, GitCommandResult> CommandResults { get; } = new(StringComparer.Ordinal);
 
         public byte[] BinaryOutput { get; set; } = Array.Empty<byte>();
+
+        public GitCommandRequest SingleRequest(string command) =>
+            Assert.Single(Requests, request => CommandName(request) == command);
+
+        private static string CommandName(GitCommandRequest request) =>
+            request.Arguments.Count > 1 && request.Arguments[0] == "--literal-pathspecs"
+                ? request.Arguments[1]
+                : request.Arguments[0];
 
         // Argument tests start with an open context so discovery does not consume a recorded response.
         public GitRepository CreateRepository(string path, GitCredentials? credentials = null) =>
@@ -39,14 +48,12 @@ namespace GitWrapper.Tests.Execution
             CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
-            if (Responses.Count > 0)
+            var response = Respond?.Invoke(request);
+            if (response == null && !CommandResults.TryGetValue(CommandName(request), out response))
             {
-                return Task.FromResult(Responses.Dequeue());
+                response = new GitCommandResult(_exitCode, _stdout, _stderr, TimeSpan.Zero);
             }
-
-            return Task.FromResult(CommandResults.TryGetValue(request.Arguments[0], out var result)
-                ? result
-                : new GitCommandResult(_exitCode, _stdout, _stderr, TimeSpan.Zero));
+            return Task.FromResult(response);
         }
 
         public Task<GitBinaryCommandResult> ExecuteBinaryAsync(

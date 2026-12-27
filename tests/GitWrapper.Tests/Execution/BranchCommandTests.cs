@@ -14,11 +14,13 @@ namespace GitWrapper.Tests.Execution
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
             var repo = recorder.CreateRepository(temp.Path);
-            await repo.Tags.ListAsync();
-            await repo.Tags.GetAsync("v1");
             const string format = "--format=%(refname)%00%(refname:short)%00%(objecttype)%00%(objectname)%00%(*objectname)%00%(taggername)%00%(taggeremail)%00%(taggerdate:iso-strict)%00%(contents)%00";
-            Assert.Equal(new[] { "for-each-ref", format, "refs/tags" }, recorder.Requests[0].Arguments);
-            Assert.Equal(new[] { "for-each-ref", format, "refs/tags/v1" }, recorder.Requests[1].Arguments);
+            await repo.Tags.ListAsync();
+            Assert.Equal(new[] { "for-each-ref", format, "refs/tags" }, recorder.SingleRequest("for-each-ref").Arguments);
+
+            recorder.Requests.Clear();
+            await repo.Tags.GetAsync("v1");
+            Assert.Equal(new[] { "for-each-ref", format, "refs/tags/v1" }, recorder.SingleRequest("for-each-ref").Arguments);
         }
 
         [Fact]
@@ -42,7 +44,7 @@ namespace GitWrapper.Tests.Execution
             var id = new ObjectId(new string('a', 40));
             var remote = new Branch("origin/topic", "refs/remotes/origin/topic", id, true, false);
             await repo.CheckoutAsync(remote, new CheckoutOptions { Force = true });
-            Assert.Equal(new[] { "checkout", "--force", remote.CanonicalName, "--" }, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "checkout", "--force", remote.CanonicalName, "--" }, Assert.Single(recorder.Requests).Arguments);
             Assert.Throws<ArgumentException>(() => repo.Checkout(id, new CheckoutOptions { CreateBranch = true }));
             Assert.Single(recorder.Requests);
         }

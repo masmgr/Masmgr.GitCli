@@ -30,7 +30,7 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Maintenance.GcAsync(new GcOptions { Auto = true, Aggressive = true, PruneExpire = "now" });
-            Assert.Equal(new[] { "gc", "--auto", "--aggressive", "--prune=now" }, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "gc", "--auto", "--aggressive", "--prune=now" }, Assert.Single(recorder.Requests).Arguments);
 
             recorder.Requests.Clear();
             await repo.Maintenance.GcAsync(new GcOptions { NoPrune = true });
@@ -56,7 +56,7 @@ namespace GitWrapper.Tests.Execution
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
 
-            recorder.Responses.Enqueue(new GitCommandResult(0, "Removing temp.log\n", "", TimeSpan.Zero));
+            recorder.CommandResults["clean"] = new GitCommandResult(0, "Removing temp.log\n", "", TimeSpan.Zero);
             var cleaned = await repo.Maintenance.CleanAsync(new CleanOptions { IncludeDirectories = true, OnlyIgnored = true, DryRun = true, PathSpec = new[] { "out/" } });
             Assert.Equal(new[] { "clean", "-n", "-d", "-X", "--", "out/" }, Assert.Single(recorder.Requests).Arguments);
             Assert.Equal(new[] { "temp.log" }, cleaned);
@@ -72,9 +72,9 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new Version(2, 56, 1), await repo.Maintenance.GetGitVersionAsync());
             await repo.Maintenance.RunAutoAsync();
             await repo.Maintenance.WriteMultiPackIndexAsync();
-            Assert.Equal(new[] { "--version" }, recorder.Requests[0].Arguments);
-            Assert.Equal(new[] { "maintenance", "run", "--auto" }, recorder.Requests[1].Arguments);
-            Assert.Equal(new[] { "multi-pack-index", "write" }, recorder.Requests[2].Arguments);
+            Assert.Equal(new[] { "--version" }, recorder.SingleRequest("--version").Arguments);
+            Assert.Equal(new[] { "maintenance", "run", "--auto" }, recorder.SingleRequest("maintenance").Arguments);
+            Assert.Equal(new[] { "multi-pack-index", "write" }, recorder.SingleRequest("multi-pack-index").Arguments);
         }
     }
 }

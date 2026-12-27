@@ -125,11 +125,12 @@ namespace GitWrapper.Tests.Execution
             var recorder = new RecordingGitCommandExecutor(stdout: ".git\n");
             var options = new GitRepositoryOptions { CommandExecutor = recorder };
             Assert.True(await GitRepository.IsValidAsync(temp.Path, options));
-            Assert.Equal(new[] { "rev-parse", "--git-dir" }, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "rev-parse", "--git-dir" }, recorder.SingleRequest("rev-parse").Arguments);
             var repo = recorder.CreateRepository(temp.Path);
             await repo.RetrieveStatusAsync(new StatusOptions { IncludeUntracked = false, IncludeIgnored = true });
-            Assert.Contains("--untracked-files=all", recorder.Requests[1].Arguments);
-            Assert.Contains("--ignored=matching", recorder.Requests[1].Arguments);
+            var args = recorder.SingleRequest("status").Arguments;
+            Assert.Contains("--untracked-files=all", args);
+            Assert.Contains("--ignored=matching", args);
         }
 
         [Fact]
@@ -139,10 +140,11 @@ namespace GitWrapper.Tests.Execution
             var recorder = new RecordingGitCommandExecutor();
             var id = new string('a', 40);
             var status = $"# branch.oid {id}\0# branch.head (detached)\0";
-            foreach (var output in new[] { ".git\nfalse\nrefs/heads/(detached)\n", temp.Path, status, "" })
-            {
-                recorder.Responses.Enqueue(new GitCommandResult(0, output, "", TimeSpan.Zero));
-            }
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, ".git\nfalse\nrefs/heads/(detached)\n", "", TimeSpan.Zero);
+            recorder.Respond = request => request.Arguments.Count > 1 && request.Arguments[1] == "--show-toplevel"
+                ? new GitCommandResult(0, temp.Path, "", TimeSpan.Zero)
+                : null;
+            recorder.CommandResults["status"] = new GitCommandResult(0, status, "", TimeSpan.Zero);
 
             var snapshot = await recorder.CreateRepository(temp.Path).GetSnapshotAsync();
             Assert.False(snapshot.Info.IsHeadDetached);

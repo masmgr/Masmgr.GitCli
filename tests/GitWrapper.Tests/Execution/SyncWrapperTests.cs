@@ -166,7 +166,7 @@ namespace GitWrapper.Tests.Execution
             AssertCommand(() => _repo.Objects.CopyFileToStream("HEAD", "a.txt", Stream.Null), read);
             AssertCommand(() => Assert.Throws<InvalidDataException>(() => _repo.Objects.ReadFilesBatch("HEAD", new[] { "a.txt" })),
                 "cat-file", "--batch", "--buffer");
-            Assert.Equal("HEAD:a.txt\n", _recorder.Requests[0].StandardInput);
+            Assert.Equal("HEAD:a.txt\n", Assert.Single(_recorder.Requests).StandardInput);
             AssertCommand(() => _repo.Objects.ListTree("HEAD"), "ls-tree", "-r", "--name-only", "-z", "HEAD");
         }
 

@@ -229,15 +229,18 @@ namespace GitWrapper.Tests.Execution
             var recorder = new RecordingGitCommandExecutor();
             var repo = recorder.CreateRepository(temp.Path);
             await repo.StageAsync("-literal");
+            Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "-literal" }, recorder.SingleRequest("add").Arguments);
+            recorder.Requests.Clear();
+
             await repo.StageByPathSpecAsync("*.txt");
             await repo.Commits.QueryByAsync(new LogOptions { MaxCount = 0, Skip = 0 });
             await repo.Diff.ComparePatchAsync(options: new DiffOptions { ContextLines = 0 });
 
-            Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "-literal" }, recorder.Requests[0].Arguments);
-            Assert.Equal(new[] { "add", "--", "*.txt" }, recorder.Requests[1].Arguments);
-            Assert.Contains("--max-count=0", recorder.Requests[2].Arguments);
-            Assert.Contains("--skip=0", recorder.Requests[2].Arguments);
-            Assert.Contains("-U0", recorder.Requests[3].Arguments);
+            Assert.Equal(new[] { "add", "--", "*.txt" }, recorder.SingleRequest("add").Arguments);
+            var log = recorder.SingleRequest("log").Arguments;
+            Assert.Contains("--max-count=0", log);
+            Assert.Contains("--skip=0", log);
+            Assert.Contains("-U0", recorder.SingleRequest("diff").Arguments);
         }
     }
 }

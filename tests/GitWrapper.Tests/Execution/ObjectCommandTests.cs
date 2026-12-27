@@ -49,8 +49,9 @@ namespace GitWrapper.Tests.Execution
             var expected = new List<string> { "--literal-pathspecs", "ls-tree", "--full-tree", "-z", "HEAD", "--" };
             paths[2] = "folder/file";
             expected.AddRange(paths);
-            Assert.Equal(expected, recorder.Requests[0].Arguments);
-            Assert.Equal(new[] { "cat-file", "--batch", "--buffer" }, recorder.Requests[1].Arguments);
+            Assert.Collection(recorder.Requests,
+                tree => Assert.Equal(expected, tree.Arguments),
+                batch => Assert.Equal(new[] { "cat-file", "--batch", "--buffer" }, batch.Arguments));
         }
 
         [Fact]
@@ -107,8 +108,9 @@ namespace GitWrapper.Tests.Execution
             var id = new Models.ObjectId(new string('a', 40));
             Assert.Empty(await repo.Objects.ReadBlobsBatchAsync(Array.Empty<Models.ObjectId>()));
             await Assert.ThrowsAsync<InvalidDataException>(() => repo.Objects.ReadBlobsBatchAsync(new[] { id, id }));
-            Assert.Equal(new[] { "cat-file", "--batch", "--buffer" }, Assert.Single(recorder.Requests).Arguments);
-            Assert.Equal(id.Sha + "\n", recorder.Requests[0].StandardInput);
+            var request = Assert.Single(recorder.Requests);
+            Assert.Equal(new[] { "cat-file", "--batch", "--buffer" }, request.Arguments);
+            Assert.Equal(id.Sha + "\n", request.StandardInput);
         }
 
         [Fact]

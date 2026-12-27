@@ -76,7 +76,7 @@ namespace GitWrapper.Tests.Execution
             await repo.Network.ListReferencesAsync("origin");
             await repo.Submodules.UpdateAsync();
             Assert.All(recorder.Requests, request => Assert.Same(creds, request.Credentials));
-            Assert.Equal(new[] { "push", "--", "origin", "--force" }, recorder.Requests[1].Arguments);
+            Assert.Equal(new[] { "push", "--", "origin", "--force" }, recorder.SingleRequest("push").Arguments);
             await Assert.ThrowsAsync<ArgumentException>(() => repo.CheckoutAsync("--force"));
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.LookupAsync("--all"));
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Branches.AddAsync("-d"));
