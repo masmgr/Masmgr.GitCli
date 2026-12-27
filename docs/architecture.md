@@ -373,7 +373,8 @@ checks that rejected arguments never reach Git. Setup, revision, path,
 numeric option and network tests group the checks by input type.
 [Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature.
 Repository setup, command environments, metadata and Git installation probes
-have separate fixtures.
+have separate fixtures. For object reads, keep direct file reads, batch
+protocols and tree lookups in their respective fixtures.
 Use `RecordingGitCommandExecutor.SingleRequest` to find a command by name.
 Use `TakeRequests()` to inspect one group of calls and start a fresh recording.
 All output modes consult `Respond`, then `CommandResults`, then the default
