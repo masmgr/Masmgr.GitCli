@@ -146,6 +146,9 @@ Update switches over `MergeStatus` to handle three additional outcomes:
 
 A fast-forward can still advance HEAD with `CommitOnSuccess = false`. Set
 `FastForwardStrategy = FastForwardStrategy.NoFastForward` to stop before creating a merge commit.
+The merge message and remote name do not select a merge strategy. For example,
+a message of `--squash` still leaves a regular no-commit merge pending even
+when both trees are identical.
 `CommitId` remains the resulting HEAD on success, including the unchanged HEAD for a pending commit.
 On conflicts, `CommitId` is null and `ResultingHeadId` reports HEAD at the stop point when available.
 

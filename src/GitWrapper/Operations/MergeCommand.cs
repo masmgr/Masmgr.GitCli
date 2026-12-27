@@ -7,6 +7,17 @@ using GitWrapper.Options;
 
 namespace GitWrapper.Operations
 {
+    internal enum MergeOperation
+    {
+        Merge,
+        Squash,
+        Pull,
+        PullWithRebase,
+        CherryPick,
+        Revert,
+        Rebase
+    }
+
     internal static class MergeCommand
     {
         public static void AppendFastForwardStrategy(List<string> args, FastForwardStrategy strategy)
@@ -24,6 +35,7 @@ namespace GitWrapper.Operations
 
         public static async Task<MergeResult> RunAsync(
             GitRepositoryContext context,
+            MergeOperation operation,
             IReadOnlyList<string> args,
             CancellationToken cancellationToken,
             Signature? author = null,
@@ -46,7 +58,7 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await MergeResultInterpreter.InterpretAsync(
-                locked, result, args, cancellationToken, previousHead, target).ConfigureAwait(false);
+                locked, operation, result, args, previousHead, target, cancellationToken).ConfigureAwait(false);
         }
     }
 }

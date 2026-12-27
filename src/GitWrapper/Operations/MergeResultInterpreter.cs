@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -10,7 +9,7 @@ using GitWrapper.Parsers;
 namespace GitWrapper.Operations
 {
     /// <summary>
-    /// Interprets git merge / git pull command outcomes into a structured <see cref="MergeResult"/>.
+    /// Interprets integration and history-editing commands as a structured <see cref="MergeResult"/>.
     /// </summary>
     internal static class MergeResultInterpreter
     {
@@ -19,11 +18,12 @@ namespace GitWrapper.Operations
 
         public static async Task<MergeResult> InterpretAsync(
             GitRepositoryContext context,
+            MergeOperation operation,
             GitCommandResult result,
             IReadOnlyList<string> args,
-            CancellationToken cancellationToken,
-            ObjectId? previousHead = null,
-            ObjectId? target = null)
+            ObjectId? previousHead,
+            ObjectId? target,
+            CancellationToken cancellationToken)
         {
             var combined = string.IsNullOrWhiteSpace(result.StandardError)
                 ? result.StandardOutput
@@ -42,41 +42,56 @@ namespace GitWrapper.Operations
             }
 
             var head = await RevisionResolver.ResolveCommitAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
-            MergeStatus status;
-            if (args[0] == "merge" || args[0] == "pull")
-            {
-                if (args[0] == "pull")
-                {
-                    target = await RevisionResolver.ResolveCommitAsync(context, "FETCH_HEAD", cancellationToken).ConfigureAwait(false);
-                }
-
-                status = await ClassifyMergeAsync(context, previousHead, head, target, cancellationToken).ConfigureAwait(false);
-                // A configured pull rebase can rewrite local history without --rebase.
-                // A merge commit always retains the previous HEAD as an ancestor.
-                if (args[0] == "pull" && status == MergeStatus.NonFastForward &&
-                    (args.Contains("--rebase") || (previousHead != null && head != null &&
-                    !await IsAncestorAsync(context, previousHead, head, cancellationToken).ConfigureAwait(false))))
-                {
-                    status = MergeStatus.Rebased;
-                }
-            }
-            else if (args[0] == "rebase")
-            {
-                status = previousHead == head ? MergeStatus.UpToDate : MergeStatus.Rebased;
-            }
-            else
-            {
-                status = previousHead == head ? MergeStatus.PendingCommit : MergeStatus.Committed;
-            }
-
-            // A repeated squash or an empty cherry-pick can succeed with no staged changes.
-            // A normal --no-commit merge still needs a merge commit even for identical trees.
-            if (status == MergeStatus.PendingCommit && (args.Contains("--squash") || args[0] == "cherry-pick" || args[0] == "revert"))
-            {
-                status = await GetStagedStatusAsync(context, cancellationToken).ConfigureAwait(false);
-            }
-
+            var status = await ClassifySuccessAsync(context, operation, previousHead, head, target, cancellationToken).ConfigureAwait(false);
             return new MergeResult(status, previousHead, head, null, combined);
+        }
+
+        private static async Task<MergeStatus> ClassifySuccessAsync(
+            GitRepositoryContext context, MergeOperation operation, ObjectId? before, ObjectId? after,
+            ObjectId? target, CancellationToken token)
+        {
+            switch (operation)
+            {
+                case MergeOperation.Merge:
+                case MergeOperation.Squash:
+                    var status = await ClassifyMergeAsync(context, before, after, target, token).ConfigureAwait(false);
+                    // A repeated squash can be empty. A normal --no-commit merge still needs
+                    // a merge commit even when both trees are identical.
+                    return operation == MergeOperation.Squash && status == MergeStatus.PendingCommit
+                        ? await GetStagedStatusAsync(context, token).ConfigureAwait(false)
+                        : status;
+                case MergeOperation.Pull:
+                case MergeOperation.PullWithRebase:
+                    return await ClassifyPullAsync(context, operation, before, after, token).ConfigureAwait(false);
+                case MergeOperation.Rebase:
+                    return before == after ? MergeStatus.UpToDate : MergeStatus.Rebased;
+                case MergeOperation.CherryPick:
+                case MergeOperation.Revert:
+                    return before == after
+                        ? await GetStagedStatusAsync(context, token).ConfigureAwait(false)
+                        : MergeStatus.Committed;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(operation), operation, null);
+            }
+        }
+
+        private static async Task<MergeStatus> ClassifyPullAsync(GitRepositoryContext context,
+            MergeOperation operation, ObjectId? before, ObjectId? after, CancellationToken token)
+        {
+            var target = await RevisionResolver.ResolveCommitAsync(context, "FETCH_HEAD", token).ConfigureAwait(false);
+            var status = await ClassifyMergeAsync(context, before, after, target, token).ConfigureAwait(false);
+            if (status != MergeStatus.NonFastForward)
+            {
+                return status;
+            }
+
+            // A configured pull rebase can rewrite local history without an explicit flag.
+            if (operation == MergeOperation.PullWithRebase || (before != null && after != null &&
+                !await IsAncestorAsync(context, before, after, token).ConfigureAwait(false)))
+            {
+                return MergeStatus.Rebased;
+            }
+            return status;
         }
 
         private static async Task<MergeStatus> GetStagedStatusAsync(GitRepositoryContext context, CancellationToken cancellationToken)

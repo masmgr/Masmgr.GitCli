@@ -94,7 +94,8 @@ namespace GitWrapper.Operations
             ValidatePull(remoteName, branchName, options);
             var args = new List<string> { "pull" };
 
-            if (options.Rebase)
+            var operation = options.Rebase ? MergeOperation.PullWithRebase : MergeOperation.Pull;
+            if (operation == MergeOperation.PullWithRebase)
             {
                 args.Add("--rebase");
             }
@@ -116,7 +117,7 @@ namespace GitWrapper.Operations
                 }
             }
 
-            return await MergeCommand.RunAsync(_context, args, cancellationToken, author: merger, committer: merger,
+            return await MergeCommand.RunAsync(_context, operation, args, cancellationToken, author: merger, committer: merger,
                 credentials: options.Credentials ?? _context.DefaultCredentials).ConfigureAwait(false);
         }
 

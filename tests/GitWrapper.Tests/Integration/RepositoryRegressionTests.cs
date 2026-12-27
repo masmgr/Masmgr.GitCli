@@ -47,6 +47,29 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
+        public async Task NoCommitMerge_OptionLookingMessageStillRequiresCommitForIdenticalTrees()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var empty = new CommitOptions { AllowEmptyCommit = true };
+            await repo.CommitAsync("base", options: empty);
+            await repo.CheckoutAsync("topic", new CheckoutOptions { CreateBranch = true });
+            await repo.CommitAsync("same tree", options: empty);
+            await repo.CheckoutAsync("main");
+
+            var result = await repo.MergeAsync("topic", options: new MergeOptions
+            {
+                CommitOnSuccess = false,
+                FastForwardStrategy = FastForwardStrategy.NoFastForward,
+                Message = "--squash"
+            });
+
+            Assert.True(File.Exists(Path.Combine(temp.Path, ".git", "MERGE_HEAD")));
+            Assert.Equal(MergeStatus.PendingCommit, result.Status);
+            Assert.True(result.RequiresCommit);
+        }
+
+        [Fact]
         public async Task OpenFrom_IgnoresEmptyNestedGitDirectory()
         {
             using var temp = new TempDirectory();

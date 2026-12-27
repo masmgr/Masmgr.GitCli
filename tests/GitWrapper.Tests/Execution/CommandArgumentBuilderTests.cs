@@ -200,6 +200,25 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task PullAsync_DoesNotTreatRemoteNameAsRebaseFlag()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var previous = new string('a', 40);
+            var merged = new string('b', 40);
+            var fetched = new string('c', 40);
+            foreach (var output in new[] { previous, "", merged, fetched, "" })
+            {
+                recorder.Responses.Enqueue(new GitCommandResult(0, output, "", TimeSpan.Zero));
+            }
+
+            var result = await recorder.CreateRepository(temp.Path).Network.PullAsync("--rebase", "main");
+            Assert.Equal(MergeStatus.NonFastForward, result.Status);
+            Assert.Equal(new[] { "pull", "--", "--rebase", "main" }, recorder.Requests[1].Arguments);
+            Assert.Equal(new[] { "merge-base", "--is-ancestor", previous, merged }, recorder.Requests[4].Arguments);
+        }
+
+        [Fact]
         public async Task PullAsync_BuildsRebasePruneAndFastForwardFlags()
         {
             var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
