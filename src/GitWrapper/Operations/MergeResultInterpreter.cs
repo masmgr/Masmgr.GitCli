@@ -96,7 +96,7 @@ namespace GitWrapper.Operations
 
         private static async Task<MergeStatus> GetStagedStatusAsync(GitRepositoryContext context, CancellationToken cancellationToken)
         {
-            var result = await context.RunAsync(StagedDiffArgs, throwOnNonZeroExitCode: false,
+            var result = await context.QueryAsync(StagedDiffArgs, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             return result.ExitCode switch
             {
@@ -129,7 +129,7 @@ namespace GitWrapper.Operations
             ObjectId descendant, CancellationToken cancellationToken)
         {
             var args = new[] { "merge-base", "--is-ancestor", ancestor.Sha, descendant.Sha };
-            var result = await context.RunAsync(args, throwOnNonZeroExitCode: false,
+            var result = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             if (result.ExitCode != 0 && result.ExitCode != 1)
             {
@@ -143,7 +143,7 @@ namespace GitWrapper.Operations
             GitRepositoryContext context,
             CancellationToken cancellationToken)
         {
-            var diffResult = await context.RunAsync(
+            var diffResult = await context.QueryAsync(
                 ConflictedDiffArgs,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);

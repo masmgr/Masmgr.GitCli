@@ -27,7 +27,7 @@ namespace GitWrapper.Operations
         /// <summary>Lists all configured remotes and their fetch/push URLs.</summary>
         public async Task<IReadOnlyList<Remote>> ListAsync(CancellationToken cancellationToken = default)
         {
-            var result = await _context.RunAsync(RemoteVerboseArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(RemoteVerboseArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
             return RemoteParser.Parse(result.StandardOutput);
         }
 
@@ -52,7 +52,7 @@ namespace GitWrapper.Operations
             Guard.NotNullOrWhiteSpace(name, nameof(name), "Remote name cannot be empty.");
             Guard.NotNullOrWhiteSpace(url, nameof(url), "Remote URL cannot be empty.");
 
-            await _context.RunAsync(new[] { "remote", "add", "--", name, url }, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await _context.RunExclusiveAsync(new[] { "remote", "add", "--", name, url }, cancellationToken: cancellationToken).ConfigureAwait(false);
             return new Remote(name, url, url);
         }
 
@@ -63,7 +63,7 @@ namespace GitWrapper.Operations
         public Task RemoveAsync(string name, CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(name, nameof(name), "Remote name cannot be empty.");
-            return _context.RunAsync(new[] { "remote", "remove", "--", name }, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(new[] { "remote", "remove", "--", name }, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="RemoveAsync"/>.</summary>
@@ -89,7 +89,7 @@ namespace GitWrapper.Operations
             args.Add(name);
             args.Add(newUrl);
 
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="UpdateUrlAsync"/>.</summary>

@@ -61,7 +61,7 @@ namespace GitWrapper.Operations
                 args.Add("--");
             }
 
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         public Task CheckoutPathsAsync(
@@ -80,7 +80,7 @@ namespace GitWrapper.Operations
 
             var args = new List<string> { "--literal-pathspecs", "checkout", committishOrBranchSpec, "--" };
             args.AddRange(pathList);
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         public async Task<MergeResult> MergeAsync(
@@ -119,7 +119,7 @@ namespace GitWrapper.Operations
         }
 
         public Task AbortMergeAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(MergeAbortArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(MergeAbortArgs, cancellationToken: cancellationToken);
 
         public async Task<MergeResult> CherryPickAsync(
             string committish,
@@ -140,10 +140,10 @@ namespace GitWrapper.Operations
         }
 
         public Task AbortCherryPickAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(CherryPickAbortArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(CherryPickAbortArgs, cancellationToken: cancellationToken);
 
         public Task ContinueCherryPickAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(CherryPickContinueArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(CherryPickContinueArgs, cancellationToken: cancellationToken);
 
         public async Task<MergeResult> RevertAsync(
             string committish,
@@ -178,10 +178,10 @@ namespace GitWrapper.Operations
         }
 
         public Task AbortRevertAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(RevertAbortArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(RevertAbortArgs, cancellationToken: cancellationToken);
 
         public Task ContinueRevertAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(RevertContinueArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(RevertContinueArgs, cancellationToken: cancellationToken);
 
         public async Task<MergeResult> RebaseAsync(
             string upstream,
@@ -209,10 +209,10 @@ namespace GitWrapper.Operations
         }
 
         public Task AbortRebaseAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(RebaseAbortArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(RebaseAbortArgs, cancellationToken: cancellationToken);
 
         public Task ContinueRebaseAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(RebaseContinueArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(RebaseContinueArgs, cancellationToken: cancellationToken);
 
         public async Task<IReadOnlyList<BlameLine>> BlameAsync(
             string filePath,
@@ -246,7 +246,7 @@ namespace GitWrapper.Operations
             args.Add("--");
             args.Add(filePath.Replace('\\', '/'));
 
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return BlameParser.Parse(result.StandardOutput);
         }
 
@@ -269,7 +269,7 @@ namespace GitWrapper.Operations
                 args.Add(Guard.Operand(committish, nameof(committish)));
             }
 
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
     }
 }

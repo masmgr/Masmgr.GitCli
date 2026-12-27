@@ -25,7 +25,7 @@ namespace GitWrapper.Operations
 
             // Custom executors retain the binary request contract and own the original allocation.
             var args = new[] { "cat-file", "blob", spec };
-            var result = await context.RunBinaryAsync(
+            var result = await context.ReadBinaryAsync(
                 args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: token).ConfigureAwait(false);
@@ -51,7 +51,7 @@ namespace GitWrapper.Operations
             if (spec.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
             {
                 var args = new[] { "rev-parse", "--verify", "--quiet", spec };
-                var resolved = await context.RunAsync(args, throwOnNonZeroExitCode: false,
+                var resolved = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 if (resolved.IsQuietMiss)
                 {
@@ -92,7 +92,7 @@ namespace GitWrapper.Operations
             var spec = ValidateFileSpec(revisionSpec, filePath);
             Guard.NotNull(destination, nameof(destination));
             var args = new[] { "cat-file", "blob", spec };
-            var result = await context.RunToStreamAsync(
+            var result = await context.ReadToStreamAsync(
                 args,
                 destination,
                 throwOnNonZeroExitCode: false,

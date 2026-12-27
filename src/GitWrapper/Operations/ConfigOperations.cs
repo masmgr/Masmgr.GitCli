@@ -28,7 +28,7 @@ namespace GitWrapper.Operations
         public async Task<Signature?> BuildSignatureAsync(DateTimeOffset when, CancellationToken cancellationToken = default)
         {
             var args = new[] { "config", "--null", "--get-regexp", "^user[.](name|email)$" };
-            var result = await _context.RunAsync(args, throwOnNonZeroExitCode: false, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, throwOnNonZeroExitCode: false, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (result.IsQuietMiss)
             {
                 return null;
@@ -64,7 +64,7 @@ namespace GitWrapper.Operations
             args.Add("--get");
             args.Add(key);
 
-            var result = await _context.RunAsync(
+            var result = await _context.QueryAsync(
                 args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -101,7 +101,7 @@ namespace GitWrapper.Operations
             args.Add(key);
             args.Add(value);
 
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="SetAsync"/>.</summary>
@@ -121,13 +121,15 @@ namespace GitWrapper.Operations
             args.Add("--unset");
             args.Add(key);
 
-            var result = await _context.RunAsync(
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            var result = await lease.Context.RunExclusiveAsync(
                 args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             // An unset can fail for multiple matches. Only an absent key is a no-op.
-            if (result.ExitCode == UnsetMissingOrAmbiguousExitCode && await GetAsync(key, level, cancellationToken).ConfigureAwait(false) == null)
+            if (result.ExitCode == UnsetMissingOrAmbiguousExitCode &&
+                await new ConfigOperations(lease.Context).GetAsync(key, level, cancellationToken).ConfigureAwait(false) == null)
             {
                 return;
             }
@@ -152,7 +154,7 @@ namespace GitWrapper.Operations
             args.Add("--list");
             args.Add("--null");
 
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return ConfigParser.ParseNullDelimited(result.StandardOutput, level);
         }
 

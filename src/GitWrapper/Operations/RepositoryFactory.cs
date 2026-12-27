@@ -66,7 +66,7 @@ namespace GitWrapper.Operations
             args.Add(fullPath);
 
             var context = CreateContext(fullPath, repositoryOptions);
-            await context.ExecuteAsync(new GitCommandRequest(args), cancellationToken).ConfigureAwait(false);
+            await context.ExecuteAsync(new GitCommandRequest(args), RepositoryAccess.Exclusive, cancellationToken).ConfigureAwait(false);
 
             return context;
         }
@@ -125,6 +125,7 @@ namespace GitWrapper.Operations
 
             await context.ExecuteAsync(
                 new GitCommandRequest(args, credentials: credentials, progress: cloneOptions.Progress),
+                RepositoryAccess.Exclusive,
                 cancellationToken).ConfigureAwait(false);
 
             return context;
@@ -154,6 +155,7 @@ namespace GitWrapper.Operations
             var context = CreateContext(RepositoryPaths.WorkingRoot(fullPath), repositoryOptions);
             var result = await context.ExecuteAsync(
                 new GitCommandRequest(RevParseGitDirArgs, fullPath, throwOnNonZeroExitCode: false),
+                RepositoryAccess.Read,
                 cancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess)

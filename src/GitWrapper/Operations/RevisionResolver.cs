@@ -15,7 +15,7 @@ namespace GitWrapper.Operations
             GitRepositoryContext context, string revision, CancellationToken token)
         {
             var args = new[] { "rev-parse", "--verify", "--quiet", revision + "^{commit}" };
-            var result = await context.RunAsync(args, throwOnNonZeroExitCode: false,
+            var result = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
                 cancellationToken: token).ConfigureAwait(false);
             if (result.IsSuccess)
             {
@@ -35,7 +35,7 @@ namespace GitWrapper.Operations
         // Only a symbolic HEAD pointing to an absent local branch is unborn.
         internal static async Task<bool> IsUnbornHeadAsync(GitRepositoryContext context, CancellationToken token)
         {
-            var symbolic = await context.RunAsync(SymbolicHead, throwOnNonZeroExitCode: false,
+            var symbolic = await context.QueryAsync(SymbolicHead, throwOnNonZeroExitCode: false,
                 cancellationToken: token).ConfigureAwait(false);
             if (!symbolic.IsSuccess)
             {
@@ -49,7 +49,7 @@ namespace GitWrapper.Operations
             }
 
             var args = new[] { "show-ref", "--verify", "--quiet", branch };
-            var reference = await context.RunAsync(args, throwOnNonZeroExitCode: false,
+            var reference = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
                 cancellationToken: token).ConfigureAwait(false);
             if (!reference.IsSuccess && !reference.IsQuietMiss)
             {

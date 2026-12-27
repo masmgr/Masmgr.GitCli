@@ -52,8 +52,8 @@ namespace GitWrapper.Operations
 
             var env = SignatureEnvironment.Create(author, committer);
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            await lease.Context.RunAsync(
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunExclusiveAsync(
                 args,
                 standardInput: message,
                 environmentVariables: env,
@@ -147,7 +147,7 @@ namespace GitWrapper.Operations
         private static async Task<Commit?> ReadCommitAsync(GitRepositoryContext context, string revision, CancellationToken cancellationToken)
         {
             var args = new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", revision, "--" };
-            var result = await context.RunAsync(
+            var result = await context.QueryAsync(
                 args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);

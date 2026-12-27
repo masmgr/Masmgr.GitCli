@@ -28,7 +28,7 @@ namespace GitWrapper.Operations
         /// <summary>Lists all worktrees attached to the repository (<c>git worktree list --porcelain</c>).</summary>
         public async Task<IReadOnlyList<WorktreeInfo>> ListAsync(CancellationToken cancellationToken = default)
         {
-            var result = await _context.RunAsync(WorktreeListArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(WorktreeListArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
             return WorktreeParser.Parse(result.StandardOutput);
         }
 
@@ -69,7 +69,7 @@ namespace GitWrapper.Operations
                 args.Add(Guard.Operand(committish, nameof(committish)));
             }
 
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="AddAsync"/>.</summary>
@@ -91,7 +91,7 @@ namespace GitWrapper.Operations
             }
 
             args.Add(Path.GetFullPath(worktreePath));
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="RemoveAsync"/>.</summary>
@@ -100,7 +100,7 @@ namespace GitWrapper.Operations
 
         /// <summary>Prunes stale worktree administrative files (<c>git worktree prune</c>).</summary>
         public Task PruneAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(WorktreePruneArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(WorktreePruneArgs, cancellationToken: cancellationToken);
 
         /// <summary>Synchronous wrapper for <see cref="PruneAsync"/>.</summary>
         public void Prune() => SyncRunner.Run(() => PruneAsync());

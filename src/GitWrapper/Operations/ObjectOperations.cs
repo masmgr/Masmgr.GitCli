@@ -103,7 +103,7 @@ namespace GitWrapper.Operations
                 args.Add(FileContentReader.NormalizeGitPath(subPath!));
             }
 
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (string.IsNullOrEmpty(result.StandardOutput))
             {
                 return Array.Empty<string>();
@@ -161,7 +161,7 @@ namespace GitWrapper.Operations
                 }
             }
 
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.QueryAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="ExportArchiveAsync"/>.</summary>

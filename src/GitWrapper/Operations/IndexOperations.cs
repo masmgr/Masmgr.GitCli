@@ -54,7 +54,7 @@ namespace GitWrapper.Operations
                 args.AddRange(options.PathSpec);
             }
 
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return StatusPorcelainV2Parser.Parse(result.StandardOutput, options.IncludeUntracked);
         }
 
@@ -72,14 +72,15 @@ namespace GitWrapper.Operations
             }
 
             var args = new[] { "--literal-pathspecs", "status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignored", "--", path };
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            var result = await lease.Context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             var entries = StatusPorcelainV2Parser.Parse(result.StandardOutput).Entries;
             if (entries.Count != 0)
             {
                 return entries.Aggregate(FileStatus.Unaltered, (state, entry) => state | entry.State);
             }
 
-            var tracked = await _context.RunAsync(new[] { "--literal-pathspecs", "ls-files", "-z", "--", path },
+            var tracked = await lease.Context.QueryAsync(new[] { "--literal-pathspecs", "ls-files", "-z", "--", path },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             return tracked.StandardOutput.Length == 0 ? FileStatus.Nonexistent : FileStatus.Unaltered;
         }
@@ -139,7 +140,7 @@ namespace GitWrapper.Operations
             args.Add("--");
             args.AddRange(pathList);
 
-            await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await _context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="StageAsync(IEnumerable{string}, StageOptions?, CancellationToken)"/>.</summary>
@@ -149,7 +150,7 @@ namespace GitWrapper.Operations
         /// <summary>Stages all new, modified, and deleted files (<c>git add --all</c>).</summary>
         public Task StageAllAsync(CancellationToken cancellationToken = default)
         {
-            return _context.RunAsync(AddAllArgs, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(AddAllArgs, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="StageAllAsync"/>.</summary>
@@ -187,7 +188,7 @@ namespace GitWrapper.Operations
             }
 
             // Check if HEAD exists; on an unborn branch, use `git rm --cached`.
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
             var head = await RevisionResolver.ResolveCommitAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
 
             var args = literal ? new List<string> { "--literal-pathspecs" } : new List<string>();
@@ -205,7 +206,7 @@ namespace GitWrapper.Operations
             args.Add("--");
             args.AddRange(pathList);
 
-            await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="UnstageAsync(IEnumerable{string}, CancellationToken)"/>.</summary>
@@ -240,7 +241,7 @@ namespace GitWrapper.Operations
             args.Add("--");
             args.AddRange(pathList);
 
-            await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await _context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="RemoveAsync"/>.</summary>
@@ -267,7 +268,7 @@ namespace GitWrapper.Operations
             args.Add(sourcePath);
             args.Add(destinationPath);
 
-            await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await _context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="MoveAsync"/>.</summary>

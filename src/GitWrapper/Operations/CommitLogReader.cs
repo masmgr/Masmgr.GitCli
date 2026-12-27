@@ -19,7 +19,7 @@ namespace GitWrapper.Operations
         {
             var args = BuildLogArgs(options ?? new LogOptions(), format);
 
-            var result = await context.RunAsync(
+            var result = await context.QueryAsync(
                 args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);

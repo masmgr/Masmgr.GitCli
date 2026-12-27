@@ -40,9 +40,9 @@ namespace GitWrapper.Operations
             var nameStatusArgs = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--name-status", "-z");
             var numStatArgs = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--numstat", "-z");
 
-            using var lease = await _context.LockAsync(false, cancellationToken).ConfigureAwait(false);
-            var nameStatusResult = await lease.Context.RunAsync(nameStatusArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
-            var numStatResult = await lease.Context.RunAsync(numStatArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            var nameStatusResult = await lease.Context.QueryAsync(nameStatusArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var numStatResult = await lease.Context.QueryAsync(numStatArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var nameEntries = DiffParser.ParseNameStatusZ(nameStatusResult.StandardOutput);
             var statEntries = DiffParser.ParseNumStatZ(numStatResult.StandardOutput);
@@ -64,7 +64,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--raw", "--no-abbrev", "-z");
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return DiffParser.ParseRawZ(result.StandardOutput);
         }
 
@@ -83,7 +83,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--name-status", "-z");
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return DiffParser.ParseNameStatusZ(result.StandardOutput);
         }
 
@@ -104,7 +104,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--name-only", "-z");
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (string.IsNullOrEmpty(result.StandardOutput))
             {
                 return Array.Empty<string>();
@@ -128,7 +128,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             var args = BuildBaseDiffArgs(fromCommittish, toCommittish, options, "--patch");
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return result.StandardOutput;
         }
 

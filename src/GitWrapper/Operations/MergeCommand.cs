@@ -44,13 +44,13 @@ namespace GitWrapper.Operations
             GitCredentials? credentials = null)
         {
             // Keep both HEAD snapshots and conflict inspection under the same write lease.
-            using var lease = await context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            using var lease = await context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
             var locked = lease.Context;
             var previousHead = await RevisionResolver.ResolveCommitAsync(locked, "HEAD", cancellationToken).ConfigureAwait(false);
             var target = mergeTarget == null ? null
                 : await RevisionResolver.ResolveCommitAsync(locked, mergeTarget, cancellationToken).ConfigureAwait(false);
 
-            var result = await locked.RunAsync(
+            var result = await locked.RunExclusiveAsync(
                 args,
                 environmentVariables: SignatureEnvironment.Create(author, committer),
                 credentials: credentials,

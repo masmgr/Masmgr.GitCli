@@ -26,7 +26,7 @@ namespace GitWrapper.Operations
         /// <summary>Lists all stash entries (<c>git stash list</c>).</summary>
         public async Task<IReadOnlyList<Stash>> ListAsync(CancellationToken cancellationToken = default)
         {
-            var result = await _context.RunAsync(
+            var result = await _context.QueryAsync(
                 new[] { "stash", "list", "--format=" + StashParser.FormatString, "-z" },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -66,8 +66,8 @@ namespace GitWrapper.Operations
                 args.Add(message!);
             }
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            var result = await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            var result = await lease.Context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (result.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators) == "No local changes to save")
             {
                 return null;
@@ -91,7 +91,7 @@ namespace GitWrapper.Operations
             }
 
             args.Add($"stash@{{{index}}}");
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="ApplyAsync"/>.</summary>
@@ -108,7 +108,7 @@ namespace GitWrapper.Operations
             }
 
             args.Add($"stash@{{{index}}}");
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="PopAsync"/>.</summary>
@@ -118,7 +118,7 @@ namespace GitWrapper.Operations
         /// <summary>Drops a single stash entry (<c>git stash drop</c>).</summary>
         public Task RemoveAsync(int index = 0, CancellationToken cancellationToken = default)
         {
-            return _context.RunAsync(
+            return _context.RunExclusiveAsync(
                 new[] { "stash", "drop", $"stash@{{{index}}}" },
                 cancellationToken: cancellationToken);
         }
@@ -129,7 +129,7 @@ namespace GitWrapper.Operations
         /// <summary>Removes all stash entries (<c>git stash clear</c>).</summary>
         public Task ClearAsync(CancellationToken cancellationToken = default)
         {
-            return _context.RunAsync(StashClearArgs, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(StashClearArgs, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="ClearAsync"/>.</summary>

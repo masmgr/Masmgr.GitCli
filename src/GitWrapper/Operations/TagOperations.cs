@@ -26,7 +26,7 @@ namespace GitWrapper.Operations
         /// <summary>Lists all tags in the repository.</summary>
         public async Task<IReadOnlyList<Tag>> ListAsync(CancellationToken cancellationToken = default)
         {
-            var result = await _context.RunAsync(
+            var result = await _context.QueryAsync(
                 new[] { "for-each-ref", "--format=" + RefParser.TagWireFormat, "refs/tags" },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -45,7 +45,7 @@ namespace GitWrapper.Operations
                 ? tagName
                 : "refs/tags/" + tagName;
 
-            var result = await _context.RunAsync(
+            var result = await _context.QueryAsync(
                 new[] { "for-each-ref", "--format=" + RefParser.TagWireFormat, refPattern },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -77,8 +77,8 @@ namespace GitWrapper.Operations
                 args.Add(Guard.Operand(options.Target, nameof(options.Target)));
             }
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return await new TagOperations(lease.Context).FindTagOrThrowAsync(tagName, cancellationToken).ConfigureAwait(false);
         }
 
@@ -112,8 +112,8 @@ namespace GitWrapper.Operations
 
             var env = SignatureEnvironment.Create(null, tagger);
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            await lease.Context.RunAsync(
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunExclusiveAsync(
                 args,
                 standardInput: message,
                 environmentVariables: env,
@@ -130,7 +130,7 @@ namespace GitWrapper.Operations
         public Task RemoveAsync(string tagName, CancellationToken cancellationToken = default)
         {
             Guard.Operand(tagName, nameof(tagName), "Tag name cannot be empty.");
-            return _context.RunAsync(new[] { "tag", "-d", tagName }, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(new[] { "tag", "-d", tagName }, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="RemoveAsync"/>.</summary>

@@ -39,7 +39,7 @@ namespace GitWrapper.Operations
                 args.Add("refs/remotes");
             }
 
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return RefParser.ParseBranches(result.StandardOutput);
         }
 
@@ -62,7 +62,7 @@ namespace GitWrapper.Operations
                 args.Add(remote);
             }
 
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             var branches = RefParser.ParseBranches(result.StandardOutput);
             return branches.FirstOrDefault(b => string.Equals(b.CanonicalName, local, StringComparison.Ordinal)) ??
                 (canonical ? null : branches.FirstOrDefault(b => string.Equals(b.CanonicalName, remote, StringComparison.Ordinal)));
@@ -89,8 +89,8 @@ namespace GitWrapper.Operations
             args.Add(name);
             args.Add(string.IsNullOrWhiteSpace(committish) ? "HEAD" : Guard.Operand(committish, nameof(committish)));
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             var created = await new BranchOperations(lease.Context).GetAsync("refs/heads/" + name, cancellationToken).ConfigureAwait(false);
             return created ?? throw new InvalidOperationException($"Branch '{name}' was created but could not be found.");
         }
@@ -107,7 +107,7 @@ namespace GitWrapper.Operations
         {
             Guard.Operand(name, nameof(name), "Branch name cannot be empty.");
 
-            return _context.RunAsync(
+            return _context.RunExclusiveAsync(
                 new[] { "branch", force ? "-D" : "-d", name },
                 cancellationToken: cancellationToken);
         }
@@ -126,8 +126,8 @@ namespace GitWrapper.Operations
             Guard.Operand(currentName, nameof(currentName), "Current branch name cannot be empty.");
             Guard.Operand(newName, nameof(newName), "New branch name cannot be empty.");
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            await lease.Context.RunAsync(
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            await lease.Context.RunExclusiveAsync(
                 new[] { "branch", allowOverwrite ? "-M" : "-m", currentName, newName },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -148,7 +148,7 @@ namespace GitWrapper.Operations
             Guard.Operand(localBranchName, nameof(localBranchName), "Local branch name cannot be empty.");
             Guard.NotNullOrWhiteSpace(upstreamBranchName, nameof(upstreamBranchName), "Upstream branch name cannot be empty.");
 
-            return _context.RunAsync(
+            return _context.RunExclusiveAsync(
                 new[] { "branch", "--set-upstream-to=" + upstreamBranchName, localBranchName },
                 cancellationToken: cancellationToken);
         }

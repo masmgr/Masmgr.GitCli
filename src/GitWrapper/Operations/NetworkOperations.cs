@@ -21,10 +21,10 @@ namespace GitWrapper.Operations
         /// <summary>Gets remote management operations.</summary>
         public RemoteOperations Remotes { get; }
 
-        internal NetworkOperations(GitRepositoryContext context, RemoteOperations remotes)
+        internal NetworkOperations(GitRepositoryContext context)
         {
             _context = context;
-            Remotes = remotes;
+            Remotes = new RemoteOperations(context);
         }
 
         /// <summary>Fetches refs and objects. Pass a null remote when fetching all remotes.</summary>
@@ -71,7 +71,7 @@ namespace GitWrapper.Operations
                 }
             }
 
-            return _context.RunAsync(
+            return _context.RunExclusiveAsync(
                 args,
                 credentials: options.Credentials ?? _context.DefaultCredentials,
                 progress: options.Progress,
@@ -178,7 +178,7 @@ namespace GitWrapper.Operations
                 args.Add(refSpec!);
             }
 
-            return _context.RunAsync(
+            return _context.RunExclusiveAsync(
                 args,
                 credentials: options.Credentials ?? _context.DefaultCredentials,
                 progress: options.Progress,
@@ -240,8 +240,8 @@ namespace GitWrapper.Operations
                 ValidatePush(null, options);
             }
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            var operations = new NetworkOperations(lease.Context, Remotes);
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            var operations = new NetworkOperations(lease.Context);
             var target = await operations.GetTargetAsync(local, remoteName, cancellationToken).ConfigureAwait(false);
             await operations.PushAsync(target.Remote, target.Local + ":" + target.Destination, options, cancellationToken).ConfigureAwait(false);
         }
@@ -254,8 +254,8 @@ namespace GitWrapper.Operations
                 ValidatePull(null, null, options);
             }
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            var operations = new NetworkOperations(lease.Context, Remotes);
+            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            var operations = new NetworkOperations(lease.Context);
             var target = await operations.GetTargetAsync(null, null, cancellationToken).ConfigureAwait(false);
             return await operations.PullAsync(target.Remote, target.Destination, merger, options, cancellationToken).ConfigureAwait(false);
         }
@@ -270,7 +270,7 @@ namespace GitWrapper.Operations
             const string fields = RemoteParser.TrackingFields;
             var format = local == null ? "%(if)%(HEAD)%(then)" + fields + "%(end)" : fields;
             var args = new[] { "for-each-ref", "--format=" + format, local ?? "refs/heads/" };
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             var target = RemoteParser.ParseTrackingTarget(result.StandardOutput, local)
                 ?? throw new InvalidOperationException("A local branch with a commit is required. Check for detached or unborn HEAD.");
             if (remoteName != null)
@@ -367,7 +367,7 @@ namespace GitWrapper.Operations
         {
             Guard.NotNullOrWhiteSpace(remoteOrUrl, nameof(remoteOrUrl), "Remote or URL cannot be empty.");
 
-            var result = await _context.RunAsync(
+            var result = await _context.QueryAsync(
                 new[] { "ls-remote", "--", remoteOrUrl },
                 credentials: credentials ?? _context.DefaultCredentials,
                 cancellationToken: cancellationToken).ConfigureAwait(false);

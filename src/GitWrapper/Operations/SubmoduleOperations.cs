@@ -31,7 +31,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             var args = recursive ? SubmoduleStatusRecursiveArgs : SubmoduleStatusArgs;
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return SubmoduleParser.Parse(result.StandardOutput);
         }
 
@@ -62,7 +62,7 @@ namespace GitWrapper.Operations
                 args.Add("--remote");
             }
 
-            return _context.RunAsync(
+            return _context.RunExclusiveAsync(
                 args,
                 credentials: options.Credentials ?? _context.DefaultCredentials,
                 cancellationToken: cancellationToken);
@@ -76,7 +76,7 @@ namespace GitWrapper.Operations
         public Task SyncAsync(bool recursive = false, CancellationToken cancellationToken = default)
         {
             var args = recursive ? SubmoduleSyncRecursiveArgs : SubmoduleSyncArgs;
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="SyncAsync"/>.</summary>

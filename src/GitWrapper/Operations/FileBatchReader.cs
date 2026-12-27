@@ -42,7 +42,7 @@ namespace GitWrapper.Operations
 
             // Enumerate caller-supplied paths before entering the gate. Keep the same read
             // slot across individual paths, tree queries and any fallback to cat-file.
-            using var lease = await context.LockAsync(false, cancellationToken).ConfigureAwait(false);
+            using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
             if (individual.Count > 0)
             {
                 var reader = new FileContentReader(lease.Context);
@@ -144,7 +144,7 @@ namespace GitWrapper.Operations
             if (queries.Count > 1)
             {
                 // Pin all chunks to the same tree even if a different Git client moves the ref.
-                var resolved = await context.RunAsync(new[] { "rev-parse", "--verify", revision + "^{tree}" },
+                var resolved = await context.QueryAsync(new[] { "rev-parse", "--verify", revision + "^{tree}" },
                     throwOnNonZeroExitCode: false, cancellationToken: token).ConfigureAwait(false);
                 if (!resolved.IsSuccess || !ObjectId.TryParse(resolved.StandardOutput, out var treeId))
                 {
@@ -158,7 +158,7 @@ namespace GitWrapper.Operations
             {
                 var args = new List<string> { "--literal-pathspecs", "ls-tree", "--full-tree", "-z", revision, "--" };
                 args.AddRange(query);
-                var tree = await context.RunAsync(args, throwOnNonZeroExitCode: false, cancellationToken: token).ConfigureAwait(false);
+                var tree = await context.QueryAsync(args, throwOnNonZeroExitCode: false, cancellationToken: token).ConfigureAwait(false);
                 if (!tree.IsSuccess)
                 {
                     return false;

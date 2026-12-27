@@ -47,7 +47,7 @@ namespace GitWrapper
         public StashOperations Stashes { get; }
 
         /// <inheritdoc />
-        public RemoteOperations Remotes { get; }
+        public RemoteOperations Remotes => Network.Remotes;
 
         /// <inheritdoc />
         public NetworkOperations Network { get; }
@@ -89,8 +89,7 @@ namespace GitWrapper
             Tags = new TagOperations(_context);
             Diff = new DiffOperations(_context);
             Stashes = new StashOperations(_context);
-            Remotes = new RemoteOperations(_context);
-            Network = new NetworkOperations(_context, Remotes);
+            Network = new NetworkOperations(_context);
             Config = new ConfigOperations(_context);
             Objects = new ObjectOperations(_context);
             Maintenance = new MaintenanceOperations(_context);
@@ -198,7 +197,7 @@ namespace GitWrapper
         /// <inheritdoc />
         public async Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default)
         {
-            var infoRes = await _context.RunAsync(
+            var infoRes = await _context.QueryAsync(
                 HeadInfoArgs, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             if (!infoRes.IsSuccess && (!infoRes.IsQuietMiss ||
@@ -217,7 +216,7 @@ namespace GitWrapper
             string? workDir = null;
             if (!isBare)
             {
-                var topLevelRes = await _context.RunAsync(
+                var topLevelRes = await _context.QueryAsync(
                     RevParseTopLevelArgs,
                     throwOnNonZeroExitCode: false,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -502,8 +501,7 @@ namespace GitWrapper
             }
 
             // Arbitrary Git options can turn a normally read-only command into a write.
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            return await lease.Context.RunAsync(
+            return await _context.RunExclusiveAsync(
                 arguments,
                 throwOnNonZeroExitCode: throwOnNonZeroExitCode,
                 cancellationToken: cancellationToken).ConfigureAwait(false);

@@ -33,7 +33,7 @@ namespace GitWrapper.Operations
         /// <summary>Gets the installed Git version without vendor suffixes.</summary>
         public async Task<Version> GetGitVersionAsync(CancellationToken cancellationToken = default)
         {
-            var result = await _context.RunAsync(GitVersionCommand.Arguments, throwOnNonZeroExitCode: false,
+            var result = await _context.QueryAsync(GitVersionCommand.Arguments, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             return GitVersionCommand.ReadVersion(result);
         }
@@ -43,14 +43,14 @@ namespace GitWrapper.Operations
 
         /// <summary>Runs maintenance tasks selected by Git's automatic thresholds.</summary>
         public Task RunAutoAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(AutoArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(AutoArgs, cancellationToken: cancellationToken);
 
         /// <summary>Runs automatic maintenance.</summary>
         public void RunAuto() => SyncRunner.Run(() => RunAutoAsync());
 
         /// <summary>Writes a multi-pack index for the repository.</summary>
         public Task WriteMultiPackIndexAsync(CancellationToken cancellationToken = default) =>
-            _context.RunAsync(IndexArgs, cancellationToken: cancellationToken);
+            _context.RunExclusiveAsync(IndexArgs, cancellationToken: cancellationToken);
 
         /// <summary>Writes a multi-pack index.</summary>
         public void WriteMultiPackIndex() => SyncRunner.Run(() => WriteMultiPackIndexAsync());
@@ -58,7 +58,7 @@ namespace GitWrapper.Operations
         /// <summary>Collects object database storage statistics (<c>git count-objects -v</c>).</summary>
         public async Task<ObjectStorageStats> CountObjectsAsync(CancellationToken cancellationToken = default)
         {
-            var result = await _context.RunAsync(CountObjectsArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.QueryAsync(CountObjectsArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
             return CountObjectsParser.Parse(result.StandardOutput);
         }
 
@@ -90,7 +90,7 @@ namespace GitWrapper.Operations
                 args.Add("--prune=" + options.PruneExpire);
             }
 
-            return _context.RunAsync(args, progress: options.Progress, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, progress: options.Progress, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="GcAsync"/>.</summary>
@@ -112,7 +112,7 @@ namespace GitWrapper.Operations
                 args.Add("--expire=" + options.Expire);
             }
 
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="PruneAsync"/>.</summary>
@@ -144,7 +144,7 @@ namespace GitWrapper.Operations
                 args.Add("--geometric=" + DefaultGeometricFactor.ToString(CultureInfo.InvariantCulture));
             }
 
-            return _context.RunAsync(args, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(args, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="RepackAsync"/>.</summary>
@@ -176,7 +176,7 @@ namespace GitWrapper.Operations
                 args.Add("--no-dangling");
             }
 
-            var result = await _context.RunAsync(
+            var result = await _context.RunExclusiveAsync(
                 args,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -197,7 +197,7 @@ namespace GitWrapper.Operations
         /// </summary>
         public Task WriteCommitGraphAsync(CancellationToken cancellationToken = default)
         {
-            return _context.RunAsync(CommitGraphWriteArgs, cancellationToken: cancellationToken);
+            return _context.RunExclusiveAsync(CommitGraphWriteArgs, cancellationToken: cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="WriteCommitGraphAsync"/>.</summary>
@@ -234,7 +234,7 @@ namespace GitWrapper.Operations
                 args.AddRange(options.PathSpec);
             }
 
-            var result = await _context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = await _context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return ParseCleanOutput(result.StandardOutput);
         }
 

@@ -9,6 +9,12 @@ using System.Threading.Tasks;
 
 namespace GitWrapper.Internal
 {
+    internal enum RepositoryAccess
+    {
+        Read,
+        Exclusive
+    }
+
     // File handles also coordinate separate worker processes on the same local volume.
     // Never unlink a lock file: a waiter could otherwise lock a different inode.
     internal sealed class RepositoryGate
@@ -42,26 +48,7 @@ namespace GitWrapper.Internal
             _root = Path.Combine(Path.GetTempPath(), "GitWrapperLocks", name);
         }
 
-        // Unknown commands and commands with both read and write forms default to exclusive.
-        internal static bool IsRead(IReadOnlyList<string> args)
-        {
-            var i = args.Count > 0 && args[0] == "--literal-pathspecs" ? 1 : 0;
-            if (args.Count <= i)
-            {
-                return false;
-            }
-            return args[i] switch
-            {
-                "diff" or "log" or "cat-file" or "ls-tree" or "ls-files" or "for-each-ref" or
-                "rev-parse" or "rev-list" or "merge-base" or "blame" or "show" or "show-ref" or
-                "ls-remote" or "archive" or "count-objects" or "status" or "describe" => true,
-                "worktree" or "stash" => args.Count > i + 1 && args[i + 1] == "list",
-                "remote" => args.Count == i + 2 && args[i + 1] == "-v",
-                _ => false
-            };
-        }
-
-        internal async Task<FileStream> EnterAsync(bool exclusive, CancellationToken token)
+        internal async Task<FileStream> EnterAsync(RepositoryAccess access, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             // Share the admission queue across repository instances, including linked worktrees.
@@ -78,7 +65,7 @@ namespace GitWrapper.Internal
             {
                 await gate.WaitAsync(token).ConfigureAwait(false);
                 entered = true;
-                return await AcquireFileLockAsync(exclusive, token).ConfigureAwait(false);
+                return await AcquireFileLockAsync(access, token).ConfigureAwait(false);
             }
             finally
             {
@@ -107,13 +94,13 @@ namespace GitWrapper.Internal
             }
         }
 
-        private async Task<FileStream> AcquireFileLockAsync(bool exclusive, CancellationToken token)
+        private async Task<FileStream> AcquireFileLockAsync(RepositoryAccess access, CancellationToken token)
         {
             Directory.CreateDirectory(_root);
             var admission = await WaitAsync("admission.lock", token).ConfigureAwait(false);
             try
             {
-                if (exclusive)
+                if (access == RepositoryAccess.Exclusive)
                 {
                     // No new readers can enter. Drain all outstanding slots before updating.
                     // Check even slots created by another worker with a higher limit.
