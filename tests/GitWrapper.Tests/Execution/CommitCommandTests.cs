@@ -1,5 +1,8 @@
 using System;
+using System.IO;
+using System.Text;
 using System.Threading.Tasks;
+using GitWrapper.Execution;
 using GitWrapper.Options;
 using Xunit;
 
@@ -77,6 +80,58 @@ namespace GitWrapper.Tests.Execution
             Assert.Throws<ArgumentException>(() => repo.Commits.GetRange("--all", "HEAD"));
             Assert.Throws<ArgumentException>(() => repo.Commits.GetFileHistory(" "));
             Assert.Equal(3, recorder.Requests.Count);
+        }
+
+        [Fact]
+        public async Task StreamAsync_AcceptsSynchronousWritesAndMatchesBufferedLog()
+        {
+            using var temp = new Integration.TempDirectory();
+            var id = new string('a', 40);
+            const string timestamp = "2026-01-01T10:20:30+00:00";
+            var wire = string.Join("\0", id, "", "A", "a@b", timestamp, "C", "c@d", timestamp, "題", "題\r\n\n本文\r", "");
+            var recorder = new RecordingGitCommandExecutor { BinaryOutput = Encoding.UTF8.GetBytes(wire + wire) };
+            recorder.CommandResults["log"] = new GitCommandResult(0, wire + wire, "", TimeSpan.Zero);
+            var repo = recorder.CreateRepository(temp.Path);
+
+            var buffered = await repo.Commits.QueryByAsync();
+            var index = 0;
+            await foreach (var commit in repo.Commits.StreamAsync())
+            {
+                Assert.Equal(buffered[index].Message, commit.Message);
+                index++;
+            }
+
+            Assert.Equal(2, index);
+            Assert.Equal(2, recorder.Requests.Count);
+            Assert.Equal(recorder.Requests[0].Arguments, recorder.Requests[1].Arguments);
+        }
+
+        [Theory]
+        [InlineData("incomplete")]
+        [InlineData("partial\0record\0")]
+        public async Task StreamAsync_RejectsTruncatedFieldsAndRecords(string output)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor { BinaryOutput = Encoding.UTF8.GetBytes(output) };
+            var repo = recorder.CreateRepository(temp.Path);
+            await using var commits = repo.Commits.StreamAsync().GetAsyncEnumerator();
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => commits.MoveNextAsync().AsTask());
+        }
+
+        [Fact]
+        public async Task StreamAsync_ReportsGitFailureBeforeIncompleteOutput()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(128, stderr: "fatal: unable to read object")
+            {
+                BinaryOutput = Encoding.UTF8.GetBytes("partial")
+            };
+            var repo = recorder.CreateRepository(temp.Path);
+            await using var commits = repo.Commits.StreamAsync().GetAsyncEnumerator();
+
+            var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => commits.MoveNextAsync().AsTask());
+            Assert.Equal("fatal: unable to read object", error.StandardError);
         }
     }
 }

@@ -22,6 +22,31 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
+        public async Task StreamedHistory_MatchesBufferedVerbatimMessages()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var options = new CommitOptions { AllowEmptyCommit = true, PrettifyMessage = false };
+            var messages = new[] { "first\r\n\r\nbody\r\n", "second\n\n終\rline\n\n", "last\r\n\r\n" + new string('字', 40000) };
+            foreach (var message in messages)
+            {
+                await repo.CommitAsync(message, options: options);
+            }
+
+            var buffered = await repo.Commits.GetRecentAsync(messages.Length);
+            Assert.Equal(Enumerable.Reverse(messages), buffered.Select(commit => commit.Message));
+            var index = 0;
+            await foreach (var commit in repo.Commits.StreamAsync())
+            {
+                Assert.Equal(buffered[index].Id, commit.Id);
+                Assert.Equal(buffered[index].MessageShort, commit.MessageShort);
+                Assert.Equal(buffered[index].Message, commit.Message);
+                index++;
+            }
+            Assert.Equal(buffered.Count, index);
+        }
+
+        [Fact]
         public async Task MergeStatus_UsesCommitIdsEvenWhenFileNamesContainStatusText()
         {
             using var temp = new TempDirectory();

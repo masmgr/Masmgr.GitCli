@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Runtime.CompilerServices;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using GitWrapper.Exceptions;
+using GitWrapper.Execution;
 using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
@@ -24,35 +22,25 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            // An unborn repository has no commits yet; return empty list cleanly.
-            if (!result.IsSuccess)
-            {
-                if (IsEmptyHistory(result.StandardError))
-                {
-                    return string.Empty;
-                }
-
-                throw GitRepositoryContext.CreateClassifiedException(result, args);
-            }
-
-            return result.StandardOutput;
+            return HasHistory(result, args) ? result.StandardOutput : string.Empty;
         }
 
-        private static List<string> BuildLogArgs(
-            LogOptions options,
-            string? formatString = null,
-            bool useNullDelimiter = true)
+        private static bool HasHistory(GitCommandResult result, IReadOnlyList<string> args)
         {
-            var args = new List<string>
+            if (result.IsSuccess)
             {
-                "log",
-                "--format=" + (formatString ?? LogParser.WireFormat)
-            };
-
-            if (useNullDelimiter)
-            {
-                args.Add("-z");
+                return true;
             }
+            if (result.StandardError.IndexOf("does not have any commits yet", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+            throw GitRepositoryContext.CreateClassifiedException(result, args);
+        }
+
+        private static List<string> BuildLogArgs(LogOptions options, string formatString)
+        {
+            var args = new List<string> { "log", "--format=" + formatString, "-z" };
 
             if (options.MaxCount.HasValue)
             {
@@ -121,56 +109,24 @@ namespace GitWrapper.Operations
             }
         }
 
-        internal static async IAsyncEnumerable<Commit> StreamAsync(
-            GitRepositoryContext context,
-            LogOptions? options = null,
-            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        internal static IAsyncEnumerable<Commit> StreamAsync(
+            GitRepositoryContext context, LogOptions? options, CancellationToken cancellationToken) =>
+            // A custom executor can write synchronously before returning its first task.
+            // Start the producer independently so the consumer can accept its first record.
+            CallbackStream.ReadAsync<Commit>((publish, stop) =>
+                Task.Run(() => StreamCoreAsync(context, options, publish, stop), stop), cancellationToken);
+
+        private static async Task StreamCoreAsync(GitRepositoryContext context, LogOptions? options,
+            Func<Commit, CancellationToken, Task> publish, CancellationToken token)
         {
-            var args = BuildLogArgs(
-                options ?? new LogOptions(),
-                formatString: LogParser.WireFormat + "%n%x00",
-                useNullDelimiter: false);
-
-            var recordBuilder = new StringBuilder();
-            var lines = context.StreamLinesAsync(args, cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
-            await using var scope = lines.ConfigureAwait(false);
-            while (await MoveNextLogLineAsync(lines).ConfigureAwait(false))
+            var args = BuildLogArgs(options ?? new LogOptions(), LogParser.WireFormat);
+            using var records = new CommitRecordStream(publish, token);
+            var result = await context.ReadToStreamAsync(args, records, throwOnNonZeroExitCode: false,
+                cancellationToken: token).ConfigureAwait(false);
+            if (HasHistory(result, args))
             {
-                var line = lines.Current;
-                if (line == "\0")
-                {
-                    var commits = LogParser.ParseWire(recordBuilder.ToString());
-                    recordBuilder.Clear();
-                    if (commits.Count == 1)
-                    {
-                        yield return commits[0];
-                    }
-                }
-                else
-                {
-                    if (recordBuilder.Length > 0)
-                    {
-                        recordBuilder.Append('\n');
-                    }
-
-                    recordBuilder.Append(line);
-                }
+                records.EnsureComplete();
             }
         }
-
-        private static async Task<bool> MoveNextLogLineAsync(IAsyncEnumerator<string> lines)
-        {
-            try
-            {
-                return await lines.MoveNextAsync().ConfigureAwait(false);
-            }
-            catch (GitException ex) when (IsEmptyHistory(ex.StandardError))
-            {
-                return false;
-            }
-        }
-
-        private static bool IsEmptyHistory(string stderr) =>
-            stderr.IndexOf("does not have any commits yet", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 }

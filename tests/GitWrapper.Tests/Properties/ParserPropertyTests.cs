@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using FsCheck;
 using FsCheck.Xunit;
 using GitWrapper.Models;
@@ -103,6 +104,38 @@ namespace GitWrapper.Tests.Properties
             Assert.Equal(path.Value, expected[0].Path);
             Assert.Equal(new ObjectId(head.Value), expected[0].HeadId);
             Assert.Equivalent(expected, WorktreeParser.Parse(lf.Replace("\n", "\r\n")), strict: true);
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public async Task StreamedLog_MatchesBufferedRecordsAcrossByteBoundaries(
+            ValidSha1 first, ValidSha1 second, MultilineMessage message, PositiveInt chunkSize)
+        {
+            const string date = "2026-06-15T10:20:30+09:00";
+            string Record(string id, string parent, string body) =>
+                string.Join("\0", id, parent, "著者", "a@b", date, "C", "c@d", date, message.Subject, body, "");
+
+            var output = Record(first.Value, second.Value, message.FullMessage + "\r\n") +
+                         Record(second.Value, "", message.FullMessage + "\r末尾");
+            var bytes = Encoding.UTF8.GetBytes(output);
+            var actual = new List<Commit>();
+            using var stream = new CommitRecordStream((commit, _) =>
+            {
+                actual.Add(commit);
+                return Task.CompletedTask;
+            }, default);
+            for (var i = 0; i < bytes.Length; i += chunkSize.Get)
+            {
+                var count = Math.Min(chunkSize.Get, bytes.Length - i);
+#if NET10_0_OR_GREATER
+                await stream.WriteAsync(bytes.AsMemory(i, count));
+#else
+                await stream.WriteAsync(bytes, i, count, default);
+#endif
+            }
+            stream.EnsureComplete();
+
+            Assert.Equal(2, actual.Count);
+            Assert.Equivalent(LogParser.ParseWire(output), actual, strict: true);
         }
 
         [Property(Arbitrary = new[] { typeof(GitArbitraries) })]

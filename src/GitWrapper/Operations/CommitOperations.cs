@@ -128,6 +128,7 @@ namespace GitWrapper.Operations
 
         /// <summary>
         /// Streams commits lazily one by one using <see cref="IAsyncEnumerable{T}"/> without buffering the entire history in memory.
+        /// Preserves message line endings, including a missing final newline, as in <see cref="QueryByAsync"/>.
         /// Disposing the enumerator or cancelling <paramref name="cancellationToken"/> terminates the underlying <c>git log</c> process.
         /// </summary>
         public IAsyncEnumerable<Commit> StreamAsync(

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
@@ -197,23 +196,6 @@ namespace GitWrapper.Operations
 
             using var lease = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
             return await _executor.ExecuteToStreamAsync(request, destination, cancellationToken).ConfigureAwait(false);
-        }
-
-        public async IAsyncEnumerable<string> StreamLinesAsync(
-            IReadOnlyList<string> arguments,
-            bool throwOnNonZeroExitCode = true,
-            [EnumeratorCancellation] CancellationToken cancellationToken = default)
-        {
-            var request = new GitCommandRequest(
-                arguments,
-                WorkingDirectory,
-                throwOnNonZeroExitCode: throwOnNonZeroExitCode);
-
-            using var lease = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
-            await foreach (var line in _executor.StreamLinesAsync(request, cancellationToken).WithCancellation(cancellationToken).ConfigureAwait(false))
-            {
-                yield return line;
-            }
         }
 
         public static GitException CreateClassifiedException(GitCommandResult result, IReadOnlyList<string> arguments)
