@@ -184,8 +184,13 @@ cover nested scopes and cancellation.
 [ConcurrencyAndLockingTests](../tests/GitWrapper.Tests/Integration/ConcurrencyAndLockingTests.cs)
 exercise real readers and writers.
 [Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature
-using `RecordingGitCommandExecutor`. [SyncWrapperTests](../tests/GitWrapper.Tests/Execution/SyncWrapperTests.cs)
-verify the complete command sequence for synchronous calls.
+using `RecordingGitCommandExecutor.SingleRequest` to find a command by name.
+Assert order when the sequence matters, as in
+[SyncWrapperTests](../tests/GitWrapper.Tests/Execution/SyncWrapperTests.cs).
+[SyncRunnerTests](../tests/GitWrapper.Tests/Execution/SyncRunnerTests.cs) check
+context handling without starting Git. The
+[synchronization context integration test](../tests/GitWrapper.Tests/Integration/SynchronizationContextTests.cs)
+records any callbacks posted to the blocked caller during a real Git workflow.
 
 Group [integration tests](../tests/GitWrapper.Tests/Integration) by feature.
 Keep a multi-step scenario together when later assertions depend on earlier
