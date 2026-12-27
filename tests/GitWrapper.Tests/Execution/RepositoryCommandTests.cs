@@ -90,8 +90,8 @@ namespace GitWrapper.Tests.Execution
         [InlineData(".git\nunexpected\nHEAD\n")]
         [InlineData("\nfalse\nHEAD\n")]
         [InlineData(".git\nfalse\n")]
-        [InlineData(".git\nfalse\nHEAD\nextra\n")]
-        public async Task GetInfo_RejectsMalformedMetadataBeforeLookingUpWorktree(string output)
+        [InlineData(".git\nfalse\n/worktree\nHEAD\nextra\n")]
+        public async Task GetInfo_RejectsMalformedMetadataBeforeCheckingSymbolicHead(string output)
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor(stdout: output);
@@ -99,7 +99,7 @@ namespace GitWrapper.Tests.Execution
 
             await Assert.ThrowsAsync<InvalidDataException>(() => repo.GetInfoAsync());
 
-            Assert.Equal(new[] { "rev-parse", "--git-dir", "--is-bare-repository", "--symbolic-full-name", "--verify", "--quiet", "HEAD" },
+            Assert.Equal(new[] { "rev-parse", "--git-dir", "--is-bare-repository", "--show-toplevel", "--symbolic-full-name", "--verify", "--quiet", "HEAD" },
                 Assert.Single(recorder.Requests).Arguments);
         }
 
@@ -112,10 +112,7 @@ namespace GitWrapper.Tests.Execution
         public async Task GetInfo_RejectsInvalidTopLevel(string topLevel)
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor(stdout: ".git\nfalse\nHEAD\n");
-            recorder.Respond = request => request.Arguments[1] == "--show-toplevel"
-                ? new GitCommandResult(0, topLevel, "", TimeSpan.Zero)
-                : null;
+            var recorder = new RecordingGitCommandExecutor(stdout: ".git\nfalse\n" + topLevel + "HEAD\n");
             await Assert.ThrowsAsync<InvalidDataException>(() => recorder.CreateRepository(temp.Path).GetInfoAsync());
         }
 
@@ -369,10 +366,8 @@ namespace GitWrapper.Tests.Execution
             var recorder = new RecordingGitCommandExecutor();
             var id = new string('a', 40);
             var status = $"# branch.oid {id}\0# branch.head (detached)\0";
-            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, ".git\nfalse\nrefs/heads/(detached)\n", "", TimeSpan.Zero);
-            recorder.Respond = request => request.Arguments.Count > 1 && request.Arguments[1] == "--show-toplevel"
-                ? new GitCommandResult(0, temp.Path, "", TimeSpan.Zero)
-                : null;
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, $".git\nfalse\n{temp.Path}\nrefs/heads/(detached)\n", "", TimeSpan.Zero);
+            recorder.CommandResults["symbolic-ref"] = new GitCommandResult(0, "refs/heads/(detached)\n", "", TimeSpan.Zero);
             recorder.CommandResults["status"] = new GitCommandResult(0, status, "", TimeSpan.Zero);
 
             var snapshot = await recorder.CreateRepository(temp.Path).GetSnapshotAsync();
@@ -381,7 +376,7 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal("refs/heads/(detached)", snapshot.Head!.CanonicalName);
             Assert.Collection(recorder.Requests,
                 request => Assert.Equal("rev-parse", request.CommandName()),
-                request => Assert.Equal("rev-parse", request.CommandName()),
+                request => Assert.Equal("symbolic-ref", request.CommandName()),
                 request => Assert.Equal("status", request.CommandName()),
                 request => Assert.Equal("config", request.CommandName()));
         }

@@ -86,11 +86,12 @@ coordinates readers and writers. It does not parse Git command lines.
   destination before its Git directory exists.
   The standalone `GitEnvironment` probe has no repository to lock.
 
-For example, `GetSnapshotAsync` on a typical committed worktree reads metadata, the
-worktree root, status and configured identity in four commands under one read
-lease. A queued GitWrapper writer waits until the refresh finishes. A bare
-repository reads HEAD separately and skips status. Other Git clients and direct
-filesystem changes can still affect the result. See
+On a typical committed worktree, `GetSnapshotAsync` reads metadata and the
+worktree root together, then checks symbolic HEAD, status and the configured
+identity. The four commands share one read lease. A queued GitWrapper writer
+waits until the refresh finishes. A bare repository reads HEAD separately
+and skips status. Other Git clients and direct filesystem changes can still
+affect the result. See
 [repository concurrency](performance.md#repository-concurrency) for limits.
 
 For a single file, `StatusQuery` checks the directory on disk, runs
@@ -135,15 +136,18 @@ whitespace in the path. The worktree root from `--show-toplevel` must be fully
 qualified. On Windows, directory comparison, recognition of the `.git` marker
 and lock identity all ignore case.
 
-`RepositoryInfoParser` expects a full ref or `HEAD` on the third line.
-An unborn branch can omit the line after `symbolic-ref` and `show-ref` confirm
-that its local ref is absent. A successful query can also omit it if Git
-reports an ambiguous `HEAD`. Only that diagnostic allows a successful
-two-line response. `RevisionResolver` then checks `symbolic-ref -q HEAD`
-under the same lease. If Git instead reports a non-local ref such as
-`refs/tags/HEAD`, the resolver checks for an unborn branch before trusting it.
-A snapshot ignores the tag's object ID in the status header when the branch
-is unborn. Malformed metadata raises `InvalidDataException`.
+For a worktree, the metadata query requests `--show-toplevel` with the Git
+directory, bare flag and HEAD reference. A bare repository omits the worktree
+field. `RepositoryInfoParser` expects a full ref or `HEAD` in the final field.
+Only a quiet miss or Git's specific ambiguous HEAD diagnostic can omit it.
+Malformed metadata raises `InvalidDataException`.
+
+`RevisionResolver` compares the reported name with `symbolic-ref -q HEAD`.
+A tag, branch or symbolic alias named `HEAD` can resolve to another local
+branch before the first commit. If the names differ or the name is missing,
+`show-ref --verify --quiet` checks the actual local branch. A snapshot reuses
+this state and clears any misleading status ID on an unborn branch. A bare
+snapshot also reuses the branch name.
 
 `GetHeadCommit`, unstaging and merge state checks read the exact HEAD ID with
 `show-ref --verify --hash HEAD`. A missing HEAD counts as unborn only after

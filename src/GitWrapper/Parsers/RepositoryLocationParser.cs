@@ -12,7 +12,7 @@ namespace GitWrapper.Parsers
             return IsPath(path) && lines.ReadLine() == null ? path : null;
         }
 
-        private static bool IsPath(string? path) =>
+        internal static bool IsPath(string? path) =>
             !string.IsNullOrWhiteSpace(path) && path!.IndexOf('\0') < 0;
 
         // --show-cdup emits an empty line at the worktree root, a relative path

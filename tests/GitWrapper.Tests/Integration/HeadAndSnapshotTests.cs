@@ -37,17 +37,28 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(current.Id, await repo.Commits.ResolveIdAsync("HEAD"));
         }
 
-        [Fact]
-        public async Task UnbornBranch_WithHeadTagHasNoSnapshotTip()
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public async Task UnbornBranch_HasNoTipEvenWhenOtherRefsAreNamedHead(bool addTag, bool addBranch)
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            var tagged = await repo.CommitAsync("tagged", options: new CommitOptions { AllowEmptyCommit = true });
-            await repo.ExecuteRawAsync(new[] { "update-ref", "refs/tags/HEAD", tagged.Sha });
+            var other = await repo.CommitAsync("other", options: new CommitOptions { AllowEmptyCommit = true });
+            if (addTag)
+            {
+                await repo.ExecuteRawAsync(new[] { "update-ref", "refs/tags/HEAD", other.Sha });
+            }
+            if (addBranch)
+            {
+                await repo.ExecuteRawAsync(new[] { "update-ref", "refs/heads/HEAD", other.Sha });
+            }
             await repo.ExecuteRawAsync(new[] { "symbolic-ref", "HEAD", "refs/heads/empty" });
 
+            Assert.True((await repo.GetInfoAsync()).IsHeadUnborn);
             var snapshot = await repo.GetSnapshotAsync();
-
             Assert.True(snapshot.Info.IsHeadUnborn);
             Assert.False(snapshot.Info.IsHeadDetached);
             Assert.Equal("refs/heads/empty", snapshot.Head!.CanonicalName);
@@ -55,6 +66,29 @@ namespace GitWrapper.Tests.Integration
             Assert.Null(snapshot.Status!.HeadCommitId);
             Assert.Null((await repo.GetHeadAsync())!.TipId);
             Assert.Null(await repo.GetHeadCommitAsync());
+
+            // Explicit revision arguments still follow Git's name lookup rules.
+            if (addTag || addBranch)
+            {
+                Assert.Equal(other.Id, await repo.Commits.ResolveIdAsync("HEAD"));
+                Assert.Equal(other.Id, (await repo.Commits.LookupAsync("HEAD"))!.Id);
+            }
+        }
+
+        [Fact]
+        public async Task UnbornBranch_IgnoresAnIndirectHeadAliasToAnotherLocalBranch()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await repo.CommitAsync("other", options: new CommitOptions { AllowEmptyCommit = true });
+            await repo.ExecuteRawAsync(new[] { "symbolic-ref", "refs/heads/HEAD", "refs/heads/main" });
+            await repo.ExecuteRawAsync(new[] { "symbolic-ref", "HEAD", "refs/heads/empty" });
+
+            var snapshot = await repo.GetSnapshotAsync();
+            Assert.True(snapshot.Info.IsHeadUnborn);
+            Assert.Equal("refs/heads/empty", snapshot.Head!.CanonicalName);
+            Assert.Null(snapshot.Head.TipId);
+            Assert.Null(snapshot.Status!.HeadCommitId);
         }
 
         [Fact]

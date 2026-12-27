@@ -182,15 +182,15 @@ failures from other Git errors.
 `Worktrees.List()` reports a null `HeadId` before the first commit, including
 when Git prints an all-zero SHA-1 or SHA-256 ID.
 
-When a ref such as `refs/tags/HEAD` makes the name `HEAD` ambiguous,
-`GetInfo` and `GetSnapshot` use the repository's symbolic HEAD to identify
-the current branch or a detached HEAD. A snapshot of an unborn branch
-keeps its tip ID null even if Git reports the tag's ID.
+When a tag, branch or symbolic alias is named `HEAD`, `GetInfo`, `GetHead`,
+`GetHeadCommit` and `GetSnapshot` follow the repository's actual HEAD.
+Before the first commit on the current branch, `GetHeadCommit` returns
+null and the snapshot has no tip ID. Both `Unstage` and `UnstageByPathSpec`
+remove the selected entries from the index and keep the working files.
 
-In the unusual case of an unborn branch and a tag named `HEAD`,
-`ResolveId("HEAD")` and standalone `RetrieveStatus()` can report the tag's
-ID because Git resolves the revision to that tag. Use `GetHead()` or
-`GetSnapshot()` to check the actual branch tip in this case.
+Explicit revision lookups such as `ResolveId("HEAD")` and `Lookup("HEAD")`
+follow Git's revision name resolution. They and standalone `RetrieveStatus()`
+can report a different ref's commit on an unborn branch.
 
 `GetSnapshot` and `RetrieveStatus` distinguish a branch named `(detached)` from
 a detached HEAD. The standalone porcelain parser has no repository context

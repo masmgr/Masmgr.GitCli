@@ -38,30 +38,34 @@ namespace GitWrapper.Tests.Parsers
         }
 
         [Theory]
-        [InlineData(".git\nfalse\nrefs/heads/main\n", false, "refs/heads/main")]
-        [InlineData(".git\r\nfalse\r\nHEAD\r\n", false, "HEAD")]
+        [InlineData(".git\nfalse\n/root\nrefs/heads/main\n", false, "refs/heads/main")]
+        [InlineData(".git\r\nfalse\r\n/root\r\nHEAD\r\n", false, "HEAD")]
         [InlineData(".git\ntrue\nrefs/heads/main", true, "refs/heads/main")]
         [InlineData(".git\ntrue\nrefs/tags/HEAD", true, "refs/tags/HEAD")]
         [InlineData(".git\ntrue\n", true, null)]
-        [InlineData(".git\nfalse\n", false, null)]
+        [InlineData(".git\nfalse\n/root\n", false, null)]
         public void RepositoryInfo_PreservesHeadReference(string output, bool bare, string? expectedReference)
         {
             var info = RepositoryInfoParser.Parse(output, headOmitted: expectedReference == null);
             Assert.True(info.HasValue);
             Assert.Equal(".git", info.Value.GitDirectory);
             Assert.Equal(bare, info.Value.IsBare);
+            Assert.Equal(bare ? null : "/root", info.Value.WorkTree);
             Assert.Equal(expectedReference, info.Value.HeadReference);
         }
 
         [Theory]
         [InlineData("", true)]
-        [InlineData(".git\nfalse\n", false)]
-        [InlineData("\nfalse\nHEAD\n", false)]
+        [InlineData(".git\nfalse\n", true)]
+        [InlineData(".git\nfalse\n\nHEAD\n", false)]
+        [InlineData(".git\nfalse\n/path\0\nHEAD\n", false)]
+        [InlineData(".git\nfalse\n/root\n", false)]
+        [InlineData("\nfalse\n/root\nHEAD\n", false)]
         [InlineData(".git\nunknown\nHEAD\n", false)]
-        [InlineData(".git\nfalse\n\n", false)]
-        [InlineData(".git\nfalse\nnot-a-ref\n", false)]
-        [InlineData(".git\nfalse\nHEAD\n", true)]
-        [InlineData(".git\nfalse\nHEAD\nextra\n", false)]
+        [InlineData(".git\nfalse\n/root\n\n", false)]
+        [InlineData(".git\nfalse\n/root\nnot-a-ref\n", false)]
+        [InlineData(".git\nfalse\n/root\nHEAD\n", true)]
+        [InlineData(".git\nfalse\n/root\nHEAD\nextra\n", false)]
         public void RepositoryInfo_RejectsInvalidOrUnexpectedFields(string output, bool headOmitted)
         {
             Assert.Null(RepositoryInfoParser.Parse(output, headOmitted));

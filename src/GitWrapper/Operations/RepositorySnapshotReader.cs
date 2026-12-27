@@ -16,12 +16,12 @@ namespace GitWrapper.Operations
             // Keep one reader slot for the entire refresh, including bare and unborn HEAD.
             using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
             var locked = lease.Context;
-            var info = await RepositoryInfoReader.ReadInfoAsync(lease, cancellationToken).ConfigureAwait(false);
+            var (info, branchName) = await RepositoryInfoReader.ReadInfoAsync(lease, cancellationToken).ConfigureAwait(false);
             RepositoryStatus? status = null;
             Branch? head;
             if (info.IsBare)
             {
-                head = await RepositoryInfoReader.ReadHeadAsync(lease, cancellationToken).ConfigureAwait(false);
+                head = await RepositoryInfoReader.ReadHeadAsync(lease, branchName, cancellationToken).ConfigureAwait(false);
             }
             else
             {

@@ -22,6 +22,8 @@ namespace GitWrapper.Operations
 
         public GitCredentials? DefaultCredentials => _state.Settings.DefaultCredentials;
 
+        internal bool HasWorkTree => _state.Location?.WorkTree != null;
+
         internal bool SupportsStreamingReads => Executor is IGitOutputReader;
 
         internal BlobReadBudget CreateReadBudget(bool batch) => _state.Settings.CreateReadBudget(batch);

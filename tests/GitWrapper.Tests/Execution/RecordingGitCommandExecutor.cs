@@ -54,9 +54,9 @@ namespace GitWrapper.Tests.Execution
             Assert.Single(Requests, request => request.CommandName() == command);
 
         // Argument tests start with an open context so discovery does not consume a recorded response.
-        public GitRepository CreateRepository(string path, GitCredentials? credentials = null)
+        public GitRepository CreateRepository(string path, GitCredentials? credentials = null, bool bare = false)
         {
-            var location = RepositoryLocation.ForDestination(path, bare: false);
+            var location = RepositoryLocation.ForDestination(path, bare);
             var options = new GitRepositoryOptions { CommandExecutor = this, DefaultCredentials = credentials };
             return new GitRepository(GitRepositoryContext.ForRepository(location, new RepositorySettings(options)));
         }

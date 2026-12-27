@@ -29,39 +29,17 @@ namespace GitWrapper.Operations
         internal static async Task<string?> GetCurrentBranchNameAsync(GitRepositoryContext context, CancellationToken token) =>
             ReadBranchName(await QuerySymbolicHeadAsync(context, token).ConfigureAwait(false));
 
-        internal static string? ReadBranchName(GitCommandResult result)
-        {
-            var target = ReadSymbolicHead(result);
-            return target != null && target.StartsWith(LocalBranchPrefix, StringComparison.Ordinal)
+        internal static string? ReadBranchName(GitCommandResult result) =>
+            LocalBranchName(ReadSymbolicHead(result));
+
+        private static string? LocalBranchName(string? target) =>
+            target != null && target.StartsWith(LocalBranchPrefix, StringComparison.Ordinal)
                 ? target.Substring(LocalBranchPrefix.Length) : null;
-        }
 
         internal static async Task<bool> IsHeadDetachedAsync(GitRepositoryContext context, CancellationToken token)
         {
             var result = await QuerySymbolicHeadAsync(context, token).ConfigureAwait(false);
             return ReadSymbolicHead(result) == null;
-        }
-
-        // A successful metadata query omits the name only for an ambiguous HEAD.
-        internal static async Task<HeadState> ResolveHeadStateAsync(GitRepositoryContext context, string? reference, CancellationToken token)
-        {
-            if (reference == null)
-            {
-                return await IsHeadDetachedAsync(context, token).ConfigureAwait(false)
-                    ? HeadState.Detached : HeadState.Attached;
-            }
-            if (reference == "HEAD")
-            {
-                return HeadState.Detached;
-            }
-
-            // Before the first commit Git may resolve HEAD to a tag of the same name.
-            if (!reference.StartsWith(LocalBranchPrefix, StringComparison.Ordinal) &&
-                await IsUnbornHeadAsync(context, token).ConfigureAwait(false))
-            {
-                return HeadState.Unborn;
-            }
-            return HeadState.Attached;
         }
 
         private static string? ReadSymbolicHead(GitCommandResult result)
@@ -119,25 +97,42 @@ namespace GitWrapper.Operations
         private static ObjectId ParseId(string output) =>
             ObjectId.TryParse(output, out var id) ? id! : throw new InvalidDataException("Git returned an invalid object ID.");
 
-        // A quiet rev-parse miss can also mean a broken ref or a missing commit object.
-        // Only a symbolic HEAD pointing to an absent local branch is unborn.
         internal static async Task<bool> IsUnbornHeadAsync(GitRepositoryContext context, CancellationToken token)
         {
+            var head = await ResolveHeadStateAsync(context, null, token).ConfigureAwait(false);
+            return head.State == HeadState.Unborn;
+        }
+
+        // A ref named HEAD can itself be symbolic. A name from rev-parse is conclusive
+        // only when it matches the target of the repository's own symbolic HEAD.
+        internal static async Task<(HeadState State, string? BranchName)> ResolveHeadStateAsync(
+            GitRepositoryContext context, string? resolvedReference, CancellationToken token)
+        {
             var symbolic = await QuerySymbolicHeadAsync(context, token).ConfigureAwait(false);
-            var branch = ReadSymbolicHead(symbolic);
-            if (branch == null || !branch.StartsWith(LocalBranchPrefix, StringComparison.Ordinal))
+            var target = ReadSymbolicHead(symbolic);
+            if (target == null)
             {
-                return false;
+                return (HeadState.Detached, null);
+            }
+            var branchName = LocalBranchName(target);
+            if (branchName == null || target == resolvedReference)
+            {
+                return (HeadState.Attached, branchName);
             }
 
-            var args = new[] { "show-ref", "--verify", "--quiet", branch };
+            // A missing local branch is unborn. A broken ref or missing object is an error.
+            var args = new[] { "show-ref", "--verify", "--quiet", target };
             var reference = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
                 cancellationToken: token).ConfigureAwait(false);
-            if (!reference.IsSuccess && !reference.IsQuietMiss)
+            if (reference.IsQuietMiss && reference.StandardOutput.Length == 0)
+            {
+                return (HeadState.Unborn, branchName);
+            }
+            if (!reference.IsSuccess)
             {
                 throw GitRepositoryContext.CreateClassifiedException(reference, args);
             }
-            return reference.IsQuietMiss;
+            return (HeadState.Attached, branchName);
         }
     }
 }

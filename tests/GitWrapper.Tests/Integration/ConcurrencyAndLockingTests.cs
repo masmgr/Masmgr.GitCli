@@ -143,7 +143,7 @@ namespace GitWrapper.Tests.Integration
                 Assert.Equal("Test User", snapshot.DefaultSignature!.Name);
             }, writer => writer.Config.SetAsync("user.name", "After refresh", cancellationToken: token));
 
-            Assert.Equal(new[] { "rev-parse", "symbolic-ref", "show-ref", "rev-parse", "status", "config", "write" }, order);
+            Assert.Equal(new[] { "rev-parse", "symbolic-ref", "show-ref", "status", "config", "write" }, order);
             Assert.Equal("After refresh", await repo.Config.GetAsync("user.name", cancellationToken: token));
         }
 

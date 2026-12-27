@@ -6,12 +6,23 @@ namespace GitWrapper.Parsers
     internal static class RepositoryInfoParser
     {
         // The caller checks the exit code and diagnostic before accepting a missing HEAD line.
-        internal static (string GitDirectory, bool IsBare, string? HeadReference)? Parse(string output, bool headOmitted)
+        internal static (string GitDirectory, bool IsBare, string? WorkTree, string? HeadReference)? Parse(string output, bool headOmitted)
         {
             using var lines = new StringReader(output);
             var header = RepositoryLocationParser.ReadHeader(lines);
+            if (header == null)
+            {
+                return null;
+            }
+
+            var workTree = header.Value.IsBare ? null : lines.ReadLine();
+            if (!header.Value.IsBare && !RepositoryLocationParser.IsPath(workTree))
+            {
+                return null;
+            }
+
             var head = lines.ReadLine();
-            if (header == null || lines.ReadLine() != null)
+            if (lines.ReadLine() != null)
             {
                 return null;
             }
@@ -21,7 +32,7 @@ namespace GitWrapper.Parsers
                 return null;
             }
 
-            return (header.Value.GitDirectory, header.Value.IsBare, head);
+            return (header.Value.GitDirectory, header.Value.IsBare, workTree, head);
         }
 
         internal static string? ParseSymbolicHead(string output)
