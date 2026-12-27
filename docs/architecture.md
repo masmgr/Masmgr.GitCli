@@ -248,6 +248,15 @@ breaks all use the same normalized path.
 uses `TreeQueryPlanner` to split large requests into literal tree queries.
 When several queries are needed, it resolves the tree once. If a lookup cannot
 provide all blob IDs, the fallback uses that same tree for path-based requests.
+
+A path containing a line break cannot fit in a single `cat-file --batch`
+request line. `FileContentReader` first resolves it with `rev-parse` under
+the same lease. The ID reader checks the response header against that ID.
+Only unresolved path requests use the path reader.
+A malformed ID returned by a successful resolution or a mismatched blob ID
+raises `InvalidDataException`. Invalid input to the public `ObjectId`
+constructor still raises `ArgumentException`.
+
 `BlobBatchExecutor` sends paths or object IDs to `cat-file --batch`. All reads
 in a batch share one byte budget, including copies for distinct paths that
 refer to the same blob. Each distinct result key consumes its payload size once.

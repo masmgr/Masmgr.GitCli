@@ -24,12 +24,12 @@ namespace GitWrapper.Operations
             {
                 var resolved = await context.QueryAsync(new[] { "rev-parse", "--verify", revision + "^{tree}" },
                     throwOnNonZeroExitCode: false, cancellationToken: token).ConfigureAwait(false);
-                if (!resolved.IsSuccess || !ObjectId.TryParse(resolved.StandardOutput, out var treeId))
+                if (!resolved.IsSuccess)
                 {
                     return (revision, null);
                 }
 
-                revision = treeId!.Sha;
+                revision = ParserPrimitives.ParseObjectId(resolved.StandardOutput).Sha;
             }
 
             var ids = new List<ObjectId>(paths.Count);

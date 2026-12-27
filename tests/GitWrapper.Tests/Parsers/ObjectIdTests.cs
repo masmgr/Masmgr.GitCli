@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using GitWrapper.Models;
+using GitWrapper.Parsers;
 using Xunit;
 
 namespace GitWrapper.Tests.Parsers
@@ -15,6 +17,18 @@ namespace GitWrapper.Tests.Parsers
 
             Assert.Throws<ArgumentException>(() => new ObjectId("not-a-valid-sha"));
             Assert.False(ObjectId.TryParse("12345", out _));
+        }
+
+        [Theory]
+        [InlineData(40)]
+        [InlineData(64)]
+        public void ParseObjectId_RequiresOneValidGitId(int length)
+        {
+            var sha = new string('A', length);
+
+            Assert.Equal(new string('a', length), ParserPrimitives.ParseObjectId(sha + "\n").Sha);
+            Assert.Throws<InvalidDataException>(() => ParserPrimitives.ParseObjectId(sha + "\n" + sha));
+            Assert.Throws<InvalidDataException>(() => ParserPrimitives.ParseObjectId(new string('g', length)));
         }
 
         [Fact]

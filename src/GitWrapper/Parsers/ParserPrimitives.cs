@@ -1,11 +1,12 @@
 using System;
 using System.Globalization;
+using System.IO;
 using GitWrapper.Models;
 
 namespace GitWrapper.Parsers
 {
     /// <summary>
-    /// Shared separator arrays and date parsing helpers used across Git CLI output parsers.
+    /// Shared separator arrays and parsing helpers used across Git CLI output parsers.
     /// </summary>
     internal static class ParserPrimitives
     {
@@ -18,6 +19,9 @@ namespace GitWrapper.Parsers
         public static readonly char[] RecordSeparator = { '\x1e' };
         public static readonly char[] CommaSeparator = { ',' };
         public static readonly char[] SlashSeparator = { '/' };
+
+        internal static ObjectId ParseObjectId(string output) =>
+            ObjectId.TryParse(output, out var id) ? id! : throw new InvalidDataException("Git returned an invalid object ID.");
 
         // Git uses an all-zero ID for an absent side of a diff or an unborn HEAD.
         internal static ObjectId? NonZero(ObjectId id)

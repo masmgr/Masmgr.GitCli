@@ -64,7 +64,7 @@ namespace GitWrapper.Operations
                 cancellationToken: token).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                return ParseId(result.StandardOutput);
+                return ParserPrimitives.ParseObjectId(result.StandardOutput);
             }
 
             var missing = result.IsQuietMiss ||
@@ -84,7 +84,7 @@ namespace GitWrapper.Operations
                 cancellationToken: token).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                return ParseId(result.StandardOutput);
+                return ParserPrimitives.ParseObjectId(result.StandardOutput);
             }
 
             if (result.IsQuietMiss && (revision != "HEAD" || await IsUnbornHeadAsync(context, token).ConfigureAwait(false)))
@@ -93,9 +93,6 @@ namespace GitWrapper.Operations
             }
             throw GitRepositoryContext.CreateClassifiedException(result, args);
         }
-
-        private static ObjectId ParseId(string output) =>
-            ObjectId.TryParse(output, out var id) ? id! : throw new InvalidDataException("Git returned an invalid object ID.");
 
         internal static async Task<bool> IsUnbornHeadAsync(GitRepositoryContext context, CancellationToken token)
         {

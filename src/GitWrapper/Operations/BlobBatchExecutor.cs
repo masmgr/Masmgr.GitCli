@@ -27,6 +27,12 @@ namespace GitWrapper.Operations
             return results;
         }
 
+        internal static Task ProcessPathAsync(GitRepositoryContext context, string spec,
+            Func<Stream?, CancellationToken, Task> process, CancellationToken cancellationToken) =>
+            RunAsync(context, spec + "\n", (output, token) =>
+                BlobBatchReader.ProcessPathsAsync(output, new[] { spec }, (_, stream, ct) => process(stream, ct), token),
+                cancellationToken);
+
         internal static Task ReadPathsAsync(GitRepositoryContext context, string revision, IReadOnlyList<TreePath> paths,
             Dictionary<string, byte[]?> results, BlobReadBudget budget, CancellationToken cancellationToken)
         {
@@ -69,7 +75,7 @@ namespace GitWrapper.Operations
                 BlobBatchReader.ReadAsync(output, ids, process, token), cancellationToken).ConfigureAwait(false);
         }
 
-        internal static async Task RunAsync(GitRepositoryContext context, string input,
+        private static async Task RunAsync(GitRepositoryContext context, string input,
             Func<Stream, CancellationToken, Task<bool>> read,
             CancellationToken cancellationToken)
         {

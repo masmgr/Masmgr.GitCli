@@ -29,6 +29,15 @@ namespace GitWrapper.Tests.Properties
         {
             var input = arbitraryInput.Get;
 
+            if (Models.ObjectId.TryParse(input, out var id))
+            {
+                Assert.Equal(id, ParserPrimitives.ParseObjectId(input));
+            }
+            else
+            {
+                Assert.Throws<InvalidDataException>(() => ParserPrimitives.ParseObjectId(input));
+            }
+
             Assert.NotNull(StatusPorcelainV2Parser.Parse(input));
             Assert.NotNull(LogParser.Parse(input));
             AssertLogFraming(input, 10, LogParser.ParseWire);

@@ -109,6 +109,18 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task MultiChunkLookup_RejectsInvalidTreeIdBeforeReadingAnyBlobs()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: "invalid-id\n");
+            var paths = Enumerable.Range(0, 256).Select(i => new string('x', 110) + i);
+            var repo = recorder.CreateRepository(temp.Path);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Objects.ReadFilesBatchAsync("HEAD", paths));
+            Assert.Equal("rev-parse", Assert.Single(recorder.Requests).CommandName());
+        }
+
+        [Fact]
         public async Task MultiChunkFallback_UsesTheSameTreeForEveryPath()
         {
             using var temp = new Integration.TempDirectory();

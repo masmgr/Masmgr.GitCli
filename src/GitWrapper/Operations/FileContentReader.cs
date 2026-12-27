@@ -54,15 +54,37 @@ namespace GitWrapper.Operations
         private async Task<T?> ReadSingleAsync<T>(string spec, Func<Stream, CancellationToken, Task<T?>> read,
             CancellationToken cancellationToken) where T : class
         {
+            T? value = null;
+            async Task ConsumeAsync(Stream? stream, CancellationToken token)
+            {
+                if (stream != null)
+                {
+                    value = await read(stream, token).ConfigureAwait(false);
+                }
+            }
+
             if (spec.IndexOfAny(ParserPrimitives.LineSeparators) < 0)
             {
-                return await ReadBlobAsync(context, spec, read, cancellationToken).ConfigureAwait(false);
+                await BlobBatchExecutor.ProcessPathAsync(context, spec, ConsumeAsync, cancellationToken).ConfigureAwait(false);
+                return value;
             }
 
             // Resolve line breaks outside the line-delimited protocol, holding one slot through cat-file.
             using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            var id = await ResolveFileSpecAsync(lease.Context, spec, cancellationToken).ConfigureAwait(false);
+            if (id != null)
+            {
+                await BlobBatchExecutor.ProcessAsync(lease.Context, new[] { id }, (_, stream, ct) => ConsumeAsync(stream, ct),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            return value;
+        }
+
+        private static async Task<ObjectId?> ResolveFileSpecAsync(
+            GitRepositoryContext context, string spec, CancellationToken cancellationToken)
+        {
             var args = new[] { "rev-parse", "--verify", "--quiet", spec };
-            var resolved = await lease.Context.QueryAsync(args, throwOnNonZeroExitCode: false,
+            var resolved = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             if (resolved.IsQuietMiss)
             {
@@ -73,23 +95,7 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(resolved, args);
             }
 
-            var id = new ObjectId(resolved.StandardOutput);
-            return await ReadBlobAsync(lease.Context, id.Sha, read, cancellationToken).ConfigureAwait(false);
-        }
-
-        private static async Task<T?> ReadBlobAsync<T>(GitRepositoryContext context, string spec,
-            Func<Stream, CancellationToken, Task<T?>> read, CancellationToken cancellationToken) where T : class
-        {
-            T? value = null;
-            await BlobBatchExecutor.RunAsync(context, spec + "\n", (output, token) =>
-                BlobBatchReader.ProcessPathsAsync(output, new[] { spec }, async (_, stream, ct) =>
-                {
-                    if (stream != null)
-                    {
-                        value = await read(stream, ct).ConfigureAwait(false);
-                    }
-                }, token), cancellationToken).ConfigureAwait(false);
-            return value;
+            return ParserPrimitives.ParseObjectId(resolved.StandardOutput);
         }
 
         private static string ValidateFileSpec(string revisionSpec, string filePath)
