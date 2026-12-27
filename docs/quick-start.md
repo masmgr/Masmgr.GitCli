@@ -90,7 +90,9 @@ For an open worktree with a local branch and a commit, `GetSnapshot()` runs four
 commands. Separate calls to `GetInfo()`, `GetHead()`, `GetDefaultSignature()` and
 `RetrieveStatus()` run six in total (2 + 2 + 1 + 1). The snapshot reuses the branch
 headers from status. On a bare repository it reads HEAD separately and returns null
-for `Status`. Each refresh reads fresh data. External changes can occur between commands.
+for `Status`. A refresh holds one read slot until it has collected the configured
+identity. Coordinated GitWrapper writes wait for the refresh to finish. External
+changes can still occur between commands.
 
 To test application code without launching Git, inject `IRepositorySnapshotProvider`
 or a focused interface from `GitWrapper.Operations`. Pass the corresponding facade

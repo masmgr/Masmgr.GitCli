@@ -40,20 +40,14 @@ namespace GitWrapper
         public static async Task<string?> GetCurrentBranchNameAsync(this IGitRepository repo, CancellationToken cancellationToken = default)
         {
             Guard.NotNull(repo, nameof(repo));
+            if (repo is GitRepository repository)
+            {
+                return await repository.ReadBranchNameAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            // Preserve the raw-command contract for external IGitRepository implementations.
             var result = await repo.ExecuteRawAsync(RevisionResolver.SymbolicHead, false, cancellationToken).ConfigureAwait(false);
-            if (result.IsQuietMiss)
-            {
-                return null;
-            }
-
-            if (!result.IsSuccess)
-            {
-                throw GitRepositoryContext.CreateClassifiedException(result, RevisionResolver.SymbolicHead);
-            }
-
-            const string prefix = "refs/heads/";
-            var name = result.StandardOutput.Trim();
-            return name.StartsWith(prefix, StringComparison.Ordinal) ? name.Substring(prefix.Length) : null;
+            return RevisionResolver.ReadBranchName(result);
         }
 
         /// <summary>Gets the current branch name synchronously.</summary>

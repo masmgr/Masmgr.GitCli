@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Exceptions;
@@ -9,7 +8,6 @@ using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Operations;
 using GitWrapper.Options;
-using GitWrapper.Parsers;
 
 namespace GitWrapper
 {
@@ -19,9 +17,6 @@ namespace GitWrapper
     /// </summary>
     public sealed class GitRepository : IGitRepository, IRepositorySnapshotProvider
     {
-        private static readonly string[] RevParseTopLevelArgs = { "rev-parse", "--show-toplevel" };
-        private static readonly string[] HeadInfoArgs = { "rev-parse", "--git-dir", "--is-bare-repository", "--symbolic-full-name", "--verify", "--quiet", "HEAD" };
-
         private readonly GitRepositoryContext _context;
         private readonly WorktreeOperations _worktree;
 
@@ -195,89 +190,25 @@ namespace GitWrapper
         #region Repository Info & Head
 
         /// <inheritdoc />
-        public async Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default)
-        {
-            var infoRes = await _context.QueryAsync(
-                HeadInfoArgs, throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!infoRes.IsSuccess && (!infoRes.IsQuietMiss ||
-                !await RevisionResolver.IsUnbornHeadAsync(_context, cancellationToken).ConfigureAwait(false)))
-            {
-                throw GitRepositoryContext.CreateClassifiedException(infoRes, HeadInfoArgs);
-            }
-
-            var infoLines = infoRes.StandardOutput.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
-            var gitDirRaw = infoLines.Length > 0 ? infoLines[0].Trim() : ".git";
-            var gitDir = RepositoryPaths.ResolveRelativePath(WorkingDirectory, gitDirRaw);
-
-            var isBare = infoLines.Length > 1 &&
-                         string.Equals(infoLines[1].Trim(), "true", StringComparison.OrdinalIgnoreCase);
-
-            string? workDir = null;
-            if (!isBare)
-            {
-                var topLevelRes = await _context.QueryAsync(
-                    RevParseTopLevelArgs,
-                    throwOnNonZeroExitCode: false,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-                if (!topLevelRes.IsSuccess)
-                {
-                    throw GitRepositoryContext.CreateClassifiedException(topLevelRes, RevParseTopLevelArgs);
-                }
-                workDir = Path.GetFullPath(topLevelRes.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators));
-            }
-
-            var isHeadUnborn = !infoRes.IsSuccess;
-            var isHeadDetached = !isHeadUnborn && infoLines.Length > 2 && infoLines[2] == "HEAD";
-            return new RepositoryInformation(gitDir, workDir, isBare, isHeadDetached, isHeadUnborn);
-        }
+        public Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default) =>
+            RepositoryStateReader.GetInfoAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public RepositoryInformation GetInfo() => SyncRunner.Run(() => GetInfoAsync());
 
         /// <inheritdoc />
-        public async Task<RepositorySnapshot> GetSnapshotAsync(StatusOptions? options = null, CancellationToken cancellationToken = default)
-        {
-            var info = await GetInfoAsync(cancellationToken).ConfigureAwait(false);
-            RepositoryStatus? status = null;
-            Branch? head;
-            if (info.IsBare)
-            {
-                head = await GetHeadAsync(cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                status = await RetrieveStatusAsync(options, cancellationToken).ConfigureAwait(false);
-                var name = status.BranchName;
-                head = new Branch(name ?? "(no branch)", name == null ? "HEAD" : "refs/heads/" + name,
-                    status.HeadCommitId, false, true, status.UpstreamBranchName, status.AheadBy, status.BehindBy);
-                info = new RepositoryInformation(info.Path, info.WorkingDirectory, false, name == null, status.HeadCommitId == null);
-            }
-
-            var signature = await this.GetDefaultSignatureAsync(cancellationToken).ConfigureAwait(false);
-            return new RepositorySnapshot(info, head, status, signature);
-        }
+        public Task<RepositorySnapshot> GetSnapshotAsync(StatusOptions? options = null, CancellationToken cancellationToken = default) =>
+            RepositoryStateReader.GetSnapshotAsync(_context, options, cancellationToken);
 
         /// <inheritdoc />
         public RepositorySnapshot GetSnapshot(StatusOptions? options = null) => SyncRunner.Run(() => GetSnapshotAsync(options));
 
-        /// <inheritdoc />
-        public async Task<Branch?> GetHeadAsync(CancellationToken cancellationToken = default)
-        {
-            var name = await this.GetCurrentBranchNameAsync(cancellationToken).ConfigureAwait(false);
-            if (name != null)
-            {
-                var canonical = "refs/heads/" + name;
-                return await Branches.GetAsync(canonical, cancellationToken).ConfigureAwait(false)
-                    ?? new Branch(name, canonical, null, isRemote: false, isCurrentRepositoryHead: true);
-            }
+        internal Task<string?> ReadBranchNameAsync(CancellationToken cancellationToken) =>
+            RevisionResolver.GetCurrentBranchNameAsync(_context, cancellationToken);
 
-            // Detached HEAD fallback
-            var headCommit = await Commits.ResolveIdAsync("HEAD", cancellationToken).ConfigureAwait(false);
-            return headCommit != null
-                ? new Branch("(no branch)", "HEAD", headCommit, isRemote: false, isCurrentRepositoryHead: true)
-                : null;
-        }
+        /// <inheritdoc />
+        public Task<Branch?> GetHeadAsync(CancellationToken cancellationToken = default) =>
+            RepositoryStateReader.GetHeadAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public Branch? GetHead() => SyncRunner.Run(() => GetHeadAsync());

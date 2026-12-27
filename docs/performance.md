@@ -42,8 +42,9 @@ var changes = await repo.Diff.CompareRawAsync(oldSha, newSha, cancellationToken:
 - Separate machines, different temporary directories, path aliases such as symlinks,
   other Git clients and direct executor calls do not share these guarantees.
   Git's own lock errors can still occur. Never remove Git lock files automatically.
-- Coordination applies to individual commands. Compound operations such as commit
-  and its HEAD lookup, or the two queries in `Diff.CompareAsync`, share one lease.
+- Compound reads such as `GetSnapshotAsync`, `GetHeadAsync`, `ReadFilesBatchAsync`
+  and the two queries in `Diff.CompareAsync` share one read slot per operation.
+  A commit and its HEAD lookup share one exclusive lease.
   Separate calls such as staging and committing are not a transaction.
   Pin full commit IDs when reading multiple related results.
 - Streams hold a read slot until enumeration ends or the enumerator is disposed.

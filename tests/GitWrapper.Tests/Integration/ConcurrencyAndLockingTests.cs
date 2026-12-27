@@ -17,6 +17,54 @@ namespace GitWrapper.Tests.Integration
     public class ConcurrencyAndLockingTests
     {
         [Fact]
+        public async Task Snapshot_KeepsQueuedWriterOutsideTheEntireRefresh()
+        {
+            using var temp = new TempDirectory();
+            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var writer = new GitRepository(temp.Path, new GitRepositoryOptions { MaxConcurrentReads = 1 });
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            Task? update = null;
+            var reader = new GitRepository(temp.Path, new GitRepositoryOptions
+            {
+                MaxConcurrentReads = 1,
+                CommandTracer = trace =>
+                {
+                    if (trace.Command.StartsWith("git status ", StringComparison.Ordinal))
+                    {
+                        // Queue but never await the writer while the status command holds its slot.
+                        update = writer.Config.SetAsync("user.name", "After refresh", cancellationToken: deadline.Token);
+                    }
+                }
+            });
+
+            var snapshot = await reader.GetSnapshotAsync(cancellationToken: deadline.Token);
+            Assert.NotNull(update);
+            await update;
+            Assert.Equal("Test User", snapshot.DefaultSignature!.Name);
+            Assert.Equal("After refresh", await reader.Config.GetAsync("user.name", cancellationToken: deadline.Token));
+        }
+
+        [Fact]
+        public async Task RepositoryQueries_ShareReadSlotsWithActiveHistoryStream()
+        {
+            using var temp = new TempDirectory();
+            var source = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var commit = await source.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
+            var options = new GitRepositoryOptions { MaxConcurrentReads = 2 };
+            var reader = new GitRepository(temp.Path, options);
+            var other = new GitRepository(temp.Path, options);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var token = deadline.Token;
+            await using var log = reader.Commits.StreamAsync(cancellationToken: token).GetAsyncEnumerator();
+            Assert.True(await log.MoveNextAsync());
+
+            Assert.Equal("main", await other.GetCurrentBranchNameAsync(token));
+            Assert.Equal(commit.Id, (await other.GetHeadAsync(token))!.TipId);
+            Assert.Equal("Test User", (await other.GetSnapshotAsync(cancellationToken: token)).DefaultSignature!.Name);
+            Assert.Equal("Test User", await other.Config.GetAsync("user.name", cancellationToken: token));
+        }
+
+        [Fact]
         public async Task SharedReaderLimit_CoversBlobStreamsAndCancelledWaits()
         {
             using var temp = new TempDirectory();
