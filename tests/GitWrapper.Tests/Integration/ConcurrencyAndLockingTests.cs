@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -8,6 +9,7 @@ using CliWrap;
 using CliWrap.Buffered;
 using GitWrapper.Credentials;
 using GitWrapper.Exceptions;
+using GitWrapper.Execution;
 using GitWrapper.Options;
 using Xunit;
 
@@ -16,6 +18,71 @@ namespace GitWrapper.Tests.Integration
     [Trait("Category", "Concurrency")]
     public class ConcurrencyAndLockingTests
     {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task LineBreakPath_KeepsQueuedWriterOutsideBlobLookup(bool readText)
+        {
+            using var temp = new TempDirectory();
+            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var token = deadline.Token;
+            var revision = await CreateLineBreakTreeAsync(temp.Path, token);
+            var order = new ConcurrentQueue<string>();
+            var writer = new GitRepository(temp.Path, new GitRepositoryOptions
+            {
+                MaxConcurrentReads = 1,
+                CommandTracer = trace =>
+                {
+                    if (trace.Command.StartsWith("git config ", StringComparison.Ordinal))
+                    {
+                        order.Enqueue("write");
+                    }
+                }
+            });
+            Task? update = null;
+            var reader = new GitRepository(temp.Path, new GitRepositoryOptions
+            {
+                MaxConcurrentReads = 1,
+                CommandTracer = trace =>
+                {
+                    if (trace.Command.StartsWith("git rev-parse --verify --quiet ", StringComparison.Ordinal))
+                    {
+                        order.Enqueue("resolve");
+                        update = writer.Config.SetAsync("test.key", "value", cancellationToken: token);
+                    }
+                    else if (trace.Command.StartsWith("git cat-file ", StringComparison.Ordinal))
+                    {
+                        order.Enqueue("read");
+                    }
+                }
+            });
+
+            const string path = "line\nbreak";
+            if (readText)
+            {
+                Assert.Equal("hello", await reader.Objects.ReadFileTextAsync(revision, path, cancellationToken: token));
+            }
+            else
+            {
+                Assert.Equal(System.Text.Encoding.UTF8.GetBytes("hello"), await reader.Objects.ReadFileBytesAsync(revision, path, token));
+            }
+            Assert.NotNull(update);
+            await update;
+            Assert.Equal(new[] { "resolve", "read", "write" }, order);
+        }
+
+        private static async Task<string> CreateLineBreakTreeAsync(string path, CancellationToken token)
+        {
+            // Write a quoted Git path directly into the tree, even on Windows.
+            var git = new CliWrapGitCommandExecutor();
+            var blob = await git.ExecuteAsync(new GitCommandRequest(
+                new[] { "hash-object", "-w", "--stdin" }, path, "hello"), token);
+            var tree = await git.ExecuteAsync(new GitCommandRequest(
+                new[] { "mktree" }, path, $"100644 blob {blob.StandardOutput.Trim()}\t\"line\\nbreak\"\n"), token);
+            return tree.StandardOutput.Trim();
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]

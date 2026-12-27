@@ -44,23 +44,32 @@ namespace GitWrapper.Operations
         private async Task<T?> ReadSingleAsync<T>(string spec, Func<Stream, CancellationToken, Task<T?>> read,
             CancellationToken cancellationToken) where T : class
         {
-            // A line break cannot be sent through the line-delimited batch protocol.
-            if (spec.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
+            if (spec.IndexOfAny(ParserPrimitives.LineSeparators) < 0)
             {
-                var args = new[] { "rev-parse", "--verify", "--quiet", spec };
-                var resolved = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-                if (resolved.IsQuietMiss)
-                {
-                    return null;
-                }
-                if (!resolved.IsSuccess)
-                {
-                    throw GitRepositoryContext.CreateClassifiedException(resolved, args);
-                }
-                spec = new ObjectId(resolved.StandardOutput).Sha;
+                return await ReadBlobAsync(context, spec, read, cancellationToken).ConfigureAwait(false);
             }
 
+            // Resolve line breaks outside the line-delimited protocol, holding one slot through cat-file.
+            using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            var args = new[] { "rev-parse", "--verify", "--quiet", spec };
+            var resolved = await lease.Context.QueryAsync(args, throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (resolved.IsQuietMiss)
+            {
+                return null;
+            }
+            if (!resolved.IsSuccess)
+            {
+                throw GitRepositoryContext.CreateClassifiedException(resolved, args);
+            }
+
+            var id = new ObjectId(resolved.StandardOutput);
+            return await ReadBlobAsync(lease.Context, id.Sha, read, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task<T?> ReadBlobAsync<T>(GitRepositoryContext context, string spec,
+            Func<Stream, CancellationToken, Task<T?>> read, CancellationToken cancellationToken) where T : class
+        {
             T? value = null;
             await BlobBatchExecutor.RunAsync(context, spec + "\n", (output, token) =>
                 BlobBatchReader.ProcessPathsAsync(output, new[] { spec }, async (_, stream, ct) =>
