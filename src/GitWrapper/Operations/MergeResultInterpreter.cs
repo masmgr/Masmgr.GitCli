@@ -23,6 +23,7 @@ namespace GitWrapper.Operations
             IReadOnlyList<string> args,
             ObjectId? previousHead,
             ObjectId? target,
+            bool hadConflicts,
             CancellationToken cancellationToken)
         {
             var combined = string.IsNullOrWhiteSpace(result.StandardError)
@@ -31,6 +32,13 @@ namespace GitWrapper.Operations
 
             if (!result.IsSuccess)
             {
+                // Only attribute newly unmerged paths to this operation. A pre-existing
+                // conflict must not hide its actual error, such as a bad revision.
+                if (hadConflicts)
+                {
+                    throw GitRepositoryContext.CreateClassifiedException(result, args);
+                }
+
                 var conflicts = await GetConflictedFilesAsync(context, cancellationToken).ConfigureAwait(false);
                 if (conflicts.Count > 0)
                 {

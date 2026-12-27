@@ -21,6 +21,8 @@ namespace GitWrapper.Operations
 
     internal static class MergeCommand
     {
+        private static readonly string[] UnmergedIndexArgs = { "ls-files", "--unmerged", "-z" };
+
         internal static void AppendFastForwardStrategy(List<string> args, FastForwardStrategy strategy)
         {
             switch (strategy)
@@ -55,6 +57,16 @@ namespace GitWrapper.Operations
             var target = mergeTarget == null ? null
                 : await RevisionResolver.ResolveCommitAsync(locked, mergeTarget, cancellationToken).ConfigureAwait(false);
 
+            // Inspect only the index. A failed sequencer command can leave unrelated
+            // conflicts from an earlier operation untouched.
+            var index = await locked.QueryAsync(UnmergedIndexArgs, throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!index.IsSuccess)
+            {
+                throw GitRepositoryContext.CreateClassifiedException(index, UnmergedIndexArgs);
+            }
+            var hadConflicts = index.StandardOutput.Length != 0;
+
             var result = await locked.RunExclusiveAsync(
                 args,
                 environmentVariables: SignatureEnvironment.Create(author, committer),
@@ -63,7 +75,7 @@ namespace GitWrapper.Operations
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await MergeResultInterpreter.InterpretAsync(
-                locked, operation, result, args, previousHead, target, cancellationToken).ConfigureAwait(false);
+                locked, operation, result, args, previousHead, target, hadConflicts, cancellationToken).ConfigureAwait(false);
         }
     }
 }

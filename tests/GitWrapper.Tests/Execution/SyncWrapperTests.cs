@@ -68,11 +68,12 @@ namespace GitWrapper.Tests.Execution
         [Fact]
         public void MergeAndPull_CheckAncestryAgainstTheCorrectTarget()
         {
+            var checkIndex = new[] { "ls-files", "--unmerged", "-z" };
             var ancestry = new[] { "merge-base", "--is-ancestor", Id, Id };
             AssertSequence(() => _repo.Merge("feature"), ResolveHead,
                 new[] { "rev-parse", "--verify", "--quiet", "feature^{commit}" },
-                new[] { "merge", "feature" }, ResolveHead, ancestry);
-            AssertSequence(() => _repo.Network.Pull(), ResolveHead, new[] { "pull" }, ResolveHead,
+                checkIndex, new[] { "merge", "feature" }, ResolveHead, ancestry);
+            AssertSequence(() => _repo.Network.Pull(), ResolveHead, checkIndex, new[] { "pull" }, ResolveHead,
                 new[] { "rev-parse", "--verify", "--quiet", "FETCH_HEAD^{commit}" }, ancestry);
         }
 

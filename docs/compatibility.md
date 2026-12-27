@@ -177,5 +177,8 @@ a message of `--squash` still leaves a regular no-commit merge pending even
 when both trees are identical.
 `CommitId` remains the resulting HEAD on success, including the unchanged HEAD for a pending commit.
 On conflicts, `CommitId` is null and `ResultingHeadId` reports HEAD at the stop point when available.
+If the index already contained conflicts when the operation started, a failed
+command raises a `GitException` with its original diagnostics. Use
+`RetrieveStatus().Conflicted` to inspect those earlier conflicts.
 
 For remote selection and tracking behavior see [authentication and remote operations](authentication.md).

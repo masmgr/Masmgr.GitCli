@@ -1,4 +1,6 @@
+using System;
 using System.Threading.Tasks;
+using GitWrapper.Execution;
 using GitWrapper.Options;
 using Xunit;
 
@@ -15,7 +17,24 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
             await repo.MergeAsync("feature");
             Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "feature^{commit}" }, recorder.Requests[1].Arguments);
-            Assert.Equal(new[] { "merge-base", "--is-ancestor", id, id }, recorder.Requests[4].Arguments);
+            Assert.Equal(new[] { "ls-files", "--unmerged", "-z" }, recorder.Requests[2].Arguments);
+            Assert.Equal(new[] { "merge-base", "--is-ancestor", id, id }, recorder.Requests[5].Arguments);
+        }
+
+        [Fact]
+        public async Task FailedIndexProbe_StopsBeforeHistoryMutation()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
+            recorder.CommandResults["ls-files"] = new GitCommandResult(128, "", "fatal: broken index", TimeSpan.Zero);
+
+            var failure = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() =>
+                recorder.CreateRepository(temp.Path).RebaseAsync("upstream"));
+
+            Assert.Equal("fatal: broken index", failure.StandardError);
+            Assert.Collection(recorder.Requests,
+                request => Assert.Equal("rev-parse", request.Arguments[0]),
+                request => Assert.Equal(new[] { "ls-files", "--unmerged", "-z" }, request.Arguments));
         }
 
         [Fact]
@@ -56,15 +75,15 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.CherryPickAsync("abc123", options: new CherryPickOptions { NoCommit = true, MainlineParentNumber = 1 });
-            Assert.Equal(new[] { "cherry-pick", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[1].Arguments);
+            Assert.Equal(new[] { "cherry-pick", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[2].Arguments);
 
             recorder.Requests.Clear();
             await repo.RevertAsync("abc123", options: new RevertOptions { NoCommit = true, MainlineParentNumber = 1 });
-            Assert.Equal(new[] { "revert", "--no-edit", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[1].Arguments);
+            Assert.Equal(new[] { "revert", "--no-edit", "--no-commit", "-m", "1", "abc123" }, recorder.Requests[2].Arguments);
 
             recorder.Requests.Clear();
             await repo.RebaseAsync("main", new RebaseOptions { AutoStash = true, Onto = "base" });
-            Assert.Equal(new[] { "rebase", "--autostash", "--onto", "base", "main" }, recorder.Requests[1].Arguments);
+            Assert.Equal(new[] { "rebase", "--autostash", "--onto", "base", "main" }, recorder.Requests[2].Arguments);
         }
     }
 }

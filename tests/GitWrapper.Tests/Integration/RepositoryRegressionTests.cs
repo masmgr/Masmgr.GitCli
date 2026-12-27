@@ -191,5 +191,34 @@ namespace GitWrapper.Tests.Integration
             await Assert.ThrowsAsync<ArgumentException>(() => repo.StageAsync(invalid));
             Assert.Empty((await repo.RetrieveStatusAsync()).AllStaged);
         }
+
+        [Fact]
+        public async Task ExistingConflicts_DoNotMaskBadRevisions()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var file = Path.Combine(temp.Path, "conflict.txt");
+            async Task CommitTextAsync(string content)
+            {
+                File.WriteAllText(file, content);
+                await repo.StageAllAsync();
+                await repo.CommitAsync(content);
+            }
+
+            await CommitTextAsync("original");
+            await repo.Branches.AddAsync("feature");
+            await CommitTextAsync("main");
+            await repo.CheckoutAsync("feature");
+            await CommitTextAsync("feature");
+            await repo.CheckoutAsync("main");
+
+            var result = await repo.MergeAsync("feature");
+            Assert.Equal(MergeStatus.Conflicts, result.Status);
+            Assert.Equal("conflict.txt", Assert.Single(result.ConflictedFiles));
+            var error = await Assert.ThrowsAnyAsync<GitException>(() => repo.CherryPickAsync("no-such-commit"));
+            Assert.Contains("no-such-commit", error.StandardError);
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.RevertAsync("no-such-commit"));
+            await repo.AbortMergeAsync();
+        }
     }
 }

@@ -70,6 +70,12 @@ repository reads HEAD separately and skips status. Other Git clients and direct
 filesystem changes can still affect the result. See
 [repository concurrency](performance.md#repository-concurrency) for limits.
 
+Merge, pull, rebase, cherry-pick and revert check the index with
+`git ls-files --unmerged -z` before running the command under an exclusive lease.
+This costs one extra Git process per operation. If the command fails with
+pre-existing conflicts, the caller receives the classified command error.
+When the index was clear, a follow-up diff identifies any newly conflicted paths.
+
 ## Incremental history
 
 `QueryByAsync` and `StreamAsync` use the same NUL-separated fields from `git log -z`.

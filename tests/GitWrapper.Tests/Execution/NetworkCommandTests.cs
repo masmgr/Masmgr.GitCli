@@ -44,15 +44,15 @@ namespace GitWrapper.Tests.Execution
             var previous = new string('a', 40);
             var merged = new string('b', 40);
             var fetched = new string('c', 40);
-            foreach (var output in new[] { previous, "", merged, fetched, "" })
+            foreach (var output in new[] { previous, "", "", merged, fetched, "" })
             {
                 recorder.Responses.Enqueue(new GitCommandResult(0, output, "", TimeSpan.Zero));
             }
 
             var result = await recorder.CreateRepository(temp.Path).Network.PullAsync("--rebase", "main");
             Assert.Equal(MergeStatus.NonFastForward, result.Status);
-            Assert.Equal(new[] { "pull", "--", "--rebase", "main" }, recorder.Requests[1].Arguments);
-            Assert.Equal(new[] { "merge-base", "--is-ancestor", previous, merged }, recorder.Requests[4].Arguments);
+            Assert.Equal(new[] { "pull", "--", "--rebase", "main" }, recorder.Requests[2].Arguments);
+            Assert.Equal(new[] { "merge-base", "--is-ancestor", previous, merged }, recorder.Requests[5].Arguments);
         }
 
         [Fact]
@@ -71,13 +71,13 @@ namespace GitWrapper.Tests.Execution
                     Prune = true
                 });
 
-            Assert.True(recorder.Requests.Count >= 2);
+            Assert.Equal(new[] { "ls-files", "--unmerged", "-z" }, recorder.Requests[1].Arguments);
             Assert.Equal(
                 new[] { "pull", "--rebase", "--prune", "--", "origin", "main" },
-                recorder.Requests[1].Arguments);
+                recorder.Requests[2].Arguments);
             recorder.Requests.Clear();
             await repo.Network.PullAsync(options: new PullOptions { FastForwardStrategy = FastForwardStrategy.FastForwardOnly });
-            Assert.Equal(new[] { "pull", "--ff-only" }, recorder.Requests[1].Arguments);
+            Assert.Equal(new[] { "pull", "--ff-only" }, recorder.Requests[2].Arguments);
         }
 
         [Fact]
