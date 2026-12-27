@@ -35,6 +35,28 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(bare ? null : workTree, request.EnvironmentVariables["GIT_WORK_TREE"]);
         }
 
+        [Fact]
+        public async Task OpenFrom_KeepsExecutorAndCredentialsSelectedBeforeDiscovery()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var credentials = new UsernamePasswordCredentials("alice", "unused");
+            var options = new GitRepositoryOptions { CommandExecutor = recorder, DefaultCredentials = credentials };
+            recorder.Respond = _ =>
+            {
+                options.CommandExecutor = new RecordingGitCommandExecutor();
+                options.DefaultCredentials = null;
+                recorder.Respond = null;
+                return new GitCommandResult(0, ".git\nfalse\n\n", "", TimeSpan.Zero);
+            };
+
+            var repo = await GitRepository.OpenFromAsync(temp.Path, options);
+            await repo.Network.ListReferencesAsync("origin");
+
+            Assert.Null(recorder.SingleRequest("rev-parse").Credentials);
+            Assert.Same(credentials, recorder.SingleRequest("ls-remote").Credentials);
+        }
+
         [Theory]
         [InlineData("fatal: not a git repository (or any of the parent directories): .git")]
         [InlineData("fatal: not a git repository (or any parent up to mount point /mnt)")]

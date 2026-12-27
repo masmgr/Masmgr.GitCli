@@ -82,6 +82,11 @@ repository. This matters for operations such as `StageAll()` that affect the who
 Discovery and validation propagate Git failures such as malformed configuration.
 Pass root-relative paths to file operations. This also affects relative arguments to `ExecuteRaw`.
 
+Opening, initializing or cloning a repository captures its settings before the
+first Git command. Changing `GitRepositoryOptions` during discovery or
+reinitialization no longer changes the resulting repository. Reuse the options
+with a new call to apply different settings.
+
 On Windows, opening the Git directory as `.git`, `.Git` or `.GIT` selects the same
 worktree and lock. Git directory discovery rejects malformed path output,
 including extra lines or NUL characters. The reported worktree root must be

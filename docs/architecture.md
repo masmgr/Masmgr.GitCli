@@ -24,7 +24,8 @@ flowchart TD
     Parsers --> Models[Models]
     Context --> State[RepositoryState]
     State --> Gate[RepositoryGate]
-    State --> Executor[IGitCommandExecutor]
+    State --> Settings[RepositorySettings]
+    Settings --> Executor[IGitCommandExecutor]
     Executor --> Default[CliWrapGitCommandExecutor]
     Executor --> Custom[Custom executor]
 ```
@@ -44,7 +45,8 @@ flowchart TD
 | Snapshot assembly | [RepositorySnapshotReader](../src/GitWrapper/Operations/RepositorySnapshotReader.cs) | Combine status and identity under a single read lease |
 | Command arguments, access mode and exit semantics | [Operations](../src/GitWrapper/Operations) | Interpret a silent exit 1 from a configuration lookup as an absent key |
 | Repository commands and lease lifetime | [GitRepositoryContext](../src/GitWrapper/Operations/GitRepositoryContext.cs) | Hold the read slot until the caller disposes the log enumerator |
-| Shared repository settings | [RepositoryState](../src/GitWrapper/Operations/RepositoryState.cs) | Capture the repository location, executor, credentials, read limits and gate when the context is created |
+| Repository settings | [RepositorySettings](../src/GitWrapper/Operations/RepositorySettings.cs) | Capture the executor, credentials and read limits once before discovery or setup |
+| Location and locking | [RepositoryState](../src/GitWrapper/Operations/RepositoryState.cs) | Associate a location and its gate with the captured settings |
 | Cross-instance and cross-process coordination | [RepositoryGate](../src/GitWrapper/Internal/RepositoryGate.cs) | Wait for readers to finish before admitting an exclusive command |
 | Process setup, pipes, timeout, credentials and tracing | [Execution](../src/GitWrapper/Execution) | Scope temporary credentials to one process |
 | Diagnostic text | [GitDiagnostics](../src/GitWrapper/Internal/GitDiagnostics.cs) | Recognize Git messages in the C locale for operations and exception classification |
@@ -56,8 +58,14 @@ that owns it. The facade's class coupling exception is documented in
 
 ## Choosing an access mode
 
-A context and its nested leases share one `RepositoryState`. Changing the
-original `GitRepositoryOptions` does not reconfigure existing contexts.
+Each open, init or clone captures `GitRepositoryOptions` before its first Git
+command. Discovery and the resulting repository share the same
+`RepositorySettings`, including when init reopens an existing worktree.
+The built-in executor retains the executable path, timeout and trace callback.
+Custom executors and credentials are retained by reference.
+
+Discovery and the opened repository can have different working directories
+and lock identities. Each context shares its `RepositoryState` with its nested leases.
 Each nested context tracks its own lease and checks its parents before use.
 Each buffered operation gets a fresh byte budget from the shared limits.
 

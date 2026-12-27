@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
+using GitWrapper.Execution;
 using GitWrapper.Operations;
 using GitWrapper.Options;
 using GitWrapper.Tests.Integration;
@@ -13,10 +14,21 @@ namespace GitWrapper.Tests.Execution
     public class RepositoryContextTests
     {
         [Fact]
+        public void RepositorySettings_CaptureDefaultTimeoutForTheBuiltInExecutor()
+        {
+            var timeout = TimeSpan.FromSeconds(10);
+            var options = new GitRepositoryOptions { DefaultTimeout = timeout };
+            var settings = new RepositorySettings(options);
+            options.DefaultTimeout = null;
+
+            Assert.Equal(timeout, Assert.IsType<CliWrapGitCommandExecutor>(settings.Executor).DefaultTimeout);
+        }
+
+        [Fact]
         public async Task ReadLease_RejectsExclusiveCommandsAndNestedUpgrades()
         {
             using var temp = new TempDirectory();
-            var context = GitRepositoryContext.ForDiscovery(temp.Path, null);
+            var context = GitRepositoryContext.ForDiscovery(temp.Path, new RepositorySettings());
             using var read = await context.AcquireReadAsync(default);
             var repo = new GitRepository(read.Context);
 
@@ -32,7 +44,8 @@ namespace GitWrapper.Tests.Execution
             var recorder = new RecordingGitCommandExecutor();
             var credentials = new UsernamePasswordCredentials("test", "unused");
             var options = new GitRepositoryOptions { CommandExecutor = recorder, DefaultCredentials = credentials };
-            var context = GitRepositoryContext.ForRepository(RepositoryLocation.ForDestination(temp.Path, bare: false), options);
+            var location = RepositoryLocation.ForDestination(temp.Path, bare: false);
+            var context = GitRepositoryContext.ForRepository(location, new RepositorySettings(options));
             options.CommandExecutor = new RecordingGitCommandExecutor();
             options.DefaultCredentials = null;
 
@@ -52,7 +65,7 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new TempDirectory();
             var options = new GitRepositoryOptions { MaxBlobSizeBytes = 2, MaxBatchSizeBytes = 3 };
-            var context = GitRepositoryContext.ForDiscovery(temp.Path, options);
+            var context = GitRepositoryContext.ForDiscovery(temp.Path, new RepositorySettings(options));
             options.MaxBlobSizeBytes = null;
             options.MaxBatchSizeBytes = null;
 
@@ -71,7 +84,8 @@ namespace GitWrapper.Tests.Execution
         public async Task NestedLease_RejectsCommandsAfterParentDisposal()
         {
             using var temp = new TempDirectory();
-            var context = GitRepositoryContext.ForDiscovery(temp.Path, new GitRepositoryOptions { MaxConcurrentReads = 1 });
+            var settings = new RepositorySettings(new GitRepositoryOptions { MaxConcurrentReads = 1 });
+            var context = GitRepositoryContext.ForDiscovery(temp.Path, settings);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             using var parent = await context.AcquireExclusiveAsync(deadline.Token);
             using var child = await parent.Context.AcquireReadAsync(deadline.Token);
@@ -90,7 +104,8 @@ namespace GitWrapper.Tests.Execution
             using var temp = new TempDirectory();
             var recorder = new RecordingGitCommandExecutor.Streaming();
             var options = new GitRepositoryOptions { CommandExecutor = recorder, MaxConcurrentReads = 1 };
-            var context = GitRepositoryContext.ForRepository(RepositoryLocation.ForDestination(temp.Path, bare: false), options);
+            var location = RepositoryLocation.ForDestination(temp.Path, bare: false);
+            var context = GitRepositoryContext.ForRepository(location, new RepositorySettings(options));
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             Task? write = null;
             var failure = new InvalidDataException("Cannot consume output.");
@@ -116,7 +131,7 @@ namespace GitWrapper.Tests.Execution
         public async Task ExclusiveLease_BlocksVersionProbeUntilCancellation()
         {
             using var temp = new TempDirectory();
-            var context = GitRepositoryContext.ForDiscovery(temp.Path, null);
+            var context = GitRepositoryContext.ForDiscovery(temp.Path, new RepositorySettings());
             using var lease = await context.AcquireExclusiveAsync(default);
             using var stop = new CancellationTokenSource();
 

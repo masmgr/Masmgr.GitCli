@@ -69,7 +69,7 @@ namespace GitWrapper.Tests.Execution
         {
             var location = RepositoryLocation.ForDestination(path, bare: false);
             var options = new GitRepositoryOptions { CommandExecutor = this, DefaultCredentials = credentials };
-            return new GitRepository(GitRepositoryContext.ForRepository(location, options));
+            return new GitRepository(GitRepositoryContext.ForRepository(location, new RepositorySettings(options)));
         }
 
         public RecordingGitCommandExecutor(int exitCode = 0, string stdout = "", string stderr = "")

@@ -12,6 +12,58 @@ namespace GitWrapper.Tests.Integration
     public class RepositoryDiscoveryTests
     {
         [Fact]
+        public async Task Reinitialize_KeepsTheOriginalExecutorWhenReopeningTheWorktree()
+        {
+            using var temp = new TempDirectory();
+            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var options = new GitRepositoryOptions();
+            var commands = 0;
+            options.CommandTracer = _ =>
+            {
+                commands++;
+                options.GitExecutablePath = Path.Combine(temp.Path, "missing-git");
+                options.CommandTracer = null;
+            };
+
+            var repo = await GitRepository.InitAsync(temp.Path, repositoryOptions: options);
+
+            Assert.Equal("Test User", await repo.Config.GetAsync("user.name"));
+            Assert.Equal(3, commands); // init, location discovery, config
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task OpenFrom_KeepsReadLimitsWhenOptionsChangeDuringDiscovery(bool batch)
+        {
+            using var temp = new TempDirectory();
+            var source = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            File.WriteAllBytes(Path.Combine(temp.Path, "file"), new byte[] { 1, 2 });
+            await source.StageAsync("file");
+            await source.CommitAsync("base");
+
+            var options = new GitRepositoryOptions { MaxBlobSizeBytes = batch ? 2 : 1, MaxBatchSizeBytes = 1 };
+            options.CommandTracer = _ =>
+            {
+                options.MaxBlobSizeBytes = null;
+                options.MaxBatchSizeBytes = null;
+                options.MaxConcurrentReads = 0;
+            };
+            var repo = await GitRepository.OpenFromAsync(temp.Path, options);
+            Assert.Null(options.MaxBlobSizeBytes);
+            Assert.Null(options.MaxBatchSizeBytes);
+
+            if (batch)
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => repo.Objects.ReadFilesBatchAsync("HEAD", new[] { "file" }));
+            }
+            else
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => repo.Objects.ReadFileBytesAsync("HEAD", "file"));
+            }
+        }
+
+        [Fact]
         public async Task BareDotGit_ReopeningNeverExposesTheParentAsAWorktree()
         {
             using var temp = new TempDirectory();

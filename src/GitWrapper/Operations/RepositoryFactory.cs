@@ -37,7 +37,8 @@ namespace GitWrapper.Operations
             args.Add(fullPath);
 
             var destination = RepositoryLocation.ForDestination(fullPath, initOptions.IsBare);
-            var context = GitRepositoryContext.ForRepository(destination, repositoryOptions);
+            var settings = new RepositorySettings(repositoryOptions);
+            var context = GitRepositoryContext.ForRepository(destination, settings);
             var reinitializing = File.Exists(Path.Combine(destination.GitDirectory, "HEAD"));
             var request = RepositoryCommand.Create(args);
             cancellationToken.ThrowIfCancellationRequested();
@@ -46,7 +47,7 @@ namespace GitWrapper.Operations
 
             // Reinitialization can preserve an existing core.worktree setting.
             return reinitializing
-                ? await RepositoryDiscovery.OpenExactAsync(fullPath, repositoryOptions, cancellationToken).ConfigureAwait(false)
+                ? await RepositoryDiscovery.OpenExactAsync(fullPath, settings, cancellationToken).ConfigureAwait(false)
                 : context;
         }
 
@@ -101,7 +102,8 @@ namespace GitWrapper.Operations
             args.Add(fullPath);
 
             var destination = RepositoryLocation.ForDestination(fullPath, cloneOptions.IsBare);
-            var context = GitRepositoryContext.ForRepository(destination, repositoryOptions);
+            var settings = new RepositorySettings(repositoryOptions);
+            var context = GitRepositoryContext.ForRepository(destination, settings);
             var credentials = cloneOptions.Credentials ?? context.DefaultCredentials;
 
             await context.ExecuteSetupAsync(

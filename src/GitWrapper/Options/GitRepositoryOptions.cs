@@ -6,6 +6,8 @@ namespace GitWrapper.Options
 {
     /// <summary>
     /// Configuration options for creating a <see cref="GitRepository"/> instance.
+    /// Each open, init or clone captures these settings before its first Git command.
+    /// Subsequent changes apply only to new operations that accept these options.
     /// </summary>
     public sealed class GitRepositoryOptions
     {

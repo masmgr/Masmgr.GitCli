@@ -25,12 +25,13 @@ namespace GitWrapper.Operations
                 throw new DirectoryNotFoundException($"Repository directory does not exist: '{fullPath}'.");
             }
 
-            return SyncRunner.Run(() => OpenExactAsync(fullPath, options, default));
+            var settings = new RepositorySettings(options);
+            return SyncRunner.Run(() => OpenExactAsync(fullPath, settings, default));
         }
 
         internal static async Task<GitRepositoryContext> OpenExactAsync(
-            string fullPath, GitRepositoryOptions? options, CancellationToken cancellationToken) =>
-            await OpenAsync(fullPath, options, exact: true, cancellationToken).ConfigureAwait(false)
+            string fullPath, RepositorySettings settings, CancellationToken cancellationToken) =>
+            await OpenAsync(fullPath, settings, exact: true, cancellationToken).ConfigureAwait(false)
                 ?? throw new RepositoryNotFoundException($"No Git repository at '{fullPath}'. Use OpenFrom to search parent directories.");
 
         internal static async Task<string?> DiscoverAsync(
@@ -62,7 +63,8 @@ namespace GitWrapper.Operations
         private static async Task<string?> FindGitDirectoryAsync(
             string fullPath, GitRepositoryOptions? repositoryOptions, CancellationToken cancellationToken)
         {
-            var output = await QueryAsync(fullPath, repositoryOptions, RevParseGitDirArgs, cancellationToken).ConfigureAwait(false);
+            var output = await QueryAsync(fullPath, new RepositorySettings(repositoryOptions), RevParseGitDirArgs,
+                cancellationToken).ConfigureAwait(false);
             if (output == null)
             {
                 return null;
@@ -73,10 +75,10 @@ namespace GitWrapper.Operations
             return RepositoryPaths.ResolveRelativePath(fullPath, gitDir);
         }
 
-        private static async Task<string?> QueryAsync(string fullPath, GitRepositoryOptions? repositoryOptions,
+        private static async Task<string?> QueryAsync(string fullPath, RepositorySettings settings,
             string[] arguments, CancellationToken cancellationToken)
         {
-            var context = GitRepositoryContext.ForDiscovery(fullPath, repositoryOptions);
+            var context = GitRepositoryContext.ForDiscovery(fullPath, settings);
             var result = await context.ExecuteSetupAsync(
                 RepositoryCommand.Create(arguments, fullPath, throwOnNonZeroExitCode: false),
                 RepositoryAccess.Read,
@@ -105,18 +107,19 @@ namespace GitWrapper.Operations
                 return null;
             }
 
-            return await OpenAsync(directory, repositoryOptions, exact: false, cancellationToken).ConfigureAwait(false);
+            var settings = new RepositorySettings(repositoryOptions);
+            return await OpenAsync(directory, settings, exact: false, cancellationToken).ConfigureAwait(false);
         }
 
         private static async Task<GitRepositoryContext?> OpenAsync(
-            string directory, GitRepositoryOptions? options, bool exact, CancellationToken cancellationToken)
+            string directory, RepositorySettings settings, bool exact, CancellationToken cancellationToken)
         {
             if (exact && !HasRepositoryMarker(directory))
             {
                 return null;
             }
 
-            var output = await QueryAsync(directory, options, LocationArgs, cancellationToken).ConfigureAwait(false);
+            var output = await QueryAsync(directory, settings, LocationArgs, cancellationToken).ConfigureAwait(false);
             if (output == null)
             {
                 return null;
@@ -131,7 +134,7 @@ namespace GitWrapper.Operations
             }
 
             var location = RepositoryLocation.FromDiscovery(directory, gitDir, parsed.IsBare, parsed.WorkTreePath);
-            return GitRepositoryContext.ForRepository(location, options);
+            return GitRepositoryContext.ForRepository(location, settings);
         }
 
         internal static async Task<bool> IsValidAsync(
