@@ -22,9 +22,9 @@ namespace GitWrapper.Operations
             int remaining = 0;
             foreach (var path in paths)
             {
-                var normalized = RepositoryPaths.NormalizeTreePath(path);
+                var normalized = RepositoryPaths.NormalizeTreePath(path, nameof(paths));
                 int cost = normalized.Length + 3; // Quotes and space.
-                if (cost > budget || normalized.Length == 0 || normalized.IndexOf('"') >= 0 ||
+                if (cost > budget || normalized.IndexOf('"') >= 0 ||
                     normalized.StartsWith("./", StringComparison.Ordinal) || normalized.StartsWith("../", StringComparison.Ordinal) ||
                     normalized.EndsWith("/", StringComparison.Ordinal))
                 {

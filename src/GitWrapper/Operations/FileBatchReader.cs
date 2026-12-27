@@ -69,7 +69,8 @@ namespace GitWrapper.Operations
             foreach (var path in filePaths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                Guard.FilePath(path, nameof(filePaths));
+                // Validate before taking a lease, but preserve the caller's spelling as the result key.
+                RepositoryPaths.NormalizeTreePath(path, nameof(filePaths));
                 if (!uniquePaths.Add(path))
                 {
                     continue;

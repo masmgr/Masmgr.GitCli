@@ -104,7 +104,7 @@ namespace GitWrapper.Operations
             if (subPath != null)
             {
                 args.Add("--");
-                args.Add(RepositoryPaths.NormalizeTreePath(Guard.FilePath(subPath, nameof(subPath))));
+                args.Add(RepositoryPaths.NormalizeTreePath(subPath, nameof(subPath)));
             }
 
             var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);

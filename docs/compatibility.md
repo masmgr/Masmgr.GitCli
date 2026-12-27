@@ -109,6 +109,11 @@ omit `ListTree`'s optional `subPath` or pass `null`. Literal paths can still
 start with a dash. `GitCommandRequest` keeps a read-only copy of its arguments.
 Raw command arguments can be empty but cannot be null or contain NUL.
 
+Tree listings, archive filters and single or batch file reads normalize
+backslashes to forward slashes and remove leading slashes. A path that becomes
+empty or whitespace-only, such as `/`, raises `ArgumentException` before Git
+runs. Batch results keep the caller's original path keys.
+
 Omit an optional revision or branch name, or pass `null`, to use its default.
 Empty and whitespace-only targets now raise `ArgumentException` before Git runs.
 For example, `Reset(ResetMode.Hard, " ")` can no longer discard changes by

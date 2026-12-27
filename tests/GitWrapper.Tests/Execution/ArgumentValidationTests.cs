@@ -84,6 +84,30 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Theory]
+        [InlineData("/")]
+        [InlineData("\\\\")]
+        [InlineData("/\\/\u3000")]
+        public async Task EmptyNormalizedTreePaths_AreRejectedBeforeGitOrDirectoryCreation(string path)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var objects = recorder.CreateRepository(temp.Path).Objects;
+            var paths = new[] { "file", path };
+            var directory = Path.Combine(temp.Path, "export");
+            var archive = Path.Combine(directory, "tree.zip");
+
+            await Assert.ThrowsAsync<ArgumentException>("subPath", () => objects.ListTreeAsync("HEAD", path));
+            await Assert.ThrowsAsync<ArgumentException>("filePath", () => objects.ReadFileTextAsync("HEAD", path));
+            await Assert.ThrowsAsync<ArgumentException>("filePath", () => objects.ReadFileBytesAsync("HEAD", path));
+            await Assert.ThrowsAsync<ArgumentException>("filePath", () => objects.CopyFileToStreamAsync("HEAD", path, Stream.Null));
+            await Assert.ThrowsAsync<ArgumentException>("filePaths", () => objects.ReadFilesBatchAsync("HEAD", paths));
+            await Assert.ThrowsAsync<ArgumentException>("PathSpec", () => objects.ExportArchiveAsync("HEAD", archive,
+                new ArchiveOptions { PathSpec = paths }));
+            Assert.False(Directory.Exists(directory));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Theory]
         [InlineData(null)]
         [InlineData("")]
         [InlineData(" ")]

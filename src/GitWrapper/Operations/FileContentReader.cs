@@ -76,7 +76,6 @@ namespace GitWrapper.Operations
         private static string ValidateFileSpec(string revisionSpec, string filePath)
         {
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
-            Guard.FilePath(filePath, nameof(filePath));
             return RepositoryPaths.BuildObjectSpec(revisionSpec, filePath);
         }
 

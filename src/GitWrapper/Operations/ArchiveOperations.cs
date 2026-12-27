@@ -59,7 +59,7 @@ namespace GitWrapper.Operations
                 args.Add("--");
                 foreach (var path in Guard.PathSpecs(options.PathSpec, nameof(options.PathSpec)))
                 {
-                    args.Add(Guard.FilePath(RepositoryPaths.NormalizeTreePath(path), nameof(options.PathSpec)));
+                    args.Add(RepositoryPaths.NormalizeTreePath(path, nameof(options.PathSpec)));
                 }
             }
 
