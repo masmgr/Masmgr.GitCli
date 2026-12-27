@@ -8,32 +8,72 @@ using GitWrapper.Parsers;
 
 namespace GitWrapper.Operations
 {
+    internal enum HeadState
+    {
+        Attached,
+        Detached,
+        Unborn
+    }
+
     internal static class RevisionResolver
     {
+        private const string LocalBranchPrefix = "refs/heads/";
         internal static readonly string[] SymbolicHead = { "symbolic-ref", "-q", "HEAD" };
 
-        internal static async Task<string?> GetCurrentBranchNameAsync(GitRepositoryContext context, CancellationToken token)
-        {
-            var result = await context.QueryAsync(SymbolicHead, throwOnNonZeroExitCode: false,
-                cancellationToken: token).ConfigureAwait(false);
-            return ReadBranchName(result);
-        }
+        private static Task<GitCommandResult> QuerySymbolicHeadAsync(GitRepositoryContext context, CancellationToken token) =>
+            context.QueryAsync(SymbolicHead, throwOnNonZeroExitCode: false, cancellationToken: token);
+
+        internal static async Task<string?> GetCurrentBranchNameAsync(GitRepositoryContext context, CancellationToken token) =>
+            ReadBranchName(await QuerySymbolicHeadAsync(context, token).ConfigureAwait(false));
 
         internal static string? ReadBranchName(GitCommandResult result)
         {
-            if (result.IsQuietMiss)
+            var target = ReadSymbolicHead(result);
+            return target != null && target.StartsWith(LocalBranchPrefix, StringComparison.Ordinal)
+                ? target.Substring(LocalBranchPrefix.Length) : null;
+        }
+
+        internal static async Task<bool> IsHeadDetachedAsync(GitRepositoryContext context, CancellationToken token)
+        {
+            var result = await QuerySymbolicHeadAsync(context, token).ConfigureAwait(false);
+            return ReadSymbolicHead(result) == null;
+        }
+
+        // A successful metadata query omits the name only for an ambiguous HEAD.
+        internal static async Task<HeadState> ResolveHeadStateAsync(GitRepositoryContext context, string? reference, CancellationToken token)
+        {
+            if (reference == null)
+            {
+                return await IsHeadDetachedAsync(context, token).ConfigureAwait(false)
+                    ? HeadState.Detached : HeadState.Attached;
+            }
+            if (reference == "HEAD")
+            {
+                return HeadState.Detached;
+            }
+
+            // Before the first commit Git may resolve HEAD to a tag of the same name.
+            if (!reference.StartsWith(LocalBranchPrefix, StringComparison.Ordinal) &&
+                await IsUnbornHeadAsync(context, token).ConfigureAwait(false))
+            {
+                return HeadState.Unborn;
+            }
+            return HeadState.Attached;
+        }
+
+        private static string? ReadSymbolicHead(GitCommandResult result)
+        {
+            if (result.IsQuietMiss && result.StandardOutput.Length == 0)
             {
                 return null;
             }
-
             if (!result.IsSuccess)
             {
                 throw GitRepositoryContext.CreateClassifiedException(result, SymbolicHead);
             }
 
-            const string prefix = "refs/heads/";
-            var name = result.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators);
-            return name.StartsWith(prefix, StringComparison.Ordinal) ? name.Substring(prefix.Length) : null;
+            return RepositoryInfoParser.ParseSymbolicHead(result.StandardOutput)
+                ?? throw new InvalidDataException("Git returned an invalid symbolic HEAD.");
         }
 
         internal static async Task<ObjectId?> ResolveCommitAsync(
@@ -60,15 +100,9 @@ namespace GitWrapper.Operations
         // Only a symbolic HEAD pointing to an absent local branch is unborn.
         internal static async Task<bool> IsUnbornHeadAsync(GitRepositoryContext context, CancellationToken token)
         {
-            var symbolic = await context.QueryAsync(SymbolicHead, throwOnNonZeroExitCode: false,
-                cancellationToken: token).ConfigureAwait(false);
-            if (!symbolic.IsSuccess)
-            {
-                throw GitRepositoryContext.CreateClassifiedException(symbolic, SymbolicHead);
-            }
-
-            var branch = symbolic.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators);
-            if (!branch.StartsWith("refs/heads/", StringComparison.Ordinal))
+            var symbolic = await QuerySymbolicHeadAsync(context, token).ConfigureAwait(false);
+            var branch = ReadSymbolicHead(symbolic);
+            if (branch == null || !branch.StartsWith(LocalBranchPrefix, StringComparison.Ordinal))
             {
                 return false;
             }

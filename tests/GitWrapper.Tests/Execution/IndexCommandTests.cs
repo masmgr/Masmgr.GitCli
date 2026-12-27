@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
 using GitWrapper.Options;
@@ -22,6 +23,23 @@ namespace GitWrapper.Tests.Execution
                 r => Assert.Equal(new[] { "symbolic-ref", "-q", "HEAD" }, r.Arguments),
                 r => Assert.Equal(new[] { "show-ref", "--verify", "--quiet", "refs/heads/main" }, r.Arguments),
                 r => Assert.Equal(new[] { "--literal-pathspecs", "rm", "--cached", "-r", "--", "file" }, r.Arguments));
+        }
+
+        [Theory]
+        [InlineData("refs/heads/\n")]
+        [InlineData("refs/heads/topic\nextra\n")]
+        public async Task Unstage_RejectsMalformedSymbolicHeadBeforeIndexChanges(string output)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(1, "", "", TimeSpan.Zero);
+            recorder.CommandResults["symbolic-ref"] = new GitCommandResult(0, output, "", TimeSpan.Zero);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => recorder.CreateRepository(temp.Path).UnstageAsync("file"));
+
+            Assert.Collection(recorder.Requests,
+                r => Assert.Equal("rev-parse", r.Arguments[0]),
+                r => Assert.Equal("symbolic-ref", r.Arguments[0]));
         }
 
         [Fact]

@@ -5,7 +5,7 @@ To reduce total work, start with the amount of data the caller needs.
 
 | Task | Preferred API | Cost to consider |
 | --- | --- | --- |
-| Refresh a worktree view | `GetSnapshotAsync` | Four commands for a normal committed worktree. Each refresh reads current data. |
+| Refresh a worktree view | `GetSnapshotAsync` | Four commands for a normal committed worktree. An ambiguous HEAD can require an additional symbolic-ref query. |
 | Show only branch name | `GetCurrentBranchNameAsync` | One symbolic-ref query. Detached HEAD returns null. |
 | Inspect a list of changes | `RetrieveStatusAsync` | One status call, plus a symbolic-ref query only when Git reports `(detached)`. Disable ignored entries if they are unnecessary. Inspecting clean paths individually may take two commands per file. |
 | List recent subjects | `QuerySummariesAsync(new LogOptions { MaxCount = 50 })` | Limits work in Git and skips full bodies. Use `StreamAsync` to consume large histories incrementally. |

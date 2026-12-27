@@ -25,7 +25,7 @@ namespace GitWrapper.Operations
             }
             else
             {
-                status = await statusQuery.ReadAsync(lease, info.IsHeadDetached, cancellationToken).ConfigureAwait(false);
+                status = await statusQuery.ReadAsync(lease, info, cancellationToken).ConfigureAwait(false);
                 head = RepositoryInfoReader.CreateHead(status.BranchName, status.HeadCommitId, status);
             }
 

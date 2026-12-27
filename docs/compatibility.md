@@ -176,6 +176,16 @@ failures from other Git errors.
 `Worktrees.List()` reports a null `HeadId` before the first commit, including
 when Git prints an all-zero SHA-1 or SHA-256 ID.
 
+When a ref such as `refs/tags/HEAD` makes the name `HEAD` ambiguous,
+`GetInfo` and `GetSnapshot` use the repository's symbolic HEAD to identify
+the current branch or a detached HEAD. A snapshot of an unborn branch
+keeps its tip ID null even if Git reports the tag's ID.
+
+In the unusual case of an unborn branch and a tag named `HEAD`,
+`ResolveId("HEAD")` and standalone `RetrieveStatus()` can report the tag's
+ID because Git resolves the revision to that tag. Use `GetHead()` or
+`GetSnapshot()` to check the actual branch tip in this case.
+
 `GetSnapshot` and `RetrieveStatus` distinguish a branch named `(detached)` from
 a detached HEAD. The standalone porcelain parser has no repository context
 and continues to interpret that marker as a detached HEAD.
@@ -205,7 +215,9 @@ both terminate a line.
 
 ### Handling missing commits and failures
 
-`repo.Commits.Lookup(revision)` and `repo.Commits.ResolveId(revision)` return `null` for a missing commit, including an unborn HEAD.
+`repo.Commits.Lookup(revision)` and `repo.Commits.ResolveId(revision)` return
+`null` when Git cannot resolve the commit, including an unborn HEAD with no
+other ref of that name.
 Lookup resolves one commit ID before reading its details. Use `ResolveId` alone if
 you only need the ID, or a history query to load many commits at once.
 Git command failures such as running outside a repository now propagate as `GitException` subclasses.

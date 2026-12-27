@@ -5,9 +5,8 @@ namespace GitWrapper.Parsers
 {
     internal static class RepositoryInfoParser
     {
-        // --symbolic-full-name --verify --quiet HEAD omits the third line on an unborn branch.
-        // The caller confirms that state before accepting a two-line response.
-        internal static (string GitDirectory, bool IsBare, bool IsHeadDetached)? Parse(string output, bool isHeadUnborn)
+        // The caller checks the exit code and diagnostic before accepting a missing HEAD line.
+        internal static (string GitDirectory, bool IsBare, string? HeadReference)? Parse(string output, bool headOmitted)
         {
             using var lines = new StringReader(output);
             var header = RepositoryLocationParser.ReadHeader(lines);
@@ -17,16 +16,25 @@ namespace GitWrapper.Parsers
                 return null;
             }
 
-            if (isHeadUnborn ? head != null : !IsHeadReference(head))
+            if (headOmitted ? head != null : !IsHeadReference(head))
             {
                 return null;
             }
 
-            return (header.Value.GitDirectory, header.Value.IsBare, head == "HEAD");
+            return (header.Value.GitDirectory, header.Value.IsBare, head);
         }
 
-        private static bool IsHeadReference(string? head) =>
-            head == "HEAD" || (head != null && head.StartsWith("refs/", StringComparison.Ordinal) &&
-                head.Length > "refs/".Length && head.IndexOf('\0') < 0);
+        internal static string? ParseSymbolicHead(string output)
+        {
+            using var lines = new StringReader(output);
+            var target = lines.ReadLine();
+            return IsFullReference(target) && lines.ReadLine() == null ? target : null;
+        }
+
+        private static bool IsHeadReference(string? name) => name == "HEAD" || IsFullReference(name);
+
+        private static bool IsFullReference(string? name) =>
+            name != null && name.StartsWith("refs/", StringComparison.Ordinal) &&
+            !name.EndsWith("/", StringComparison.Ordinal) && name.IndexOf('\0') < 0;
     }
 }

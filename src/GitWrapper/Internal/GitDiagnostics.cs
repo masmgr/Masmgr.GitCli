@@ -13,6 +13,9 @@ namespace GitWrapper.Internal
             stderr.StartsWith("fatal: not a git repository (or any of the parent directories)", StringComparison.Ordinal) ||
             stderr.StartsWith("fatal: not a git repository (or any parent up to mount point ", StringComparison.Ordinal);
 
+        internal static bool IsAmbiguousHead(string stderr) =>
+            stderr.TrimEnd(ParserPrimitives.LineSeparators) == "error: refname 'HEAD' is ambiguous";
+
         internal static bool IsUnbornBranch(string stderr)
         {
             var message = stderr.TrimEnd(ParserPrimitives.LineSeparators);

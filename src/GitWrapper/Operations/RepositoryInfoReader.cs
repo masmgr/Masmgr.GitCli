@@ -36,12 +36,16 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(infoRes, HeadInfoArgs);
             }
 
-            var isHeadUnborn = !infoRes.IsSuccess;
-            var parsed = RepositoryInfoParser.Parse(infoRes.StandardOutput, isHeadUnborn)
+            // Git can exit successfully without a symbolic name when another ref is named HEAD.
+            var headOmitted = !infoRes.IsSuccess || GitDiagnostics.IsAmbiguousHead(infoRes.StandardError);
+            var parsed = RepositoryInfoParser.Parse(infoRes.StandardOutput, headOmitted)
                 ?? throw new InvalidDataException("Git returned invalid repository information.");
             var gitDir = RepositoryPaths.ResolveRelativePath(context.WorkingDirectory, parsed.GitDirectory);
+            var state = infoRes.IsSuccess
+                ? await RevisionResolver.ResolveHeadStateAsync(context, parsed.HeadReference, cancellationToken).ConfigureAwait(false)
+                : HeadState.Unborn;
             var workDir = parsed.IsBare ? null : await ReadWorkTreeAsync(context, cancellationToken).ConfigureAwait(false);
-            return new RepositoryInformation(gitDir, workDir, parsed.IsBare, parsed.IsHeadDetached, isHeadUnborn);
+            return new RepositoryInformation(gitDir, workDir, parsed.IsBare, state == HeadState.Detached, state == HeadState.Unborn);
         }
 
         private static async Task<string> ReadWorkTreeAsync(GitRepositoryContext context, CancellationToken token)

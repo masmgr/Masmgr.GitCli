@@ -8,6 +8,53 @@ namespace GitWrapper.Tests.Integration
 {
     public class HeadAndSnapshotTests
     {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task AmbiguousHeadTag_PreservesTheRealHeadAcrossQueries(bool detached)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var empty = new CommitOptions { AllowEmptyCommit = true };
+            var tagged = await repo.CommitAsync("tagged", options: empty);
+            var current = await repo.CommitAsync("current", options: empty);
+            if (detached)
+            {
+                await repo.CheckoutAsync(current.Sha);
+            }
+            await repo.ExecuteRawAsync(new[] { "update-ref", "refs/tags/HEAD", tagged.Sha });
+
+            var info = await repo.GetInfoAsync();
+            var snapshot = await repo.GetSnapshotAsync();
+            Assert.Equal(detached, info.IsHeadDetached);
+            Assert.False(info.IsHeadUnborn);
+            Assert.Equal(detached, snapshot.Info.IsHeadDetached);
+            Assert.False(snapshot.Info.IsHeadUnborn);
+            Assert.Equal(detached ? "HEAD" : "refs/heads/main", snapshot.Head!.CanonicalName);
+            Assert.Equal(current.Id, snapshot.Head.TipId);
+            Assert.Equal(current.Id, (await repo.GetHeadAsync())!.TipId);
+            Assert.Equal(current.Id, await repo.Commits.ResolveIdAsync("HEAD"));
+        }
+
+        [Fact]
+        public async Task UnbornBranch_WithHeadTagHasNoSnapshotTip()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var tagged = await repo.CommitAsync("tagged", options: new CommitOptions { AllowEmptyCommit = true });
+            await repo.ExecuteRawAsync(new[] { "update-ref", "refs/tags/HEAD", tagged.Sha });
+            await repo.ExecuteRawAsync(new[] { "symbolic-ref", "HEAD", "refs/heads/empty" });
+
+            var snapshot = await repo.GetSnapshotAsync();
+
+            Assert.True(snapshot.Info.IsHeadUnborn);
+            Assert.False(snapshot.Info.IsHeadDetached);
+            Assert.Equal("refs/heads/empty", snapshot.Head!.CanonicalName);
+            Assert.Null(snapshot.Head.TipId);
+            Assert.Null(snapshot.Status!.HeadCommitId);
+            Assert.Null((await repo.GetHeadAsync())!.TipId);
+        }
+
         [Fact]
         public async Task BranchNames_DifferingByUnicodeSpaceKeepTheirOwnTips()
         {

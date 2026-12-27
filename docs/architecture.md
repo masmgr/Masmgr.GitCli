@@ -78,7 +78,7 @@ coordinates readers and writers. It does not parse Git command lines.
   destination before its Git directory exists.
   The standalone `GitEnvironment` probe has no repository to lock.
 
-For example, `GetSnapshotAsync` on a committed worktree reads metadata, the
+For example, `GetSnapshotAsync` on a typical committed worktree reads metadata, the
 worktree root, status and configured identity in four commands under one read
 lease. A queued GitWrapper writer waits until the refresh finishes. A bare
 repository reads HEAD separately and skips status. Other Git clients and direct
@@ -122,8 +122,14 @@ qualified. On Windows, directory comparison, recognition of the `.git` marker
 and lock identity all ignore case.
 
 `RepositoryInfoParser` expects a full ref or `HEAD` on the third line.
-Only a confirmed unborn branch can omit it. Invalid metadata raises
-`InvalidDataException` before a snapshot can use it.
+An unborn branch can omit the line after `symbolic-ref` and `show-ref` confirm
+that its local ref is absent. A successful query can also omit it if Git
+reports an ambiguous `HEAD`. Only that diagnostic allows a successful
+two-line response. `RevisionResolver` then checks `symbolic-ref -q HEAD`
+under the same lease. If Git instead reports a non-local ref such as
+`refs/tags/HEAD`, the resolver checks for an unborn branch before trusting it.
+A snapshot ignores the tag's object ID in the status header when the branch
+is unborn. Malformed metadata raises `InvalidDataException`.
 
 Once the repository is open, `GitRepositoryContext.CreateRequest` uses the same
 [RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs) for

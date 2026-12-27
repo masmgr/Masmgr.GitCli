@@ -59,14 +59,19 @@ namespace GitWrapper.Operations
             lease.Context.QueryAsync(args, environmentVariables: EnvironmentVariables, cancellationToken: cancellationToken);
 
         internal async Task<RepositoryStatus> ReadAsync(
-            GitRepositoryContext.Lease lease, bool? isHeadDetached, CancellationToken cancellationToken)
+            GitRepositoryContext.Lease lease, RepositoryInformation? info, CancellationToken cancellationToken)
         {
             var result = await ExecuteAsync(lease, _args, cancellationToken).ConfigureAwait(false);
             var parsed = StatusPorcelainV2Parser.ParseRecords(result.StandardOutput, _includeUntracked);
+            // A same-named tag can supply a misleading branch.oid for an unborn branch.
+            if (info?.IsHeadUnborn == true)
+            {
+                parsed.HeadCommitId = null;
+            }
+            var isHeadDetached = info?.IsHeadDetached;
             if (parsed.HasDetachedMarker && isHeadDetached == null)
             {
-                var branch = await RevisionResolver.GetCurrentBranchNameAsync(lease.Context, cancellationToken).ConfigureAwait(false);
-                isHeadDetached = branch == null;
+                isHeadDetached = await RevisionResolver.IsHeadDetachedAsync(lease.Context, cancellationToken).ConfigureAwait(false);
             }
 
             return parsed.ToStatus(isHeadDetached);

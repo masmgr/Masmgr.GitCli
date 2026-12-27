@@ -38,18 +38,19 @@ namespace GitWrapper.Tests.Parsers
         }
 
         [Theory]
-        [InlineData(".git\nfalse\nrefs/heads/main\n", false, false, false)]
-        [InlineData(".git\r\nfalse\r\nHEAD\r\n", false, false, true)]
-        [InlineData(".git\ntrue\nrefs/heads/main", false, true, false)]
-        [InlineData(".git\ntrue\n", true, true, false)]
-        [InlineData(".git\nfalse\n", true, false, false)]
-        public void RepositoryInfo_ParsesHeadState(string output, bool unborn, bool bare, bool detached)
+        [InlineData(".git\nfalse\nrefs/heads/main\n", false, "refs/heads/main")]
+        [InlineData(".git\r\nfalse\r\nHEAD\r\n", false, "HEAD")]
+        [InlineData(".git\ntrue\nrefs/heads/main", true, "refs/heads/main")]
+        [InlineData(".git\ntrue\nrefs/tags/HEAD", true, "refs/tags/HEAD")]
+        [InlineData(".git\ntrue\n", true, null)]
+        [InlineData(".git\nfalse\n", false, null)]
+        public void RepositoryInfo_PreservesHeadReference(string output, bool bare, string? expectedReference)
         {
-            var info = RepositoryInfoParser.Parse(output, unborn);
+            var info = RepositoryInfoParser.Parse(output, headOmitted: expectedReference == null);
             Assert.True(info.HasValue);
             Assert.Equal(".git", info.Value.GitDirectory);
             Assert.Equal(bare, info.Value.IsBare);
-            Assert.Equal(detached, info.Value.IsHeadDetached);
+            Assert.Equal(expectedReference, info.Value.HeadReference);
         }
 
         [Theory]
@@ -61,9 +62,22 @@ namespace GitWrapper.Tests.Parsers
         [InlineData(".git\nfalse\nnot-a-ref\n", false)]
         [InlineData(".git\nfalse\nHEAD\n", true)]
         [InlineData(".git\nfalse\nHEAD\nextra\n", false)]
-        public void RepositoryInfo_RejectsInvalidOrUnexpectedFields(string output, bool unborn)
+        public void RepositoryInfo_RejectsInvalidOrUnexpectedFields(string output, bool headOmitted)
         {
-            Assert.Null(RepositoryInfoParser.Parse(output, unborn));
+            Assert.Null(RepositoryInfoParser.Parse(output, headOmitted));
+        }
+
+        [Theory]
+        [InlineData("refs/heads/main\u3000\r\n", "refs/heads/main\u3000")]
+        [InlineData("refs/heads/topic", "refs/heads/topic")]
+        [InlineData("refs/heads/\n", null)]
+        [InlineData("HEAD\n", null)]
+        [InlineData("refs/heads/main\0\n", null)]
+        [InlineData("refs/heads/main\nextra\n", null)]
+        [InlineData("", null)]
+        public void SymbolicHead_RequiresOneFullReference(string output, string? expected)
+        {
+            Assert.Equal(expected, RepositoryInfoParser.ParseSymbolicHead(output));
         }
 
         [Theory]
