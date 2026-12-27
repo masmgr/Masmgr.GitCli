@@ -83,6 +83,7 @@ and differences such as commit ordering for tied timestamps.
 | Inspect a remote, authenticate or publish a branch | [Authentication](docs/authentication.md) · [RemoteInspector](samples/RemoteInspector/Program.cs) |
 | Compare releases, batch reads and measure costs | [Performance](docs/performance.md) · [ReleaseReport](samples/ReleaseReport/Program.cs) |
 | Coordinate concurrent reads and writes | [Repository concurrency](docs/performance.md#repository-concurrency) |
+| Trace a command through the library or add an operation | [Architecture](docs/architecture.md) |
 | Diagnose Git errors and deployment issues | [Troubleshooting](docs/troubleshooting.md) |
 | Build, test and review breaking changes | [Versioning and release policy](docs/versioning.md) |
 

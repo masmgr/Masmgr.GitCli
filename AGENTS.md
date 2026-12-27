@@ -12,6 +12,8 @@ Guidelines for AI coding agents and contributors working on **GitWrapper**.
 
 ## Repository Structure
 
+See [Architecture](docs/architecture.md) for command flow, access modes, and executor boundaries.
+
 ```text
 src/GitWrapper/
   Credentials/   # UsernamePasswordCredentials (GIT_ASKPASS), SshKeyCredentials (GIT_SSH_COMMAND)
@@ -41,6 +43,7 @@ tests/GitWrapper.Tests/
 - Provide both `*Async(..., CancellationToken cancellationToken = default)` and a synchronous counterpart routed through `SyncRunner.Run(...)` to prevent deadlocks under `.NET Framework 4.8` UI `SynchronizationContext`.
 
 ### 2. Git CLI Invocation & Security
+- Route repository commands through `GitRepositoryContext`. Use `QueryAsync` for known reads and `RunExclusiveAsync` for mutations, raw commands, and uncertain effects. For compound operations, use `AcquireReadAsync` or `AcquireExclusiveAsync` and pass `lease.Context` to each step.
 - Rely on `CliWrapGitCommandExecutor` defaults (`core.quotepath=false`, `i18n.logOutputEncoding=utf-8`, `color.ui=false`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`).
 - Prefer machine-readable plumbing flags (`--porcelain=v2`, `-z`, `for-each-ref`, `--list --null`, `cat-file --batch`, `blame --line-porcelain`, `worktree list --porcelain`).
 - For raw binary file retrieval, use `IGitCommandExecutor.ExecuteBinaryAsync` (never decode binary payloads through UTF-8 strings).
