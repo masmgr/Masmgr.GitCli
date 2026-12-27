@@ -80,7 +80,7 @@ namespace GitWrapper.Operations
         {
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
             Guard.NotNullOrWhiteSpace(filePath, nameof(filePath), "File path cannot be empty.");
-            return BuildObjectSpec(revisionSpec, filePath);
+            return RepositoryPaths.BuildObjectSpec(revisionSpec, filePath);
         }
 
         internal async Task<bool> CopyFileToStreamAsync(
@@ -155,16 +155,6 @@ namespace GitWrapper.Operations
             }
             return text.ToString();
 #endif
-        }
-
-        internal static string BuildObjectSpec(string revisionSpec, string filePath)
-        {
-            return revisionSpec + ":" + NormalizeGitPath(filePath);
-        }
-
-        internal static string NormalizeGitPath(string path)
-        {
-            return path.Replace('\\', '/').TrimStart('/');
         }
 
         private static bool IsMissingObjectError(string stderr)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+using GitWrapper.Options;
 using Xunit;
 
 namespace GitWrapper.Tests.Execution
@@ -83,6 +84,26 @@ namespace GitWrapper.Tests.Execution
             await Assert.ThrowsAsync<InvalidDataException>(() => repo.Objects.ReadBlobsBatchAsync(new[] { id, id }));
             Assert.Equal(new[] { "cat-file", "--batch", "--buffer" }, Assert.Single(recorder.Requests).Arguments);
             Assert.Equal(id.Sha + "\n", recorder.Requests[0].StandardInput);
+        }
+
+        [Fact]
+        public async Task ExportArchive_ForwardsFormatPrefixAndNormalizedPaths()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            var output = Path.Combine(temp.Path, "release", "source.tar");
+
+            await repo.Objects.ExportArchiveAsync("v1", output, new ArchiveOptions
+            {
+                Format = ArchiveFormat.Tar,
+                Prefix = "project/",
+                PathSpec = new[] { @"src\file name", "--help" }
+            });
+
+            Assert.True(Directory.Exists(Path.GetDirectoryName(output)));
+            Assert.Equal(new[] { "archive", "--format=tar", "--output=" + output, "--prefix=project/",
+                "v1", "--", "src/file name", "--help" }, Assert.Single(recorder.Requests).Arguments);
         }
     }
 }

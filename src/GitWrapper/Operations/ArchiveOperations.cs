@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using GitWrapper.Internal;
+using GitWrapper.Options;
+
+namespace GitWrapper.Operations
+{
+    internal static class ArchiveOperations
+    {
+        internal static Task ExportAsync(GitRepositoryContext context, string revisionSpec, string outputFilePath,
+            ArchiveOptions? options, CancellationToken cancellationToken)
+        {
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.NotNullOrWhiteSpace(outputFilePath, nameof(outputFilePath), "Output file path cannot be empty.");
+
+            var fullOutputPath = Path.GetFullPath(outputFilePath);
+            var parentDir = Path.GetDirectoryName(fullOutputPath);
+            if (!string.IsNullOrEmpty(parentDir))
+            {
+                Directory.CreateDirectory(parentDir);
+            }
+
+            options ??= new ArchiveOptions();
+            var formatStr = options.Format == ArchiveFormat.Tar ? "tar" : "zip";
+            var args = new List<string>
+            {
+                "archive",
+                "--format=" + formatStr,
+                "--output=" + fullOutputPath
+            };
+
+            if (!string.IsNullOrWhiteSpace(options.Prefix))
+            {
+                args.Add("--prefix=" + options.Prefix);
+            }
+
+            args.Add(revisionSpec);
+
+            if (options.PathSpec != null && options.PathSpec.Count > 0)
+            {
+                args.Add("--");
+                foreach (var path in options.PathSpec)
+                {
+                    args.Add(RepositoryPaths.NormalizeTreePath(path));
+                }
+            }
+
+            return context.QueryAsync(args, cancellationToken: cancellationToken);
+        }
+    }
+}

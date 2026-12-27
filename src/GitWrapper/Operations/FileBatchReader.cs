@@ -13,9 +13,6 @@ namespace GitWrapper.Operations
     internal static class FileBatchReader
     {
         private const int EstimatedCharactersPerSpec = 64;
-        // Amortize the extra Git process and leave room for quoting and Git's global options.
-        private const int TreeQueryThreshold = 256;
-        private const int TreeArgumentBudget = 24000;
 
         internal static async Task<IReadOnlyDictionary<string, byte[]?>> ReadAsync(
             GitRepositoryContext context,
@@ -56,19 +53,16 @@ namespace GitWrapper.Operations
                 return results;
             }
 
-            if (batch.Count >= TreeQueryThreshold && revisionSpec.IndexOf(':') < 0)
+            if (await TryReadTreeAsync(lease.Context, revisionSpec, batch, results, budget, cancellationToken).ConfigureAwait(false))
             {
-                if (await TryReadTreeAsync(lease.Context, revisionSpec, batch, results, budget, cancellationToken).ConfigureAwait(false))
-                {
-                    return results;
-                }
+                return results;
             }
 
             var specs = new List<string>(batch.Count);
             var stdinBuilder = new StringBuilder(batch.Count * EstimatedCharactersPerSpec);
             foreach (var path in batch)
             {
-                var spec = FileContentReader.BuildObjectSpec(revisionSpec, path);
+                var spec = RepositoryPaths.BuildObjectSpec(revisionSpec, path);
                 specs.Add(spec);
                 stdinBuilder.Append(spec).Append('\n');
             }
@@ -106,36 +100,10 @@ namespace GitWrapper.Operations
             return (batch, individual);
         }
 
-        private static List<List<string>>? BuildTreeQueries(string revision, List<string> paths)
-        {
-            var queries = new List<List<string>>();
-            int budget = TreeArgumentBudget - revision.Length * 2;
-            int remaining = 0;
-            foreach (var path in paths)
-            {
-                var normalized = FileContentReader.NormalizeGitPath(path);
-                int cost = normalized.Length + 3; // Quotes and space.
-                if (cost > budget || normalized.Length == 0 || normalized.IndexOf('"') >= 0 ||
-                    normalized.StartsWith("./", StringComparison.Ordinal) || normalized.StartsWith("../", StringComparison.Ordinal) ||
-                    normalized.EndsWith("/", StringComparison.Ordinal))
-                {
-                    return null;
-                }
-                if (remaining < cost)
-                {
-                    queries.Add(new List<string>());
-                    remaining = budget;
-                }
-                queries[queries.Count - 1].Add(normalized);
-                remaining -= cost;
-            }
-            return queries;
-        }
-
         private static async Task<bool> TryReadTreeAsync(GitRepositoryContext context, string revision, List<string> paths,
             Dictionary<string, byte[]?> results, BlobReadBudget budget, CancellationToken token)
         {
-            var queries = BuildTreeQueries(revision, paths);
+            var queries = TreeQueryPlanner.Plan(revision, paths);
             if (queries == null)
             {
                 return false;

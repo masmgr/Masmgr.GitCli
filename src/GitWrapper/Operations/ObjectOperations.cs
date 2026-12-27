@@ -100,7 +100,7 @@ namespace GitWrapper.Operations
             if (!string.IsNullOrWhiteSpace(subPath))
             {
                 args.Add("--");
-                args.Add(FileContentReader.NormalizeGitPath(subPath!));
+                args.Add(RepositoryPaths.NormalizeTreePath(subPath!));
             }
 
             var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -124,45 +124,8 @@ namespace GitWrapper.Operations
             string revisionSpec,
             string outputFilePath,
             ArchiveOptions? options = null,
-            CancellationToken cancellationToken = default)
-        {
-            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
-            Guard.NotNullOrWhiteSpace(outputFilePath, nameof(outputFilePath), "Output file path cannot be empty.");
-
-            var fullOutputPath = Path.GetFullPath(outputFilePath);
-            var parentDir = Path.GetDirectoryName(fullOutputPath);
-            if (!string.IsNullOrEmpty(parentDir))
-            {
-                Directory.CreateDirectory(parentDir);
-            }
-
-            options ??= new ArchiveOptions();
-            var formatStr = options.Format == ArchiveFormat.Tar ? "tar" : "zip";
-            var args = new List<string>
-            {
-                "archive",
-                "--format=" + formatStr,
-                "--output=" + fullOutputPath
-            };
-
-            if (!string.IsNullOrWhiteSpace(options.Prefix))
-            {
-                args.Add("--prefix=" + options.Prefix);
-            }
-
-            args.Add(revisionSpec);
-
-            if (options.PathSpec != null && options.PathSpec.Count > 0)
-            {
-                args.Add("--");
-                foreach (var path in options.PathSpec)
-                {
-                    args.Add(FileContentReader.NormalizeGitPath(path));
-                }
-            }
-
-            return _context.QueryAsync(args, cancellationToken: cancellationToken);
-        }
+            CancellationToken cancellationToken = default) =>
+            ArchiveOperations.ExportAsync(_context, revisionSpec, outputFilePath, options, cancellationToken);
 
         /// <summary>Synchronous wrapper for <see cref="ExportArchiveAsync"/>.</summary>
         public void ExportArchive(string revisionSpec, string outputFilePath, ArchiveOptions? options = null) =>

@@ -6,6 +6,12 @@ namespace GitWrapper.Internal
 {
     internal static class RepositoryPaths
     {
+        // Paths inside Git trees always use forward slashes, independent of the host OS.
+        internal static string NormalizeTreePath(string path) => path.Replace('\\', '/').TrimStart('/');
+
+        internal static string BuildObjectSpec(string revision, string path) =>
+            revision + ":" + NormalizeTreePath(path);
+
         internal static string ResolveRelativePath(string baseDir, string path) =>
             Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(baseDir, path));
 
