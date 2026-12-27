@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -7,10 +8,11 @@ using System.Threading.Tasks;
 using GitWrapper.Models;
 using GitWrapper.Options;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace GitWrapper.Tests.Integration
 {
-    public class BlobStreamingTests
+    public class BlobStreamingTests(ITestOutputHelper output)
     {
         [Fact]
         public async Task ProcessBlobs_DrainsPartialReadsAndDisposesEachStream()
@@ -102,23 +104,79 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
+        public async Task ProcessBlobs_CallerCancellationReachesAPendingCallback()
+        {
+            using var temp = new TempDirectory();
+            var (repo, _, last) = await CreateBlobsAsync(temp.Path);
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                RunPendingCallbackAsync(repo, last, cancelOnStart: true));
+        }
+
+        [Fact]
         public async Task ProcessBlobs_TimesOutWhileWaitingForTheCallback()
         {
             using var temp = new TempDirectory();
             var (_, _, last) = await CreateBlobsAsync(temp.Path);
-
             var timed = new GitRepository(temp.Path, new GitRepositoryOptions { DefaultTimeout = TimeSpan.FromSeconds(3) });
-            Task? pending = null;
-            await Assert.ThrowsAsync<TimeoutException>(() => timed.Objects.ProcessBlobsAsync(new[] { last },
-                (_, _, token) =>
-                {
-                    token.ThrowIfCancellationRequested();
-                    pending = Task.Delay(TimeSpan.FromSeconds(15), token);
-                    return pending;
-                }));
 
-            Assert.NotNull(pending);
-            Assert.True(pending.IsCanceled, "The timeout did not cancel the callback's pending work.");
+            await Assert.ThrowsAsync<TimeoutException>(() =>
+                RunPendingCallbackAsync(timed, last, cancelOnStart: false));
+        }
+
+        private async Task RunPendingCallbackAsync(GitRepository repo, ObjectId id, bool cancelOnStart)
+        {
+            using var caller = new CancellationTokenSource();
+            using var watchdog = new CancellationTokenSource();
+            var deadline = Task.Delay(TimeSpan.FromSeconds(30), watchdog.Token);
+            var elapsed = Stopwatch.StartNew();
+            var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            async Task WaitForCancellationAsync(CancellationToken token)
+            {
+                output.WriteLine($"Callback entered at {elapsed.Elapsed}.");
+                token.ThrowIfCancellationRequested();
+                using var registration = token.Register(() =>
+                {
+                    output.WriteLine($"Callback token canceled at {elapsed.Elapsed}.");
+                    pending.TrySetCanceled(token);
+                });
+                started.SetResult(true);
+                try
+                {
+                    await pending.Task;
+                }
+                finally
+                {
+                    output.WriteLine($"Callback finished at {elapsed.Elapsed} with pending task {pending.Task.Status}.");
+                }
+            }
+
+            var processing = repo.Objects.ProcessBlobsAsync(new[] { id },
+                (_, _, token) => WaitForCancellationAsync(token), caller.Token);
+            try
+            {
+                var first = await Task.WhenAny(started.Task, processing, deadline);
+                Assert.True(first == started.Task, $"Callback did not start waiting. Command status was {processing.Status}.");
+                if (cancelOnStart)
+                {
+                    caller.Cancel();
+                }
+
+                var completed = await Task.WhenAny(processing, deadline);
+                Assert.True(completed == processing, $"Command did not finish. Callback wait was {pending.Task.Status}.");
+                Assert.True(pending.Task.IsCanceled, "Command ended without canceling the pending callback.");
+                await processing;
+            }
+            finally
+            {
+                output.WriteLine($"Command status at {elapsed.Elapsed} was {processing.Status}.");
+                watchdog.Cancel();
+                // Unblock the callback even if token propagation regresses.
+                pending.TrySetResult(false);
+                caller.Cancel();
+            }
         }
 
         private static ObjectId[] BatchIds(ObjectId first, ObjectId last)

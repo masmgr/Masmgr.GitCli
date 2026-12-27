@@ -27,6 +27,18 @@ a minimal reproduction. Review stderr and traces for private paths and credentia
 before sharing them. Use [command tracing](quick-start.md#opening-a-project-and-refreshing-a-view)
 to identify slow operations.
 
+### Diagnosing a blob callback timeout
+
+The built-in executor includes callback time in the command timeout. Pass the
+callback token to asynchronous reads and other work. A caller cancellation
+raises `OperationCanceledException`. A command timeout raises `TimeoutException`.
+
+Run `BlobStreamingTests` with `--logger "console;verbosity=detailed"` to compare
+caller cancellation and command timeout. The test output records when the
+callback starts, receives cancellation and finishes, followed by the command
+status. If cancellation reaches the callback but the command stays pending,
+check process and pipe completion.
+
 ### Diagnosing a process completion hang on .NET Framework
 
 In affected CliWrap builds, the process exit task and all three pipe tasks
