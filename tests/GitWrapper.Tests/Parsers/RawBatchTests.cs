@@ -80,6 +80,30 @@ namespace GitWrapper.Tests.Parsers
             Assert.InRange(input.LargestRequest, 1, 64 * 1024);
         }
 
+        [Fact]
+        public async Task PathBatch_PreservesBinaryContentAtEverySplitPoint()
+        {
+            var id = new string('a', 40);
+            var payload = new byte[] { 0, 10, 13, 255, 0 };
+            var header = Encoding.ASCII.GetBytes($"{id} blob {payload.Length}\n");
+            var rest = Encoding.UTF8.GetBytes("\nHEAD:欠損 missing\n");
+            for (var split = 1; split < header.Length + payload.Length + rest.Length; split++)
+            {
+                using var input = new FragmentedInput(split);
+                input.Write(header, 0, header.Length);
+                input.Write(payload, 0, payload.Length);
+                input.Write(rest, 0, rest.Length);
+                input.Position = 0;
+
+                var results = new Dictionary<string, byte[]?>();
+                await BlobBatchReader.ReadPathsAsync(input, new[] { "a", "欠損" }, new[] { "HEAD:a", "HEAD:欠損" },
+                    results, new Internal.BlobReadBudget(null, null), default);
+
+                Assert.Equal(payload, results["a"]);
+                Assert.Null(results["欠損"]);
+            }
+        }
+
         private sealed class FragmentedInput(int firstRead) : MemoryStream
         {
             internal int LargestRequest { get; private set; }
@@ -150,6 +174,11 @@ namespace GitWrapper.Tests.Parsers
             using var bytes = new MemoryStream(Encoding.ASCII.GetBytes(id.Sha + suffix));
             await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ReadAsync(bytes,
                 new List<ObjectId> { id }, (_, _, _) => Task.CompletedTask, default));
+
+            bytes.Position = 0;
+            await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ReadPathsAsync(bytes,
+                new[] { "a" }, new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
+                new Internal.BlobReadBudget(null, null), default));
         }
     }
 }
