@@ -81,11 +81,11 @@ namespace GitWrapper.Parsers
             return bytes;
         }
 
-        internal static Task<bool> ReadPathsAsync(Stream output, IReadOnlyList<string> paths,
+        internal static Task<bool> ReadPathsAsync(Stream output, IReadOnlyList<TreePath> paths,
             IReadOnlyList<string> specs, Dictionary<string, byte[]?> results, BlobReadBudget budget, CancellationToken token) =>
             ProcessPathsAsync(output, specs, async (index, stream, ct) =>
             {
-                results[paths[index]] = await BufferAsync(stream, budget, ct).ConfigureAwait(false);
+                results[paths[index].Original] = await BufferAsync(stream, budget, ct).ConfigureAwait(false);
             }, token);
 
         internal static async Task<bool> ProcessPathsAsync(Stream output, IReadOnlyList<string> specs,

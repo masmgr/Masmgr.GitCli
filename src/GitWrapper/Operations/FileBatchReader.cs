@@ -43,7 +43,8 @@ namespace GitWrapper.Operations
                 var reader = new FileContentReader(locked);
                 foreach (var path in individual)
                 {
-                    results[path] = await reader.ReadBytesAsync(revision, path, budget, cancellationToken).ConfigureAwait(false);
+                    var spec = path.ToObjectSpec(revision);
+                    results[path.Original] = await reader.ReadBytesBySpecAsync(spec, budget, cancellationToken).ConfigureAwait(false);
                 }
             }
             if (ids != null)
@@ -59,24 +60,23 @@ namespace GitWrapper.Operations
             return results;
         }
 
-        private static (List<string> Batch, List<string> Individual) PartitionPaths(
+        private static (List<TreePath> Batch, List<TreePath> Individual) PartitionPaths(
             IEnumerable<string> filePaths, CancellationToken cancellationToken)
         {
             var uniquePaths = new HashSet<string>(StringComparer.Ordinal);
-            var batch = new List<string>();
-            var individual = new List<string>();
+            var batch = new List<TreePath>();
+            var individual = new List<TreePath>();
 
-            foreach (var path in filePaths)
+            foreach (var original in filePaths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                // Validate before taking a lease, but preserve the caller's spelling as the result key.
-                RepositoryPaths.NormalizeTreePath(path, nameof(filePaths));
-                if (!uniquePaths.Add(path))
+                if (!uniquePaths.Add(original))
                 {
                     continue;
                 }
 
-                if (path.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
+                var path = new TreePath(original, nameof(filePaths));
+                if (path.Normalized.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
                 {
                     individual.Add(path);
                     continue;
@@ -88,7 +88,7 @@ namespace GitWrapper.Operations
             return (batch, individual);
         }
 
-        private static void AssignBlobs(List<string> paths, IReadOnlyList<ObjectId> ids,
+        private static void AssignBlobs(List<TreePath> paths, IReadOnlyList<ObjectId> ids,
             IReadOnlyDictionary<ObjectId, byte[]?> blobs, Dictionary<string, byte[]?> results, BlobReadBudget budget)
         {
             var assigned = new HashSet<ObjectId>();
@@ -102,7 +102,7 @@ namespace GitWrapper.Operations
                     budget.Reserve(bytes.LongLength);
                     bytes = (byte[])bytes.Clone();
                 }
-                results[paths[i]] = bytes;
+                results[paths[i].Original] = bytes;
             }
         }
     }

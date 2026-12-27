@@ -42,7 +42,7 @@ namespace GitWrapper.Tests.Parsers
             Append($"\n{missing} missing\n{id} blob 0\n\n");
             bytes.Position = 0;
             var results = new Dictionary<string, byte[]?>();
-            Assert.True(await BlobBatchReader.ReadPathsAsync(bytes, new[] { "a", "b", "c" },
+            Assert.True(await BlobBatchReader.ReadPathsAsync(bytes, Paths("a", "b", "c"),
                 new[] { "HEAD:a", missing, "HEAD:c" }, results, new Internal.BlobReadBudget(null, null), default));
             Assert.Equal(data, results["a"]);
             Assert.Null(results["b"]);
@@ -74,7 +74,7 @@ namespace GitWrapper.Tests.Parsers
             }, default));
             input.Position = 0;
             var results = new Dictionary<string, byte[]?>();
-            Assert.True(await BlobBatchReader.ReadPathsAsync(input, new[] { "file" }, new[] { "HEAD:file" },
+            Assert.True(await BlobBatchReader.ReadPathsAsync(input, Paths("file"), new[] { "HEAD:file" },
                 results, new Internal.BlobReadBudget(null, null), default));
             Assert.Equal(payload.Length + bom.Length, results["file"]!.Length);
             Assert.InRange(input.LargestRequest, 1, 64 * 1024);
@@ -96,7 +96,7 @@ namespace GitWrapper.Tests.Parsers
                 input.Position = 0;
 
                 var results = new Dictionary<string, byte[]?>();
-                await BlobBatchReader.ReadPathsAsync(input, new[] { "a", "欠損" }, new[] { "HEAD:a", "HEAD:欠損" },
+                await BlobBatchReader.ReadPathsAsync(input, Paths("a", "欠損"), new[] { "HEAD:a", "HEAD:欠損" },
                     results, new Internal.BlobReadBudget(null, null), default);
 
                 Assert.Equal(payload, results["a"]);
@@ -129,7 +129,7 @@ namespace GitWrapper.Tests.Parsers
             var header = new string('c', 40) + " blob 1000000000\n";
             using var input = new MemoryStream(Encoding.ASCII.GetBytes(header));
             var error = await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ReadPathsAsync(input,
-                new[] { "a" }, new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
+                Paths("a"), new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
                 new Internal.BlobReadBudget(1024, null), default));
             Assert.Contains("MaxBlobSizeBytes", error.Message);
         }
@@ -139,7 +139,7 @@ namespace GitWrapper.Tests.Parsers
         {
             using var input = new MemoryStream(Encoding.ASCII.GetBytes("HEAD:b missing\n"));
             await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ReadPathsAsync(input,
-                new[] { "a" }, new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
+                Paths("a"), new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
                 new Internal.BlobReadBudget(null, null), default));
         }
 
@@ -177,8 +177,11 @@ namespace GitWrapper.Tests.Parsers
 
             bytes.Position = 0;
             await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ReadPathsAsync(bytes,
-                new[] { "a" }, new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
+                Paths("a"), new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
                 new Internal.BlobReadBudget(null, null), default));
         }
+
+        private static Internal.TreePath[] Paths(params string[] paths) =>
+            Array.ConvertAll(paths, path => new Internal.TreePath(path, nameof(paths)));
     }
 }

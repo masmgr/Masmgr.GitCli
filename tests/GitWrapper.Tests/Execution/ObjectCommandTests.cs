@@ -12,6 +12,26 @@ namespace GitWrapper.Tests.Execution
 {
     public class ObjectCommandTests
     {
+        [Theory]
+        [InlineData("\r")]
+        [InlineData("\n")]
+        [InlineData("\r\n")]
+        public async Task FileBatch_ReadsPathsWithLineBreaksIndividuallyAndKeepsOriginalKeys(string lineBreak)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: "content");
+            var repo = recorder.CreateRepository(temp.Path);
+            var path = $"/dir\\a{lineBreak}b";
+
+            var files = await repo.Objects.ReadFilesBatchAsync("HEAD", new[] { path, path });
+
+            var request = Assert.Single(recorder.Requests);
+            Assert.Equal(new[] { "cat-file", "blob", $"HEAD:dir/a{lineBreak}b" }, request.Arguments);
+            Assert.Null(request.StandardInput);
+            Assert.Equal(path, Assert.Single(files).Key);
+            Assert.Equal(Encoding.UTF8.GetBytes("content"), files[path]);
+        }
+
         [Fact]
         public async Task MultiChunkFallback_UsesTheSameTreeForEveryPath()
         {

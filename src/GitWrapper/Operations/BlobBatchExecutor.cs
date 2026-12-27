@@ -27,14 +27,14 @@ namespace GitWrapper.Operations
             return results;
         }
 
-        internal static Task ReadPathsAsync(GitRepositoryContext context, string revision, IReadOnlyList<string> paths,
+        internal static Task ReadPathsAsync(GitRepositoryContext context, string revision, IReadOnlyList<TreePath> paths,
             Dictionary<string, byte[]?> results, BlobReadBudget budget, CancellationToken cancellationToken)
         {
             var specs = new List<string>(paths.Count);
             var stdinBuilder = new StringBuilder(paths.Count * EstimatedCharactersPerSpec);
             foreach (var path in paths)
             {
-                var spec = RepositoryPaths.BuildObjectSpec(revision, path);
+                var spec = path.ToObjectSpec(revision);
                 specs.Add(spec);
                 stdinBuilder.Append(spec).Append('\n');
             }

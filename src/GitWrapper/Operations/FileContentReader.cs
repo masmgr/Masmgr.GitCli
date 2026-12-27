@@ -18,6 +18,11 @@ namespace GitWrapper.Operations
             BlobReadBudget budget, CancellationToken token)
         {
             var spec = ValidateFileSpec(revisionSpec, filePath);
+            return await ReadBytesBySpecAsync(spec, budget, token).ConfigureAwait(false);
+        }
+
+        internal async Task<byte[]?> ReadBytesBySpecAsync(string spec, BlobReadBudget budget, CancellationToken token)
+        {
             if (context.SupportsStreamingReads)
             {
                 return await ReadSingleAsync(spec, (stream, ct) => BlobBatchReader.BufferAsync(stream, budget, ct),
@@ -85,7 +90,7 @@ namespace GitWrapper.Operations
         private static string ValidateFileSpec(string revisionSpec, string filePath)
         {
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
-            return RepositoryPaths.BuildObjectSpec(revisionSpec, filePath);
+            return new TreePath(filePath, nameof(filePath)).ToObjectSpec(revisionSpec);
         }
 
         internal async Task<bool> CopyFileToStreamAsync(
@@ -119,9 +124,9 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             var budget = context.CreateReadBudget(batch: false);
+            var spec = ValidateFileSpec(revisionSpec, filePath);
             if (context.SupportsStreamingReads)
             {
-                var spec = ValidateFileSpec(revisionSpec, filePath);
                 return await ReadSingleAsync<string>(spec, async (stream, token) =>
                 {
                     budget.Reserve(stream.Length);
@@ -129,7 +134,7 @@ namespace GitWrapper.Operations
                 }, cancellationToken).ConfigureAwait(false);
             }
 
-            var bytes = await ReadBytesAsync(revisionSpec, filePath, budget, cancellationToken).ConfigureAwait(false);
+            var bytes = await ReadBytesBySpecAsync(spec, budget, cancellationToken).ConfigureAwait(false);
             if (bytes == null)
             {
                 return null;

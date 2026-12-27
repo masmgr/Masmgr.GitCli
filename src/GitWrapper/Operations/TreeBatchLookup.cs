@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
 
@@ -11,7 +12,7 @@ namespace GitWrapper.Operations
         // Null IDs request a path-based cat-file batch. Keep a resolved tree even
         // when a later query cannot supply every ID, so fallback reads the same tree.
         internal static async Task<(string Revision, IReadOnlyList<ObjectId>? Ids)> ResolveAsync(
-            GitRepositoryContext context, string revision, IReadOnlyList<string> paths, CancellationToken token)
+            GitRepositoryContext context, string revision, IReadOnlyList<TreePath> paths, CancellationToken token)
         {
             var queries = TreeQueryPlanner.Plan(revision, paths);
             if (queries == null)

@@ -180,8 +180,13 @@ producer and releases its read lease.
 
 ## Binary output and custom executors
 
-`FileContentReader` handles single files. `FileBatchReader` validates and groups
-paths before taking a read lease. [TreeBatchLookup](../src/GitWrapper/Operations/TreeBatchLookup.cs)
+`FileContentReader` handles single files. Before taking a read lease,
+`FileBatchReader` creates one [TreePath](../src/GitWrapper/Internal/TreePath.cs)
+per distinct input spelling. The original string is the result key. Tree
+queries, fallback requests and individual reads for paths containing line
+breaks all use the same normalized path.
+
+[TreeBatchLookup](../src/GitWrapper/Operations/TreeBatchLookup.cs)
 uses `TreeQueryPlanner` to split large requests into literal tree queries.
 When several queries are needed, it resolves the tree once. If a lookup cannot
 provide all blob IDs, the fallback uses that same tree for path-based requests.

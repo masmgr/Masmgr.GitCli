@@ -10,7 +10,7 @@ namespace GitWrapper.Operations
         private const int TreeQueryThreshold = 256;
         private const int TreeArgumentBudget = 24000;
 
-        internal static List<List<string>>? Plan(string revision, IReadOnlyList<string> paths)
+        internal static List<List<string>>? Plan(string revision, IReadOnlyList<TreePath> paths)
         {
             if (paths.Count < TreeQueryThreshold || revision.IndexOf(':') >= 0)
             {
@@ -22,7 +22,7 @@ namespace GitWrapper.Operations
             int remaining = 0;
             foreach (var path in paths)
             {
-                var normalized = RepositoryPaths.NormalizeTreePath(path, nameof(paths));
+                var normalized = path.Normalized;
                 int cost = normalized.Length + 3; // Quotes and space.
                 if (cost > budget || normalized.IndexOf('"') >= 0 ||
                     normalized.StartsWith("./", StringComparison.Ordinal) || normalized.StartsWith("../", StringComparison.Ordinal) ||
