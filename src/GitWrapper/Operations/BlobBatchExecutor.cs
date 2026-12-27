@@ -12,6 +12,7 @@ namespace GitWrapper.Operations
 {
     internal static class BlobBatchExecutor
     {
+        private const int EstimatedCharactersPerSpec = 64;
         private static readonly string[] Arguments = { "cat-file", "--batch", "--buffer" };
 
         internal static async Task<IReadOnlyDictionary<ObjectId, byte[]?>> ReadAsync(
@@ -24,6 +25,21 @@ namespace GitWrapper.Operations
                 results.Add(id, await BlobBatchReader.BufferAsync(stream, budget, token).ConfigureAwait(false));
             }, cancellationToken).ConfigureAwait(false);
             return results;
+        }
+
+        internal static Task ReadPathsAsync(GitRepositoryContext context, string revision, IReadOnlyList<string> paths,
+            Dictionary<string, byte[]?> results, BlobReadBudget budget, CancellationToken cancellationToken)
+        {
+            var specs = new List<string>(paths.Count);
+            var stdinBuilder = new StringBuilder(paths.Count * EstimatedCharactersPerSpec);
+            foreach (var path in paths)
+            {
+                var spec = RepositoryPaths.BuildObjectSpec(revision, path);
+                specs.Add(spec);
+                stdinBuilder.Append(spec).Append('\n');
+            }
+            return RunAsync(context, stdinBuilder.ToString(), (output, token) =>
+                BlobBatchReader.ReadPathsAsync(output, paths, specs, results, budget, token), cancellationToken);
         }
 
         internal static async Task ProcessAsync(GitRepositoryContext context, IEnumerable<ObjectId> objectIds,

@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
+using GitWrapper.Execution;
 using GitWrapper.Options;
 using Xunit;
 
@@ -9,6 +12,28 @@ namespace GitWrapper.Tests.Execution
 {
     public class ObjectCommandTests
     {
+        [Fact]
+        public async Task MultiChunkFallback_UsesTheSameTreeForEveryPath()
+        {
+            using var temp = new Integration.TempDirectory();
+            var tree = new string('a', 40);
+            var prefix = new string('x', 110);
+            var paths = Enumerable.Range(0, 256).Select(i => prefix + i).ToList();
+            var recorder = new RecordingGitCommandExecutor
+            {
+                BinaryOutput = Encoding.UTF8.GetBytes(string.Concat(paths.Select(p => tree + ":" + p + " missing\n")))
+            };
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, tree + "\n", "", TimeSpan.Zero);
+            var files = await recorder.CreateRepository(temp.Path).Objects.ReadFilesBatchAsync("HEAD", paths);
+
+            Assert.Equal(paths.Count, files.Count);
+            Assert.All(files.Values, Assert.Null);
+            Assert.Collection(recorder.Requests,
+                request => Assert.Equal(new[] { "rev-parse", "--verify", "HEAD^{tree}" }, request.Arguments),
+                request => Assert.Equal(tree, request.Arguments[4]),
+                request => Assert.Equal(string.Concat(paths.Select(p => tree + ":" + p + "\n")), request.StandardInput));
+        }
+
         [Fact]
         public async Task LargePathBatch_UsesLiteralTreeQueryAndFallsBackForMissingEntries()
         {
@@ -33,10 +58,10 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
-            var output = new List<byte>(System.Text.Encoding.ASCII.GetBytes(new string('a', 40) + " blob 4\r\n"));
+            var output = new List<byte>(Encoding.ASCII.GetBytes(new string('a', 40) + " blob 4\r\n"));
             var contents = new byte[] { 0, 255, 13, 10 };
             output.AddRange(contents);
-            output.AddRange(System.Text.Encoding.ASCII.GetBytes("\nHEAD:b missing\r\n"));
+            output.AddRange(Encoding.ASCII.GetBytes("\nHEAD:b missing\r\n"));
             recorder.BinaryOutput = output.ToArray();
             var repo = recorder.CreateRepository(temp.Path);
 

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Internal;
@@ -11,8 +10,6 @@ namespace GitWrapper.Operations
 {
     internal static class FileBatchReader
     {
-        private const int EstimatedCharactersPerSpec = 64;
-
         internal static async Task<IReadOnlyDictionary<string, byte[]?>> ReadAsync(
             GitRepositoryContext context,
             string revisionSpec,
@@ -39,34 +36,26 @@ namespace GitWrapper.Operations
             // Enumerate caller-supplied paths before entering the gate. Keep the same read
             // slot across individual paths, tree queries and any fallback to cat-file.
             using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            var locked = lease.Context;
+            var (revision, ids) = await TreeBatchLookup.ResolveAsync(locked, revisionSpec, batch, cancellationToken).ConfigureAwait(false);
             if (individual.Count > 0)
             {
-                var reader = new FileContentReader(lease.Context);
+                var reader = new FileContentReader(locked);
                 foreach (var path in individual)
                 {
-                    results[path] = await reader.ReadBytesAsync(revisionSpec, path, budget, cancellationToken).ConfigureAwait(false);
+                    results[path] = await reader.ReadBytesAsync(revision, path, budget, cancellationToken).ConfigureAwait(false);
                 }
             }
-            if (batch.Count == 0)
+            if (ids != null)
             {
-                return results;
+                var blobs = await BlobBatchExecutor.ReadAsync(locked, ids, budget, cancellationToken).ConfigureAwait(false);
+                AssignBlobs(batch, ids, blobs, results, budget);
+            }
+            else if (batch.Count > 0)
+            {
+                await BlobBatchExecutor.ReadPathsAsync(locked, revision, batch, results, budget, cancellationToken).ConfigureAwait(false);
             }
 
-            if (await TryReadTreeAsync(lease.Context, revisionSpec, batch, results, budget, cancellationToken).ConfigureAwait(false))
-            {
-                return results;
-            }
-
-            var specs = new List<string>(batch.Count);
-            var stdinBuilder = new StringBuilder(batch.Count * EstimatedCharactersPerSpec);
-            foreach (var path in batch)
-            {
-                var spec = RepositoryPaths.BuildObjectSpec(revisionSpec, path);
-                specs.Add(spec);
-                stdinBuilder.Append(spec).Append('\n');
-            }
-            await BlobBatchExecutor.RunAsync(lease.Context, stdinBuilder.ToString(), (output, token) =>
-                BlobBatchReader.ReadPathsAsync(output, batch, specs, results, budget, token), cancellationToken).ConfigureAwait(false);
             return results;
         }
 
@@ -98,51 +87,9 @@ namespace GitWrapper.Operations
             return (batch, individual);
         }
 
-        private static async Task<bool> TryReadTreeAsync(GitRepositoryContext context, string revision, List<string> paths,
-            Dictionary<string, byte[]?> results, BlobReadBudget budget, CancellationToken token)
+        private static void AssignBlobs(List<string> paths, IReadOnlyList<ObjectId> ids,
+            IReadOnlyDictionary<ObjectId, byte[]?> blobs, Dictionary<string, byte[]?> results, BlobReadBudget budget)
         {
-            var queries = TreeQueryPlanner.Plan(revision, paths);
-            if (queries == null)
-            {
-                return false;
-            }
-
-            if (queries.Count > 1)
-            {
-                // Pin all chunks to the same tree even if a different Git client moves the ref.
-                var resolved = await context.QueryAsync(new[] { "rev-parse", "--verify", revision + "^{tree}" },
-                    throwOnNonZeroExitCode: false, cancellationToken: token).ConfigureAwait(false);
-                if (!resolved.IsSuccess || !ObjectId.TryParse(resolved.StandardOutput, out var treeId))
-                {
-                    return false;
-                }
-                revision = treeId!.Sha;
-            }
-
-            var ids = new List<ObjectId>(paths.Count);
-            foreach (var query in queries)
-            {
-                var args = new List<string> { "--literal-pathspecs", "ls-tree", "--full-tree", "-z", revision, "--" };
-                args.AddRange(query);
-                var tree = await context.QueryAsync(args, throwOnNonZeroExitCode: false, cancellationToken: token).ConfigureAwait(false);
-                if (!tree.IsSuccess)
-                {
-                    return false;
-                }
-
-                var byPath = TreeParser.ParseBlobs(tree.StandardOutput);
-                foreach (var path in query)
-                {
-                    // Preserve cat-file semantics for missing entries, directories and unusual paths.
-                    if (!byPath.TryGetValue(path, out var id))
-                    {
-                        return false;
-                    }
-                    ids.Add(id);
-                }
-            }
-
-            var blobs = await BlobBatchExecutor.ReadAsync(context, ids, budget, token).ConfigureAwait(false);
             var assigned = new HashSet<ObjectId>();
             for (int i = 0; i < paths.Count; i++)
             {
@@ -156,7 +103,6 @@ namespace GitWrapper.Operations
                 }
                 results[paths[i]] = bytes;
             }
-            return true;
         }
     }
 }

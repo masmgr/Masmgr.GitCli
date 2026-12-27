@@ -100,9 +100,14 @@ producer and releases its read lease.
 
 ## Binary output and custom executors
 
-`FileContentReader` handles single files. `FileBatchReader` groups paths and asks
-`TreeQueryPlanner` whether a large batch can use bounded, literal tree queries.
-`BlobBatchExecutor` runs the batch protocol under the current lease.
+`FileContentReader` handles single files. `FileBatchReader` validates and groups
+paths before taking a read lease. [TreeBatchLookup](../src/GitWrapper/Operations/TreeBatchLookup.cs)
+uses `TreeQueryPlanner` to split large requests into literal tree queries.
+When several queries are needed, it resolves the tree once. If a lookup cannot
+provide all blob IDs, the fallback uses that same tree for path-based requests.
+`BlobBatchExecutor` sends paths or object IDs to `cat-file --batch`. All reads
+in a batch share one byte budget, including copies for distinct paths that
+refer to the same blob.
 `ArchiveOperations` builds the separate `git archive` request.
 
 Operations use the context for all repository I/O. Only the execution layer
