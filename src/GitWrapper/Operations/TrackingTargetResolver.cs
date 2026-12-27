@@ -5,9 +5,16 @@ using GitWrapper.Parsers;
 
 namespace GitWrapper.Operations
 {
+    internal readonly struct TrackingTarget(string local, string remote, string destination)
+    {
+        internal string Local { get; } = local;
+        internal string Remote { get; } = remote;
+        internal string Destination { get; } = destination;
+    }
+
     internal static class TrackingTargetResolver
     {
-        internal static async Task<(string Local, string Remote, string Destination)> ResolveAsync(
+        internal static async Task<TrackingTarget> ResolveAsync(
             GitRepositoryContext.Lease lease, string? local, string? remoteName, CancellationToken cancellationToken)
         {
             const string fields = RemoteParser.TrackingFields;
@@ -18,13 +25,13 @@ namespace GitWrapper.Operations
                 ?? throw new InvalidOperationException("A local branch with a commit is required. Check for detached or unborn HEAD.");
             if (remoteName != null)
             {
-                return (target.Local, remoteName, target.Local);
+                return new TrackingTarget(target.Local, remoteName, target.Local);
             }
             if (target.Remote.Length == 0 || !target.Destination.StartsWith("refs/heads/", StringComparison.Ordinal))
             {
                 throw new InvalidOperationException("No upstream branch configured. Set tracking or specify a remote for the first push.");
             }
-            return target;
+            return new TrackingTarget(target.Local, target.Remote, target.Destination);
         }
     }
 }

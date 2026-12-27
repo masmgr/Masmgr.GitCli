@@ -8,7 +8,7 @@ namespace GitWrapper.Operations
 {
     internal static class NetworkArguments
     {
-        internal static List<string> Fetch(string? remoteName, FetchOptions options, bool allRemotes)
+        internal static IReadOnlyList<string> Fetch(string? remoteName, FetchOptions options, bool allRemotes)
         {
             if (allRemotes && remoteName != null)
             {
@@ -65,8 +65,33 @@ namespace GitWrapper.Operations
             return args;
         }
 
-        internal static (MergeOperation Operation, List<string> Args) Pull(
-            PullOptions options, string? remoteName = null, string? branchName = null)
+        internal static MergeCommand Pull(string? remoteName, string? branchName, PullOptions options)
+        {
+            var (operation, args) = PullFlags(options);
+            if (remoteName != null)
+            {
+                AppendRemote(args, remoteName);
+                if (branchName != null)
+                {
+                    args.Add(Guard.NotNullOrWhiteSpace(branchName, nameof(branchName)));
+                }
+            }
+            else if (branchName != null)
+            {
+                throw new ArgumentException("Specify a remote when pulling a branch.", nameof(remoteName));
+            }
+
+            return new MergeCommand(operation, args);
+        }
+
+        // Snapshot the flags before the asynchronous tracking lookup. Each target gets its own argument list.
+        internal static Func<TrackingTarget, MergeCommand> PrepareTrackingPull(PullOptions options)
+        {
+            var (operation, flags) = PullFlags(options);
+            return target => new MergeCommand(operation, WithRemote(flags, target.Remote, target.Destination));
+        }
+
+        private static (MergeOperation Operation, List<string> Args) PullFlags(PullOptions options)
         {
             if (options.Rebase && options.FastForwardStrategy == FastForwardStrategy.FastForwardOnly)
             {
@@ -87,24 +112,23 @@ namespace GitWrapper.Operations
             }
 
             MergeCommand.AppendFastForwardStrategy(args, options.FastForwardStrategy);
-
-            if (remoteName != null)
-            {
-                AppendRemote(args, remoteName);
-                if (branchName != null)
-                {
-                    args.Add(Guard.NotNullOrWhiteSpace(branchName, nameof(branchName)));
-                }
-            }
-            else if (branchName != null)
-            {
-                throw new ArgumentException("Specify a remote when pulling a branch.", nameof(remoteName));
-            }
-
             return (operation, args);
         }
 
-        internal static List<string> PushFlags(PushOptions options, string? refSpec)
+        internal static IReadOnlyList<string> Push(string remoteName, string? refSpec, PushOptions options)
+        {
+            var args = PushFlags(options, refSpec);
+            AppendRemote(args, remoteName, refSpec);
+            return args;
+        }
+
+        internal static Func<TrackingTarget, IReadOnlyList<string>> PrepareTrackingPush(PushOptions options)
+        {
+            var flags = PushFlags(options, refSpec: null);
+            return target => WithRemote(flags, target.Remote, target.Local + ":" + target.Destination);
+        }
+
+        private static List<string> PushFlags(PushOptions options, string? refSpec)
         {
             ValidatePush(refSpec, options);
             var args = new List<string> { "push" };
@@ -158,7 +182,14 @@ namespace GitWrapper.Operations
             }
         }
 
-        internal static void AppendRemote(List<string> args, string remoteName, string? refSpec = null)
+        private static List<string> WithRemote(List<string> flags, string remoteName, string refSpec)
+        {
+            var args = new List<string>(flags);
+            AppendRemote(args, remoteName, refSpec);
+            return args;
+        }
+
+        private static void AppendRemote(List<string> args, string remoteName, string? refSpec = null)
         {
             args.Add("--");
             args.Add(Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName), "Remote name cannot be empty."));

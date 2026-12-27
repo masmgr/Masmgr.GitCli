@@ -105,11 +105,13 @@ prompt defaults. Direct and raw commands use Git's own optional lock behavior.
 
 ## Network and history operations
 
-`NetworkOperations` builds and validates options before looking up the current
-branch. A tracking push or pull holds the same exclusive lease from
-`for-each-ref` through the remote command. When the caller specifies a push
-remote, the destination uses the local branch name. Otherwise the configured
-upstream can have a different name.
+`NetworkArguments` builds complete fetch, push and pull commands. For tracking
+operations it validates and captures the flags before the first asynchronous
+lookup. `NetworkOperations` acquires an exclusive lease, asks
+`TrackingTargetResolver` for the local ref, remote and destination, then passes
+that target to the prepared builder. The lease covers both `for-each-ref` and
+the remote command. An explicit push remote uses the local branch name as the
+destination. A configured upstream can have a different name.
 
 `MergeCommand` captures the operation, HEAD, merge target and pre-existing
 conflicts in `MergeState` under the same exclusive lease used for the mutation

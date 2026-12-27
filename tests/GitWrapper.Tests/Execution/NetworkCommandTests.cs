@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using GitWrapper.Credentials;
 using GitWrapper.Execution;
 using GitWrapper.Models;
+using GitWrapper.Operations;
 using GitWrapper.Options;
 using Xunit;
 
@@ -11,6 +12,20 @@ namespace GitWrapper.Tests.Execution
 {
     public class NetworkCommandTests
     {
+        [Fact]
+        public void TrackingPush_FreezesOptionsAndKeepsTargetsIndependent()
+        {
+            var options = new PushOptions { ForceWithLease = true, SetUpstream = true };
+            var buildPush = NetworkArguments.PrepareTrackingPush(options);
+            options.ForceWithLease = false;
+            options.Delete = true;
+
+            var first = buildPush(new TrackingTarget("refs/heads/local", "team", "refs/heads/published"));
+            var second = buildPush(new TrackingTarget("refs/heads/other", "--remote", "refs/heads/other"));
+            Assert.Equal(new[] { "push", "--force-with-lease", "--set-upstream", "--", "team", "refs/heads/local:refs/heads/published" }, first);
+            Assert.Equal(new[] { "push", "--force-with-lease", "--set-upstream", "--", "--remote", "refs/heads/other:refs/heads/other" }, second);
+        }
+
         [Fact]
         public async Task InvalidTrackingOptions_AreRejectedBeforeReadingTheCurrentBranch()
         {
@@ -24,23 +39,32 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
-        public async Task PullCurrent_UsesTheTrackedRefAndScopesCredentialsToPull()
+        public async Task PullCurrent_CapturesOptionsBeforeLookupAndScopesCredentialsToPull()
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
-            recorder.CommandResults["for-each-ref"] = new GitCommandResult(0,
-                "refs/heads/local\tteam\trefs/heads/shared\n", "", TimeSpan.Zero);
             var credentials = new UsernamePasswordCredentials("user", "token");
-            var network = recorder.CreateRepository(temp.Path).Network;
-
-            await network.PullCurrentBranchAsync(options: new PullOptions
+            var options = new PullOptions
             {
                 Prune = true,
                 FastForwardStrategy = FastForwardStrategy.FastForwardOnly,
                 Credentials = credentials
-            });
+            };
+            recorder.Respond = request =>
+            {
+                if (request.Arguments[0] != "for-each-ref")
+                {
+                    return null;
+                }
 
-            var pull = Assert.Single(recorder.Requests, request => request.Arguments[0] == "pull");
+                options.Prune = false;
+                options.Credentials = null;
+                return new GitCommandResult(0, "refs/heads/local\tteam\trefs/heads/shared\n", "", TimeSpan.Zero);
+            };
+
+            await recorder.CreateRepository(temp.Path).Network.PullCurrentBranchAsync(options: options);
+
+            var pull = recorder.SingleRequest("pull");
             Assert.Equal(new[] { "pull", "--prune", "--ff-only", "--", "team", "refs/heads/shared" }, pull.Arguments);
             Assert.Same(credentials, pull.Credentials);
             Assert.Single(recorder.Requests, request => request.Credentials != null);

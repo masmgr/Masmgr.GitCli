@@ -59,9 +59,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             options ??= new PullOptions();
-            var (operation, args) = NetworkArguments.Pull(options, remoteName, branchName);
-
-            var command = new MergeCommand(operation, args);
+            var command = NetworkArguments.Pull(remoteName, branchName, options);
             return await command.RunAsync(_context, cancellationToken, author: merger, committer: merger,
                 credentials: options.Credentials ?? _context.DefaultCredentials).ConfigureAwait(false);
         }
@@ -82,8 +80,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             options ??= new PushOptions();
-            var args = NetworkArguments.PushFlags(options, refSpec);
-            NetworkArguments.AppendRemote(args, remoteName, refSpec);
+            var args = NetworkArguments.Push(remoteName, refSpec, options);
             return _context.RunExclusiveAsync(
                 args,
                 credentials: options.Credentials ?? _context.DefaultCredentials,
@@ -133,14 +130,13 @@ namespace GitWrapper.Operations
             }
 
             options ??= new PushOptions();
-            var args = NetworkArguments.PushFlags(options, refSpec: null);
+            var buildPush = NetworkArguments.PrepareTrackingPush(options);
             var credentials = options.Credentials ?? _context.DefaultCredentials;
             var progress = options.Progress;
 
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
             var target = await TrackingTargetResolver.ResolveAsync(lease, local, remoteName, cancellationToken).ConfigureAwait(false);
-            NetworkArguments.AppendRemote(args, target.Remote, target.Local + ":" + target.Destination);
-            await lease.Context.RunExclusiveAsync(args, credentials: credentials, progress: progress,
+            await lease.Context.RunExclusiveAsync(buildPush(target), credentials: credentials, progress: progress,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
@@ -148,13 +144,12 @@ namespace GitWrapper.Operations
         public async Task<MergeResult> PullCurrentBranchAsync(Signature? merger = null, PullOptions? options = null, CancellationToken cancellationToken = default)
         {
             options ??= new PullOptions();
-            var (operation, args) = NetworkArguments.Pull(options);
+            var buildPull = NetworkArguments.PrepareTrackingPull(options);
             var credentials = options.Credentials ?? _context.DefaultCredentials;
 
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
             var target = await TrackingTargetResolver.ResolveAsync(lease, null, null, cancellationToken).ConfigureAwait(false);
-            NetworkArguments.AppendRemote(args, target.Remote, target.Destination);
-            var command = new MergeCommand(operation, args);
+            var command = buildPull(target);
             return await command.RunAsync(lease.Context, cancellationToken, author: merger, committer: merger,
                 credentials: credentials).ConfigureAwait(false);
         }
