@@ -194,22 +194,11 @@ namespace GitWrapper.Parsers
                 if (ObjectId.TryParse(header.Substring(SourceIdOffset, width), out var source) &&
                     ObjectId.TryParse(header.Substring(destinationIdOffset, width), out var destination))
                 {
-                    entries.Add(new DiffEntry(path, status, oldPath, score, NonZero(source!), NonZero(destination!)));
+                    entries.Add(new DiffEntry(path, status, oldPath, score,
+                        ParserPrimitives.NonZero(source!), ParserPrimitives.NonZero(destination!)));
                 }
             }
             return entries;
-        }
-
-        private static ObjectId? NonZero(ObjectId id)
-        {
-            foreach (char digit in id.Sha)
-            {
-                if (digit != '0')
-                {
-                    return id;
-                }
-            }
-            return null;
         }
 
         private static ChangeKind MapChangeKind(char code)

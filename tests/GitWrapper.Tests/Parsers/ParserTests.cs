@@ -12,6 +12,42 @@ namespace GitWrapper.Tests.Parsers
         private const string Sha1B = "fedcba9876543210fedcba9876543210fedcba98";
         private const string Sha1C = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
+        [Theory]
+        [InlineData("\n", 40)]
+        [InlineData("\r\n", 64)]
+        [InlineData("\r", 40)]
+        public void WorktreeRecords_KeepFieldsTogetherAndTreatZeroHeadAsUnborn(string newline, int width)
+        {
+            var id = new string('a', width);
+            var input = string.Join(newline, new[]
+            {
+                "worktree /src/main", "HEAD " + id, "branch refs/heads/main", "locked reason", "",
+                "worktree /src/new", "HEAD " + new string('0', width), "branch refs/heads/new", "",
+                "worktree /src/other", "HEAD " + id, "detached", "prunable reason"
+            });
+
+            var trees = WorktreeParser.Parse(input);
+            Assert.Equal(3, trees.Count);
+            Assert.Equal(id, trees[0].HeadId?.Sha);
+            Assert.Equal("main", trees[0].BranchName);
+            Assert.True(trees[0].IsLocked);
+            Assert.Null(trees[1].HeadId);
+            Assert.Equal("new", trees[1].BranchName);
+            Assert.True(trees[2].IsDetached);
+            Assert.True(trees[2].IsPrunable);
+            Assert.Null(trees[2].BranchName);
+        }
+
+        [Theory]
+        [InlineData(40)]
+        [InlineData(64)]
+        public void Status_ReportsZeroHeadAsUnborn(int width)
+        {
+            var status = StatusPorcelainV2Parser.Parse("# branch.oid " + new string('0', width) + "\0# branch.head main\0");
+            Assert.Null(status.HeadCommitId);
+            Assert.Equal("main", status.BranchName);
+        }
+
         [Fact]
         public void TagWire_PreservesMessageAndIgnoresIncompleteRecord()
         {

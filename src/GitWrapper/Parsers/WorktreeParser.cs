@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using GitWrapper.Models;
 
 namespace GitWrapper.Parsers
@@ -17,11 +18,11 @@ namespace GitWrapper.Parsers
                 return Array.Empty<WorktreeInfo>();
             }
 
-            var lines = output.Split(ParserPrimitives.LineSeparators, StringSplitOptions.None);
+            using var lines = new StringReader(output);
             var results = new List<WorktreeInfo>();
             var current = default(WorktreeBuilder);
 
-            foreach (var line in lines)
+            while (lines.ReadLine() is string line)
             {
                 if (string.IsNullOrWhiteSpace(line))
                 {
@@ -40,14 +41,14 @@ namespace GitWrapper.Parsers
         {
             if (line.StartsWith("worktree ", StringComparison.Ordinal))
             {
-                current.Path = line.Substring("worktree ".Length).Trim();
+                current.Path = line.Substring("worktree ".Length);
             }
             else if (line.StartsWith("HEAD ", StringComparison.Ordinal))
             {
                 var sha = line.Substring("HEAD ".Length).Trim();
                 if (ObjectId.TryParse(sha, out var id))
                 {
-                    current.HeadId = id;
+                    current.HeadId = ParserPrimitives.NonZero(id!);
                 }
             }
             else if (line.StartsWith("branch ", StringComparison.Ordinal))

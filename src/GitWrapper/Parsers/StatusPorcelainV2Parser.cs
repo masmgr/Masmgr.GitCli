@@ -102,7 +102,7 @@ namespace GitWrapper.Parsers
                 var oid = line.Substring("# branch.oid ".Length).Trim();
                 if (ObjectId.TryParse(oid, out var parsed))
                 {
-                    header.HeadCommitId = parsed;
+                    header.HeadCommitId = ParserPrimitives.NonZero(parsed!);
                 }
             }
             else if (line.StartsWith("# branch.head ", StringComparison.Ordinal))

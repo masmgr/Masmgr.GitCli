@@ -94,6 +94,18 @@ namespace GitWrapper.Tests.Properties
         }
 
         [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public void Worktrees_KeepTheSameRecordsAcrossLineEndings(ValidSha1 head, GitRelativePath path)
+        {
+            var lf = $"worktree {path.Value}\nHEAD {head.Value}\nbranch refs/heads/main\nlocked\n\n" +
+                     $"worktree other\nHEAD {head.Value}\ndetached\nprunable\n";
+            var expected = WorktreeParser.Parse(lf);
+            Assert.Equal(2, expected.Count);
+            Assert.Equal(path.Value, expected[0].Path);
+            Assert.Equal(new ObjectId(head.Value), expected[0].HeadId);
+            Assert.Equivalent(expected, WorktreeParser.Parse(lf.Replace("\n", "\r\n")), strict: true);
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
         public void DiffParser_Merge_PreservesAllEntriesAndSumsLineCounts(
             GitRelativePath pathA,
             GitRelativePath pathB,

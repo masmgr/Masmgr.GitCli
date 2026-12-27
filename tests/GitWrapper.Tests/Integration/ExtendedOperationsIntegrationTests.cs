@@ -12,6 +12,16 @@ namespace GitWrapper.Tests.Integration
     public class ExtendedOperationsIntegrationTests
     {
         [Fact]
+        public async Task WorktreeBeforeFirstCommit_HasBranchAndNoHeadId()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var tree = Assert.Single(await repo.Worktrees.ListAsync());
+            Assert.Equal("main", tree.BranchName);
+            Assert.Null(tree.HeadId);
+        }
+
+        [Fact]
         public async Task MergeStatus_UsesCommitIdsEvenWhenFileNamesContainStatusText()
         {
             using var temp = new TempDirectory();
