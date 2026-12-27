@@ -92,6 +92,7 @@ GitWrapper.Execution.IGitCommandExecutor.ExecuteAsync(GitWrapper.Execution.GitCo
 GitWrapper.Execution.IGitCommandExecutor.ExecuteBinaryAsync(GitWrapper.Execution.GitCommandRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Execution.GitBinaryCommandResult!>!
 GitWrapper.Execution.IGitCommandExecutor.ExecuteToStreamAsync(GitWrapper.Execution.GitCommandRequest! request, System.IO.Stream! standardOutputDestination, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Execution.GitCommandResult!>!
 GitWrapper.Execution.IGitCommandExecutor.StreamLinesAsync(GitWrapper.Execution.GitCommandRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<string!>!
+GitWrapper.GitEnvironment
 GitWrapper.GitRepository
 GitWrapper.GitRepository.AbortCherryPick() -> void
 GitWrapper.GitRepository.AbortCherryPickAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
@@ -308,6 +309,10 @@ GitWrapper.Models.FsckResult.Findings.get -> System.Collections.Generic.IReadOnl
 GitWrapper.Models.FsckResult.FsckResult(bool isHealthy, System.Collections.Generic.IReadOnlyList<string!>! findings, string! rawOutput) -> void
 GitWrapper.Models.FsckResult.IsHealthy.get -> bool
 GitWrapper.Models.FsckResult.RawOutput.get -> string!
+GitWrapper.Models.GitEnvironmentInfo
+GitWrapper.Models.GitEnvironmentInfo.ExecutablePath.get -> string?
+GitWrapper.Models.GitEnvironmentInfo.IsSupported.get -> bool
+GitWrapper.Models.GitEnvironmentInfo.Version.get -> System.Version!
 GitWrapper.Models.MergeResult
 GitWrapper.Models.MergeResult.CommitId.get -> GitWrapper.Models.ObjectId?
 GitWrapper.Models.MergeResult.ConflictedFiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -909,6 +914,11 @@ override GitWrapper.Models.WorktreeInfo.ToString() -> string!
 static GitWrapper.Credentials.GitAskPassScope.Create(string! username, string! password, System.Collections.Generic.IDictionary<string!, string?>! environment) -> GitWrapper.Credentials.GitAskPassScope!
 static GitWrapper.Exceptions.GitExceptionClassifier.Classify(int exitCode, string! standardOutput, string! standardError, string? commandDisplay) -> GitWrapper.Exceptions.GitException!
 static GitWrapper.Execution.GitExecutableResolver.Resolve(string? explicitPath = null) -> string!
+static GitWrapper.GitEnvironment.GetInfo(GitWrapper.Options.GitRepositoryOptions? options = null) -> GitWrapper.Models.GitEnvironmentInfo!
+static GitWrapper.GitEnvironment.GetInfoAsync(GitWrapper.Options.GitRepositoryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.Models.GitEnvironmentInfo!>!
+static GitWrapper.GitEnvironment.IsAvailable(GitWrapper.Options.GitRepositoryOptions? options = null) -> bool
+static GitWrapper.GitEnvironment.IsAvailableAsync(GitWrapper.Options.GitRepositoryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static GitWrapper.GitEnvironment.MinimumSupportedVersion.get -> System.Version!
 static GitWrapper.GitRepository.Clone(string! sourceUrl, string! workdirPath, GitWrapper.Options.CloneOptions? cloneOptions = null, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null) -> GitWrapper.GitRepository!
 static GitWrapper.GitRepository.CloneAsync(string! sourceUrl, string! workdirPath, GitWrapper.Options.CloneOptions? cloneOptions = null, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<GitWrapper.GitRepository!>!
 static GitWrapper.GitRepository.Discover(string! startingPath, GitWrapper.Options.GitRepositoryOptions? repositoryOptions = null) -> string?

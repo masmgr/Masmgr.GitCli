@@ -14,7 +14,6 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class MaintenanceOperations
     {
-        private static readonly string[] VersionArgs = { "--version" };
         private static readonly string[] AutoArgs = { "maintenance", "run", "--auto" };
         private static readonly string[] IndexArgs = { "multi-pack-index", "write" };
 
@@ -29,36 +28,8 @@ namespace GitWrapper.Operations
         }
 
         /// <summary>Gets the installed Git version without vendor suffixes.</summary>
-        public async Task<Version> GetGitVersionAsync(CancellationToken cancellationToken = default)
-        {
-            var result = await _context.RunAsync(VersionArgs, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return ParseVersion(result.StandardOutput) ?? throw new FormatException("Unrecognized Git version.");
-        }
-
-        internal static Version? ParseVersion(string output)
-        {
-            const string prefix = "git version ";
-            if (!output.StartsWith(prefix, StringComparison.Ordinal))
-            {
-                return null;
-            }
-            int end = prefix.Length;
-            int dots = 0;
-            while (end < output.Length)
-            {
-                char c = output[end];
-                if (c == '.' && dots < 2)
-                {
-                    dots++;
-                }
-                else if (c < '0' || c > '9')
-                {
-                    break;
-                }
-                end++;
-            }
-            return Version.TryParse(output.Substring(prefix.Length, end - prefix.Length), out var version) ? version : null;
-        }
+        public Task<Version> GetGitVersionAsync(CancellationToken cancellationToken = default) =>
+            GitEnvironment.ReadVersionAsync(_context.Executor, _context.WorkingDirectory, cancellationToken);
 
         /// <summary>Gets the installed Git version.</summary>
         public Version GetGitVersion() => SyncRunner.Run(() => GetGitVersionAsync());

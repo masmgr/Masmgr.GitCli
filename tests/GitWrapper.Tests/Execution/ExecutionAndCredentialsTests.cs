@@ -87,6 +87,15 @@ namespace GitWrapper.Tests.Execution
             Assert.False(ObjectId.TryParse("12345", out _));
         }
 
+        [Theory]
+        [InlineData("git version 2.56.1.windows.1\r\n", "2.56.1")]
+        [InlineData("git version 2.39.5 (Apple Git-154)", "2.39.5")]
+        [InlineData("git version 2.23", "2.23")]
+        [InlineData("git version invalid", null)]
+        [InlineData("", null)]
+        public void ParseVersion_RecognizesGitOutput(string output, string? expected) =>
+            Assert.Equal(expected, GitEnvironment.ParseVersion(output)?.ToString());
+
         [Fact]
         public void GitExecutableResolver_ThrowsGitNotFoundExceptionForMissingExplicitPath()
         {

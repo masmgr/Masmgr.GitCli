@@ -187,7 +187,7 @@ namespace GitWrapper.Tests.Properties
             Assert.NotNull(LogParser.Parse(input));
             Assert.NotNull(LogParser.ParseSummaries(input));
             Assert.NotNull(DiffParser.ParseRawZ(input));
-            _ = Operations.MaintenanceOperations.ParseVersion(input);
+            _ = GitEnvironment.ParseVersion(input);
             Assert.NotNull(RefParser.ParseBranches(input));
             Assert.NotNull(RefParser.ParseTags(input));
             Assert.NotNull(DiffParser.ParseNameStatusZ(input));

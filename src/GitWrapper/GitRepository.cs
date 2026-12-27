@@ -614,7 +614,7 @@ namespace GitWrapper
                 : Path.GetFullPath(Path.Combine(baseDir, path));
         }
 
-        private static IGitCommandExecutor CreateExecutor(GitRepositoryOptions? options)
+        internal static IGitCommandExecutor CreateExecutor(GitRepositoryOptions? options)
         {
             return options?.CommandExecutor ??
                    new CliWrapGitCommandExecutor(options?.GitExecutablePath, options?.DefaultTimeout, options?.CommandTracer);
