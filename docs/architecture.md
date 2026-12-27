@@ -35,6 +35,9 @@ flowchart TD
 | Discovery and validation | [RepositoryDiscovery](../src/GitWrapper/Operations/RepositoryDiscovery.cs) | Distinguish an exact root from a file or directory inside a worktree |
 | Repository information and HEAD | [RepositoryInfoReader](../src/GitWrapper/Operations/RepositoryInfoReader.cs) | Distinguish a detached HEAD from an unborn branch |
 | Worktree status | [StatusQuery](../src/GitWrapper/Operations/StatusQuery.cs) | Validate pathspecs before taking the read lease and resolve ambiguous branch headers within it |
+| Checkout and reset | [CheckoutOperations](../src/GitWrapper/Operations/CheckoutOperations.cs) | Separate revisions from literal file paths |
+| History edits | [HistoryEditOperations](../src/GitWrapper/Operations/HistoryEditOperations.cs) | Prepare merge, cherry-pick, revert and rebase commands and handle continue and abort requests |
+| Line history | [BlameOperations](../src/GitWrapper/Operations/BlameOperations.cs) | Validate the requested line range and read `blame --line-porcelain` output |
 | Network commands | [NetworkArguments](../src/GitWrapper/Operations/NetworkArguments.cs) | Validate fetch, pull and push options and separate the remote from flags with `--` |
 | Branch tracking | [TrackingTargetResolver](../src/GitWrapper/Operations/TrackingTargetResolver.cs) | Resolve the local branch, remote and destination ref under the caller's lease |
 | Snapshot assembly | [RepositorySnapshotReader](../src/GitWrapper/Operations/RepositorySnapshotReader.cs) | Combine status and identity under a single read lease |

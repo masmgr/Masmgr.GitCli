@@ -20,7 +20,6 @@ namespace GitWrapper
     public sealed class GitRepository : IGitRepository, IRepositorySnapshotProvider
     {
         private readonly GitRepositoryContext _context;
-        private readonly WorktreeOperations _worktree;
 
         /// <inheritdoc />
         public string WorkingDirectory => _context.WorkingDirectory;
@@ -78,7 +77,6 @@ namespace GitWrapper
         internal GitRepository(GitRepositoryContext context)
         {
             _context = context;
-            _worktree = new WorktreeOperations(_context);
 
             Index = new IndexOperations(_context);
             Commits = new CommitOperations(_context);
@@ -286,7 +284,7 @@ namespace GitWrapper
             string branchOrCommit,
             CheckoutOptions? options = null,
             CancellationToken cancellationToken = default) =>
-            _worktree.CheckoutAsync(branchOrCommit, options, cancellationToken);
+            CheckoutOperations.CheckoutAsync(_context, branchOrCommit, options, cancellationToken);
 
         /// <inheritdoc />
         public void Checkout(string branchOrCommit, CheckoutOptions? options = null) =>
@@ -297,7 +295,7 @@ namespace GitWrapper
             string committishOrBranchSpec,
             IEnumerable<string> paths,
             CancellationToken cancellationToken = default) =>
-            _worktree.CheckoutPathsAsync(committishOrBranchSpec, paths, cancellationToken);
+            CheckoutOperations.CheckoutPathsAsync(_context, committishOrBranchSpec, paths, cancellationToken);
 
         /// <inheritdoc />
         public void CheckoutPaths(string committishOrBranchSpec, IEnumerable<string> paths) =>
@@ -309,7 +307,7 @@ namespace GitWrapper
             Signature? merger = null,
             MergeOptions? options = null,
             CancellationToken cancellationToken = default) =>
-            _worktree.MergeAsync(branchOrCommit, merger, options, cancellationToken);
+            HistoryEditOperations.MergeAsync(_context, branchOrCommit, merger, options, cancellationToken);
 
         /// <inheritdoc />
         public MergeResult Merge(string branchOrCommit, Signature? merger = null, MergeOptions? options = null) =>
@@ -317,7 +315,7 @@ namespace GitWrapper
 
         /// <inheritdoc />
         public Task AbortMergeAsync(CancellationToken cancellationToken = default) =>
-            _worktree.AbortMergeAsync(cancellationToken);
+            HistoryEditOperations.AbortMergeAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public void AbortMerge() => SyncRunner.Run(() => AbortMergeAsync());
@@ -328,7 +326,7 @@ namespace GitWrapper
             Signature? committer = null,
             CherryPickOptions? options = null,
             CancellationToken cancellationToken = default) =>
-            _worktree.CherryPickAsync(committish, committer, options, cancellationToken);
+            HistoryEditOperations.CherryPickAsync(_context, committish, committer, options, cancellationToken);
 
         /// <inheritdoc />
         public MergeResult CherryPick(string committish, Signature? committer = null, CherryPickOptions? options = null) =>
@@ -336,14 +334,14 @@ namespace GitWrapper
 
         /// <inheritdoc />
         public Task AbortCherryPickAsync(CancellationToken cancellationToken = default) =>
-            _worktree.AbortCherryPickAsync(cancellationToken);
+            HistoryEditOperations.AbortCherryPickAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public void AbortCherryPick() => SyncRunner.Run(() => AbortCherryPickAsync());
 
         /// <inheritdoc />
         public Task ContinueCherryPickAsync(CancellationToken cancellationToken = default) =>
-            _worktree.ContinueCherryPickAsync(cancellationToken);
+            HistoryEditOperations.ContinueCherryPickAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public void ContinueCherryPick() => SyncRunner.Run(() => ContinueCherryPickAsync());
@@ -354,7 +352,7 @@ namespace GitWrapper
             Signature? committer = null,
             RevertOptions? options = null,
             CancellationToken cancellationToken = default) =>
-            _worktree.RevertAsync(committish, committer, options, cancellationToken);
+            HistoryEditOperations.RevertAsync(_context, committish, committer, options, cancellationToken);
 
         /// <inheritdoc />
         public MergeResult Revert(string committish, Signature? committer = null, RevertOptions? options = null) =>
@@ -362,14 +360,14 @@ namespace GitWrapper
 
         /// <inheritdoc />
         public Task AbortRevertAsync(CancellationToken cancellationToken = default) =>
-            _worktree.AbortRevertAsync(cancellationToken);
+            HistoryEditOperations.AbortRevertAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public void AbortRevert() => SyncRunner.Run(() => AbortRevertAsync());
 
         /// <inheritdoc />
         public Task ContinueRevertAsync(CancellationToken cancellationToken = default) =>
-            _worktree.ContinueRevertAsync(cancellationToken);
+            HistoryEditOperations.ContinueRevertAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public void ContinueRevert() => SyncRunner.Run(() => ContinueRevertAsync());
@@ -379,7 +377,7 @@ namespace GitWrapper
             string upstream,
             RebaseOptions? options = null,
             CancellationToken cancellationToken = default) =>
-            _worktree.RebaseAsync(upstream, options, cancellationToken);
+            HistoryEditOperations.RebaseAsync(_context, upstream, options, cancellationToken);
 
         /// <inheritdoc />
         public MergeResult Rebase(string upstream, RebaseOptions? options = null) =>
@@ -387,14 +385,14 @@ namespace GitWrapper
 
         /// <inheritdoc />
         public Task AbortRebaseAsync(CancellationToken cancellationToken = default) =>
-            _worktree.AbortRebaseAsync(cancellationToken);
+            HistoryEditOperations.AbortRebaseAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public void AbortRebase() => SyncRunner.Run(() => AbortRebaseAsync());
 
         /// <inheritdoc />
         public Task ContinueRebaseAsync(CancellationToken cancellationToken = default) =>
-            _worktree.ContinueRebaseAsync(cancellationToken);
+            HistoryEditOperations.ContinueRebaseAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public void ContinueRebase() => SyncRunner.Run(() => ContinueRebaseAsync());
@@ -404,7 +402,7 @@ namespace GitWrapper
             string filePath,
             BlameOptions? options = null,
             CancellationToken cancellationToken = default) =>
-            _worktree.BlameAsync(filePath, options, cancellationToken);
+            BlameOperations.BlameAsync(_context, filePath, options, cancellationToken);
 
         /// <inheritdoc />
         public IReadOnlyList<BlameLine> Blame(string filePath, BlameOptions? options = null) =>
@@ -415,7 +413,7 @@ namespace GitWrapper
             ResetMode resetMode,
             string? committish = null,
             CancellationToken cancellationToken = default) =>
-            _worktree.ResetAsync(resetMode, committish, cancellationToken);
+            CheckoutOperations.ResetAsync(_context, resetMode, committish, cancellationToken);
 
         /// <inheritdoc />
         public void Reset(ResetMode resetMode, string? committish = null) =>
