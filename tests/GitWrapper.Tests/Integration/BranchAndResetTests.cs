@@ -50,58 +50,80 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task RenamedBranch_MergesOnceAndRejectsFastForwardAfterDivergence()
+        public async Task BranchRename_PreservesTipAndAllowsNormalRemoval()
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            var sig = TempDirectory.DefaultSignature;
+            var initial = await CommitSharedFileAsync(repo, "base\n", "Base");
+            await repo.Branches.AddAsync("topic");
 
-            var file = Path.Combine(temp.Path, "file.txt");
-            File.WriteAllText(file, "v1\n");
-            await repo.StageAllAsync();
-            var c1 = await repo.CommitAsync("C1", sig, sig);
+            var renamed = await repo.Branches.RenameAsync("topic", "renamed");
+            Assert.Equal("renamed", renamed.FriendlyName);
+            Assert.Equal(initial.Id, renamed.TipId);
+            Assert.Null(await repo.Branches.GetAsync("topic"));
 
-            // Branch Rename and Remove (normal & force)
-            await repo.Branches.AddAsync("temp-branch");
-            var renamed = await repo.Branches.RenameAsync("temp-branch", "renamed-branch");
-            Assert.Equal("renamed-branch", renamed.FriendlyName);
+            await repo.Branches.RemoveAsync("renamed");
+            Assert.Null(await repo.Branches.GetAsync("renamed"));
+        }
 
-            await repo.CheckoutAsync("renamed-branch");
-            File.WriteAllText(Path.Combine(temp.Path, "branch-only.txt"), "data\n");
-            await repo.StageAllAsync();
-            await repo.CommitAsync("Branch commit", sig, sig);
-
+        [Fact]
+        public async Task BranchRemoval_RequiresForceForUnmergedChanges()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await CommitSharedFileAsync(repo, "base\n", "Base");
+            await repo.CheckoutAsync("topic", new CheckoutOptions { CreateBranch = true });
+            var unmerged = await CommitSharedFileAsync(repo, "topic\n", "Topic edit");
             await repo.CheckoutAsync("main");
-            // Non-fast-forward merge (--no-ff) creates merge commit with 2 parents
-            var noFfResult = await repo.MergeAsync("renamed-branch", sig, new MergeOptions
+
+            await Assert.ThrowsAnyAsync<GitException>(() => repo.Branches.RemoveAsync("topic"));
+            Assert.Equal(unmerged.Id, (await repo.Branches.GetAsync("topic"))?.TipId);
+
+            await repo.Branches.RemoveAsync("topic", force: true);
+            Assert.Null(await repo.Branches.GetAsync("topic"));
+        }
+
+        [Fact]
+        public async Task Merge_NoFastForwardCreatesTwoParentCommitOnlyOnce()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var initial = await CommitSharedFileAsync(repo, "base\n", "Base");
+            await repo.CheckoutAsync("topic", new CheckoutOptions { CreateBranch = true });
+            var topic = await CommitSharedFileAsync(repo, "topic\n", "Topic edit");
+            await repo.CheckoutAsync("main");
+
+            var result = await repo.MergeAsync("topic", TempDirectory.DefaultSignature, new MergeOptions
             {
                 FastForwardStrategy = FastForwardStrategy.NoFastForward,
-                Message = "Merge renamed-branch"
+                Message = "Merge topic"
             });
-            Assert.Equal(MergeStatus.NonFastForward, noFfResult.Status);
-            var mergeCommit = await repo.Commits.LookupAsync("HEAD");
-            Assert.Equal(2, mergeCommit?.Parents.Count);
+            Assert.Equal(MergeStatus.NonFastForward, result.Status);
+            var merge = await repo.Commits.LookupAsync("HEAD");
+            Assert.NotNull(merge);
+            Assert.Equal(new[] { initial.Id, topic.Id }, merge.Parents);
 
-            // Merging already-merged branch returns UpToDate
-            var upToDate = await repo.MergeAsync("renamed-branch", sig);
-            Assert.Equal(MergeStatus.UpToDate, upToDate.Status);
+            var repeated = await repo.MergeAsync("topic", TempDirectory.DefaultSignature);
+            Assert.Equal(MergeStatus.UpToDate, repeated.Status);
+            Assert.Equal(merge.Id, await repo.Commits.ResolveIdAsync("HEAD"));
+        }
 
-            await repo.Branches.RemoveAsync("renamed-branch");
-            Assert.Null(await repo.Branches.GetAsync("renamed-branch"));
-
-            // Diverged branch + FastForwardOnly throws NonFastForwardException
-            await repo.Branches.AddAsync("diverged", c1.Sha);
-            await repo.CheckoutAsync("diverged");
-            File.WriteAllText(Path.Combine(temp.Path, "div.txt"), "div\n");
-            await repo.StageAllAsync();
-            await repo.CommitAsync("Diverged commit", sig, sig);
-
+        [Fact]
+        public async Task Merge_FastForwardOnlyRejectsDivergenceWithoutMovingHead()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var initial = await CommitSharedFileAsync(repo, "base\n", "Base");
+            var main = await CommitSharedFileAsync(repo, "main\n", "Main edit");
+            await repo.Branches.AddAsync("topic", initial.Sha);
+            await repo.CheckoutAsync("topic");
+            await CommitSharedFileAsync(repo, "topic\n", "Topic edit");
             await repo.CheckoutAsync("main");
-            await Assert.ThrowsAsync<NonFastForwardException>(() =>
-                repo.MergeAsync("diverged", sig, new MergeOptions { FastForwardStrategy = FastForwardStrategy.FastForwardOnly }));
 
-            // Force delete unmerged branch
-            await repo.Branches.RemoveAsync("diverged", force: true);
+            var options = new MergeOptions { FastForwardStrategy = FastForwardStrategy.FastForwardOnly };
+            await Assert.ThrowsAsync<NonFastForwardException>(() =>
+                repo.MergeAsync("topic", TempDirectory.DefaultSignature, options));
+            Assert.Equal(main.Id, await repo.Commits.ResolveIdAsync("HEAD"));
         }
 
         [Fact]

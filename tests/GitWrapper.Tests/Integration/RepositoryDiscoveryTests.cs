@@ -190,14 +190,20 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task Discovery_PreservesBareAndLinkedRoots()
+        public async Task Discovery_PreservesBareRootWithoutWorktreeStatus()
         {
             using var bare = new TempDirectory();
             await GitRepository.InitAsync(bare.Path, new InitOptions { IsBare = true });
             Assert.True(GitRepository.IsValid(bare.Path));
-            Assert.True(GitRepository.OpenFrom(bare.Path).GetInfo().IsBare);
-            Assert.Null(GitRepository.OpenFrom(bare.Path).GetSnapshot().Status);
+            var opened = GitRepository.OpenFrom(bare.Path);
+            Assert.Equal(bare.Path, opened.WorkingDirectory, ignoreCase: true);
+            Assert.True(opened.GetInfo().IsBare);
+            Assert.Null(opened.GetSnapshot().Status);
+        }
 
+        [Fact]
+        public async Task Discovery_PreservesDetachedLinkedWorktreeRoot()
+        {
             using var main = new TempDirectory();
             using var linked = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(main.Path);
