@@ -82,8 +82,8 @@ namespace GitWrapper.Tests.Execution
             await Assert.ThrowsAsync<InvalidDataException>(() => recorder.CreateRepository(temp.Path).UnstageAsync("file"));
 
             Assert.Collection(recorder.Requests,
-                r => Assert.Equal("rev-parse", r.Arguments[0]),
-                r => Assert.Equal("symbolic-ref", r.Arguments[0]));
+                r => Assert.Equal("rev-parse", r.CommandName()),
+                r => Assert.Equal("symbolic-ref", r.CommandName()));
         }
 
         [Fact]

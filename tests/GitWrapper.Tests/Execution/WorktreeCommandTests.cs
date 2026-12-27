@@ -56,7 +56,7 @@ namespace GitWrapper.Tests.Execution
 
             Assert.Equal("fatal: broken index", failure.StandardError);
             Assert.Collection(recorder.Requests,
-                request => Assert.Equal("rev-parse", request.Arguments[0]),
+                request => Assert.Equal("rev-parse", request.CommandName()),
                 request => Assert.Equal(new[] { "ls-files", "--unmerged", "-z" }, request.Arguments));
         }
 

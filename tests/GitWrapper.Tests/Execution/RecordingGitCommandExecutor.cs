@@ -51,18 +51,7 @@ namespace GitWrapper.Tests.Execution
         public Dictionary<string, byte[]> BinaryOutputs { get; } = new(StringComparer.Ordinal);
 
         public GitCommandRequest SingleRequest(string command) =>
-            Assert.Single(Requests, request => CommandName(request) == command);
-
-        private static string CommandName(GitCommandRequest request)
-        {
-            var args = request.Arguments;
-            if (args.Count == 0)
-            {
-                return string.Empty;
-            }
-
-            return args.Count > 1 && args[0] == "--literal-pathspecs" ? args[1] : args[0];
-        }
+            Assert.Single(Requests, request => request.CommandName() == command);
 
         // Argument tests start with an open context so discovery does not consume a recorded response.
         public GitRepository CreateRepository(string path, GitCredentials? credentials = null)
@@ -87,7 +76,7 @@ namespace GitWrapper.Tests.Execution
                 return (response, null);
             }
 
-            var command = CommandName(request);
+            var command = request.CommandName();
             CommandResults.TryGetValue(command, out var result);
             BinaryOutputs.TryGetValue(command, out var bytes);
             return (result ?? _defaultResult, bytes);

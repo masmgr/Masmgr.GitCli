@@ -33,7 +33,7 @@ namespace GitWrapper.Tests.Execution
             var recorder = new RecordingGitCommandExecutor(exitCode, stderr: message);
             var repo = recorder.CreateRepository(temp.Path);
             await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Commits.QueryByAsync());
-            Assert.Equal("log", Assert.Single(recorder.Requests).Arguments[0]);
+            Assert.Equal("log", Assert.Single(recorder.Requests).CommandName());
         }
 
         [Fact]
@@ -45,7 +45,7 @@ namespace GitWrapper.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
             await Assert.ThrowsAnyAsync<Exceptions.GitException>(() =>
                 repo.Commits.QueryByAsync(new LogOptions { ExcludeReachableFrom = "missing" }));
-            Assert.Equal("log", Assert.Single(recorder.Requests).Arguments[0]);
+            Assert.Equal("log", Assert.Single(recorder.Requests).CommandName());
         }
 
         [Fact]
@@ -174,7 +174,7 @@ namespace GitWrapper.Tests.Execution
 
             var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => commits.MoveNextAsync().AsTask());
             Assert.Equal(message, error.StandardError);
-            Assert.Equal("log", Assert.Single(recorder.Requests).Arguments[0]);
+            Assert.Equal("log", Assert.Single(recorder.Requests).CommandName());
         }
 
         [Theory]

@@ -41,7 +41,7 @@ namespace GitWrapper.Tests.Execution
 
             foreach (var request in recorder.Requests)
             {
-                var command = request.Arguments[0];
+                var command = request.CommandName();
                 Assert.Same(command == "pull" ? credentials : null, request.Credentials);
                 var env = request.EnvironmentVariables;
                 if (command is "cherry-pick" or "revert" or "merge" or "pull")

@@ -167,7 +167,7 @@ namespace GitWrapper.Tests.Execution
 
             static void AssertUnpinned(GitCommandRequest request, string command)
             {
-                Assert.Equal(command, request.Arguments[0]);
+                Assert.Equal(command, request.CommandName());
                 Assert.Null(request.EnvironmentVariables!["GIT_DIR"]);
                 Assert.Null(request.EnvironmentVariables["GIT_WORK_TREE"]);
             }
@@ -380,10 +380,10 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal("(detached)", snapshot.Status!.BranchName);
             Assert.Equal("refs/heads/(detached)", snapshot.Head!.CanonicalName);
             Assert.Collection(recorder.Requests,
-                request => Assert.Equal("rev-parse", request.Arguments[0]),
-                request => Assert.Equal("rev-parse", request.Arguments[0]),
-                request => Assert.Equal("status", request.Arguments[0]),
-                request => Assert.Equal("config", request.Arguments[0]));
+                request => Assert.Equal("rev-parse", request.CommandName()),
+                request => Assert.Equal("rev-parse", request.CommandName()),
+                request => Assert.Equal("status", request.CommandName()),
+                request => Assert.Equal("config", request.CommandName()));
         }
 
         [Fact]

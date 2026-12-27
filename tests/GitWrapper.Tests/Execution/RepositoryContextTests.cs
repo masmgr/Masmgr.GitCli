@@ -124,7 +124,7 @@ namespace GitWrapper.Tests.Execution
             await write;
             Assert.Collection(recorder.Requests,
                 read => Assert.Same(recorder.LastOutputRead, read),
-                update => Assert.Equal("config", update.Arguments[0]));
+                update => Assert.Equal("config", update.CommandName()));
         }
 
         [Fact]

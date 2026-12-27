@@ -52,7 +52,7 @@ namespace GitWrapper.Tests.Execution
             };
             recorder.Respond = request =>
             {
-                if (request.Arguments[0] != "for-each-ref")
+                if (request.CommandName() != "for-each-ref")
                 {
                     return null;
                 }
@@ -106,11 +106,11 @@ namespace GitWrapper.Tests.Execution
             var fetched = new string('c', 40);
             recorder.Respond = request =>
             {
-                if (request.Arguments[0] != "rev-parse")
+                if (request.CommandName() != "rev-parse")
                 {
                     return null;
                 }
-                var head = recorder.Requests.Any(r => r.Arguments[0] == "pull") ? merged : previous;
+                var head = recorder.Requests.Any(r => r.CommandName() == "pull") ? merged : previous;
                 var id = request.Arguments.Contains("FETCH_HEAD^{commit}") ? fetched : head;
                 return new GitCommandResult(0, id, "", TimeSpan.Zero);
             };
@@ -137,7 +137,7 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new[] { "a b", "line\nbreak" }, result.ConflictedFiles);
             Assert.Null(result.CommitId);
             Assert.NotNull(result.ResultingHeadId);
-            Assert.DoesNotContain(recorder.Requests, request => request.Arguments[0] == "merge-base");
+            Assert.DoesNotContain(recorder.Requests, request => request.CommandName() == "merge-base");
         }
 
         [Fact]

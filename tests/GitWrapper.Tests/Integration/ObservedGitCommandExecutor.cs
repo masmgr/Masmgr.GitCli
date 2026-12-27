@@ -13,8 +13,8 @@ namespace GitWrapper.Tests.Integration
     {
         private readonly CliWrapGitCommandExecutor _git = new();
 
-        internal Action<GitCommandRequest>? Starting { get; set; }
-        internal Action<GitCommandRequest>? Completed { get; set; }
+        internal Action<string>? Starting { get; set; }
+        internal Action<string>? Completed { get; set; }
 
         public Task<GitCommandResult> ExecuteAsync(GitCommandRequest request, CancellationToken cancellationToken = default) =>
             ObserveAsync(request, () => _git.ExecuteAsync(request, cancellationToken));
@@ -28,29 +28,29 @@ namespace GitWrapper.Tests.Integration
 
         private async Task<T> ObserveAsync<T>(GitCommandRequest request, Func<Task<T>> execute)
         {
-            Starting?.Invoke(request);
+            Starting?.Invoke(request.CommandName());
             var result = await execute();
-            Completed?.Invoke(request);
+            Completed?.Invoke(request.CommandName());
             return result;
         }
 
         public async Task ReadOutputAsync(GitCommandRequest request, Func<Stream, CancellationToken, Task> read,
             CancellationToken cancellationToken)
         {
-            Starting?.Invoke(request);
+            Starting?.Invoke(request.CommandName());
             await ((IGitOutputReader)_git).ReadOutputAsync(request, read, cancellationToken);
-            Completed?.Invoke(request);
+            Completed?.Invoke(request.CommandName());
         }
 
         public async IAsyncEnumerable<string> StreamLinesAsync(GitCommandRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            Starting?.Invoke(request);
+            Starting?.Invoke(request.CommandName());
             await foreach (var line in _git.StreamLinesAsync(request, cancellationToken))
             {
                 yield return line;
             }
-            Completed?.Invoke(request);
+            Completed?.Invoke(request.CommandName());
         }
     }
 }

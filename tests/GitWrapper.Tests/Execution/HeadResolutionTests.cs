@@ -22,7 +22,7 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(detached, info.IsHeadDetached);
             Assert.False(info.IsHeadUnborn);
             Assert.Collection(recorder.Requests,
-                r => Assert.Equal("rev-parse", r.Arguments[0]),
+                r => Assert.Equal("rev-parse", r.CommandName()),
                 r => Assert.Equal(new[] { "symbolic-ref", "-q", "HEAD" }, r.Arguments));
         }
 
@@ -64,7 +64,7 @@ namespace GitWrapper.Tests.Execution
             Assert.True(info.IsHeadUnborn);
             Assert.False(info.IsHeadDetached);
             Assert.Collection(recorder.Requests,
-                r => Assert.Equal("rev-parse", r.Arguments[0]),
+                r => Assert.Equal("rev-parse", r.CommandName()),
                 r => Assert.Equal(new[] { "symbolic-ref", "-q", "HEAD" }, r.Arguments),
                 r => Assert.Equal(new[] { "show-ref", "--verify", "--quiet", "refs/heads/empty" }, r.Arguments));
         }
