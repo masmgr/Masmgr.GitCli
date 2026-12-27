@@ -107,26 +107,56 @@ namespace GitWrapper.Tests.Execution
             Assert.Empty(recorder.Requests);
         }
 
+        public static TheoryData<string?> InvalidPathEntries => new() { null, "", " ", InvalidPath };
+
         [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        [InlineData(" ")]
-        [InlineData(InvalidPath)]
-        public async Task InvalidCollectionEntries_AreRejectedBeforeAnyCommand(string? invalid)
+        [MemberData(nameof(InvalidPathEntries))]
+        public Task Stage_RejectsInvalidPathEntryBeforeExecution(string? invalid) =>
+            AssertInvalidPathEntryAsync(invalid, (repo, paths) => repo.StageAsync(paths));
+
+        [Theory]
+        [MemberData(nameof(InvalidPathEntries))]
+        public Task Unstage_RejectsInvalidPathEntryBeforeExecution(string? invalid) =>
+            AssertInvalidPathEntryAsync(invalid, (repo, paths) => repo.UnstageAsync(paths));
+
+        [Theory]
+        [MemberData(nameof(InvalidPathEntries))]
+        public Task ReadFilesBatch_RejectsInvalidPathEntryBeforeExecution(string? invalid) =>
+            AssertInvalidPathEntryAsync(invalid, (repo, paths) => repo.Objects.ReadFilesBatchAsync("HEAD", paths));
+
+        [Theory]
+        [MemberData(nameof(InvalidPathEntries))]
+        public Task QueryCommits_RejectsInvalidPathEntryBeforeExecution(string? invalid) =>
+            AssertInvalidPathEntryAsync(invalid, (repo, paths) => repo.Commits.QueryByAsync(new LogOptions { PathSpec = paths }));
+
+        [Theory]
+        [MemberData(nameof(InvalidPathEntries))]
+        public Task RetrieveStatus_RejectsInvalidPathEntryBeforeExecution(string? invalid) =>
+            AssertInvalidPathEntryAsync(invalid, (repo, paths) => repo.RetrieveStatusAsync(new StatusOptions { PathSpec = paths }));
+
+        [Theory]
+        [MemberData(nameof(InvalidPathEntries))]
+        public Task GetSnapshot_RejectsInvalidPathEntryBeforeExecution(string? invalid) =>
+            AssertInvalidPathEntryAsync(invalid, (repo, paths) => repo.GetSnapshotAsync(new StatusOptions { PathSpec = paths }));
+
+        [Theory]
+        [MemberData(nameof(InvalidPathEntries))]
+        public Task Clean_RejectsInvalidPathEntryBeforeExecution(string? invalid) =>
+            AssertInvalidPathEntryAsync(invalid, (repo, paths) => repo.Maintenance.CleanAsync(new CleanOptions { PathSpec = paths }));
+
+        [Theory]
+        [MemberData(nameof(InvalidPathEntries))]
+        public Task Compare_RejectsInvalidPathEntryBeforeExecution(string? invalid) =>
+            AssertInvalidPathEntryAsync(invalid, (repo, paths) => repo.Diff.CompareAsync(options: new DiffOptions { PathSpec = paths }));
+
+        private static async Task AssertInvalidPathEntryAsync(string? invalid, Func<GitRepository, string[], Task> execute)
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
             var repo = recorder.CreateRepository(temp.Path);
             var paths = new[] { "valid", invalid! };
 
-            await Assert.ThrowsAsync<ArgumentException>(() => repo.StageAsync(paths));
-            await Assert.ThrowsAsync<ArgumentException>(() => repo.UnstageAsync(paths));
-            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ReadFilesBatchAsync("HEAD", paths));
-            await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.QueryByAsync(new LogOptions { PathSpec = paths }));
-            await Assert.ThrowsAsync<ArgumentException>(() => repo.RetrieveStatusAsync(new StatusOptions { PathSpec = paths }));
-            await Assert.ThrowsAsync<ArgumentException>(() => repo.GetSnapshotAsync(new StatusOptions { PathSpec = paths }));
-            await Assert.ThrowsAsync<ArgumentException>(() => repo.Maintenance.CleanAsync(new CleanOptions { PathSpec = paths }));
-            await Assert.ThrowsAsync<ArgumentException>(() => repo.Diff.CompareAsync(options: new DiffOptions { PathSpec = paths }));
+            await Assert.ThrowsAsync<ArgumentException>(() => execute(repo, paths));
             Assert.Empty(recorder.Requests);
         }
 

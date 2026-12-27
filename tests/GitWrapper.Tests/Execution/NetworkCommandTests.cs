@@ -166,7 +166,7 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
-        public async Task PushAsync_BuildsForceWithLeaseSetUpstreamTagsAndDeleteFlags()
+        public async Task PushAsync_CombinesForceWithLeaseUpstreamAndTags()
         {
             var recorder = new RecordingGitCommandExecutor();
             using var temp = new Integration.TempDirectory();
@@ -184,7 +184,15 @@ namespace GitWrapper.Tests.Execution
 
             Assert.Equal(
                 new[] { "push", "--force-with-lease", "--set-upstream", "--tags", "--", "origin", "feature/x" },
-                Assert.Single(recorder.TakeRequests()).Arguments);
+                Assert.Single(recorder.Requests).Arguments);
+        }
+
+        [Fact]
+        public async Task PushAsync_DeletesRemoteBranchWithForce()
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            using var temp = new Integration.TempDirectory();
+            var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Network.PushAsync(
                 "origin",
