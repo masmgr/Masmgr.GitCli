@@ -133,57 +133,65 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task BranchMergeConflictAndReset()
+        public async Task Merge_FastForwardReportsFeatureCommit()
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            var sig = TempDirectory.DefaultSignature;
-
-            var filePath = Path.Combine(temp.Path, "shared.txt");
-            File.WriteAllText(filePath, "base\n");
-            await repo.StageAllAsync();
-            var baseCommit = await repo.CommitAsync("Base", sig, sig);
-
-            // Fast-forward merge
+            await CommitSharedFileAsync(repo, "base\n", "Base");
             await repo.CheckoutAsync("feature/ff", new CheckoutOptions { CreateBranch = true });
-            File.WriteAllText(filePath, "base\nff-change\n");
-            await repo.StageAllAsync();
-            var ffCommit = await repo.CommitAsync("FF commit", sig, sig);
+            var feature = await CommitSharedFileAsync(repo, "base\nff-change\n", "FF commit");
 
             await repo.CheckoutAsync("main");
-            var ffResult = await repo.MergeAsync("feature/ff", sig);
-            Assert.Equal(MergeStatus.FastForward, ffResult.Status);
-            Assert.Equal(ffCommit.Id, ffResult.CommitId);
+            var result = await repo.MergeAsync("feature/ff", TempDirectory.DefaultSignature);
+            Assert.Equal(MergeStatus.FastForward, result.Status);
+            Assert.Equal(feature.Id, result.CommitId);
+        }
 
-            // Conflicting merge
+        [Fact]
+        public async Task Merge_ConflictPreservesHeadAndAbortRestoresCleanTree()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await CommitSharedFileAsync(repo, "base\n", "Base");
             await repo.Branches.AddAsync("feature/conflict");
-            File.WriteAllText(filePath, "main-side\n");
-            await repo.StageAllAsync();
-            await repo.CommitAsync("Main edit", sig, sig);
-
+            var main = await CommitSharedFileAsync(repo, "main-side\n", "Main edit");
             await repo.CheckoutAsync("feature/conflict");
-            File.WriteAllText(filePath, "feature-side\n");
-            await repo.StageAllAsync();
-            await repo.CommitAsync("Feature edit", sig, sig);
+            await CommitSharedFileAsync(repo, "feature-side\n", "Feature edit");
 
             await repo.CheckoutAsync("main");
-            var conflictResult = await repo.MergeAsync("feature/conflict", sig);
-            Assert.Equal(MergeStatus.Conflicts, conflictResult.Status);
-            Assert.True(conflictResult.HasConflicts);
-            Assert.False(conflictResult.RequiresCommit);
-            Assert.Equal(conflictResult.PreviousHeadId, conflictResult.ResultingHeadId);
-            Assert.Null(conflictResult.CommitId);
-            Assert.Contains("shared.txt", conflictResult.ConflictedFiles);
+            var result = await repo.MergeAsync("feature/conflict", TempDirectory.DefaultSignature);
+            Assert.Equal(MergeStatus.Conflicts, result.Status);
+            Assert.True(result.HasConflicts);
+            Assert.False(result.RequiresCommit);
+            Assert.Equal(main.Id, result.PreviousHeadId);
+            Assert.Equal(result.PreviousHeadId, result.ResultingHeadId);
+            Assert.Null(result.CommitId);
+            Assert.Contains("shared.txt", result.ConflictedFiles);
 
             await repo.AbortMergeAsync();
-            var statusAfterAbort = await repo.RetrieveStatusAsync();
-            Assert.False(statusAfterAbort.IsDirty);
+            Assert.False((await repo.RetrieveStatusAsync()).IsDirty);
+            Assert.Equal(main.Id, (await repo.GetHeadAsync())?.TipId);
+        }
 
-            // Reset Hard back to baseCommit
-            await repo.ResetAsync(ResetMode.Hard, baseCommit.Sha);
-            var head = await repo.GetHeadAsync();
-            Assert.Equal(baseCommit.Id, head?.TipId);
-            Assert.Equal("base", File.ReadAllText(filePath).Trim());
+        [Fact]
+        public async Task HardReset_RestoresTargetCommitAndWorkingTree()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var initial = await CommitSharedFileAsync(repo, "base\n", "Base");
+            await CommitSharedFileAsync(repo, "main-side\n", "Main edit");
+
+            await repo.ResetAsync(ResetMode.Hard, initial.Sha);
+            Assert.Equal(initial.Id, (await repo.GetHeadAsync())?.TipId);
+            Assert.Equal("base", File.ReadAllText(Path.Combine(temp.Path, "shared.txt")).Trim());
+        }
+
+        private static async Task<Commit> CommitSharedFileAsync(GitRepository repo, string contents, string message)
+        {
+            File.WriteAllText(Path.Combine(repo.WorkingDirectory, "shared.txt"), contents);
+            await repo.StageAllAsync();
+            var sig = TempDirectory.DefaultSignature;
+            return await repo.CommitAsync(message, sig, sig);
         }
     }
 }
