@@ -5,8 +5,8 @@
 ```csharp
 using System;
 using System.Linq;
-using GitWrapper;
-using GitWrapper.Options;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Options;
 
 var repo = await GitRepository.OpenFromAsync(Environment.CurrentDirectory);
 var status = await repo.RetrieveStatusAsync();
@@ -26,7 +26,7 @@ Ignored files are included by default, as in LibGit2Sharp. Ignored files alone d
 not make `IsDirty` true. Set `IncludeIgnored = false` to skip them on large trees.
 To include ignored files while hiding untracked files, use
 `new StatusOptions { IncludeIgnored = true, IncludeUntracked = false }`.
-Tracked changes remain visible. GitWrapper requests both kinds of files from Git
+Tracked changes remain visible. Masmgr.GitCli requests both kinds of files from Git
 and filters out untracked entries, so large untracked directories can add work.
 
 ## Basic Repository Workflow
@@ -35,9 +35,9 @@ and filters out untracked entries, so large untracked directories can add work.
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using GitWrapper;
-using GitWrapper.Models;
-using GitWrapper.Options;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Models;
+using Masmgr.GitCli.Options;
 
 // Initialize a repository
 var repo = await GitRepository.InitAsync(
@@ -45,7 +45,7 @@ var repo = await GitRepository.InitAsync(
     new InitOptions { InitialBranchName = "main" });
 
 // Create a file, stage, and commit
-File.WriteAllText(Path.Combine(repo.WorkingDirectory, "hello.txt"), "Hello, GitWrapper!\n");
+File.WriteAllText(Path.Combine(repo.WorkingDirectory, "hello.txt"), "Hello, Masmgr.GitCli!\n");
 await repo.StageAllAsync();
 var author = new Signature("Alice", "alice@example.com", DateTimeOffset.Now);
 var commit = await repo.CommitAsync("Initial commit", author, author);
@@ -63,8 +63,8 @@ The async form returns a nullable repository. Both propagate Git errors.
 
 ```csharp
 using System;
-using GitWrapper;
-using GitWrapper.Options;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Options;
 
 var options = new GitRepositoryOptions
 {
@@ -91,16 +91,16 @@ commands. Separate calls to `GetInfo()`, `GetHead()`, `GetDefaultSignature()` an
 `RetrieveStatus()` run six in total (2 + 2 + 1 + 1). The snapshot reuses the branch
 headers from status. On a bare repository it reads HEAD separately and returns null
 for `Status`. A refresh holds one read slot until it has collected the configured
-identity. Coordinated GitWrapper writes wait for the refresh to finish. External
+identity. Coordinated Masmgr.GitCli writes wait for the refresh to finish. External
 changes can still occur between commands.
 
 To test application code without launching Git, inject `IRepositorySnapshotProvider`
-or a focused interface from `GitWrapper.Operations`. Pass the corresponding facade
+or a focused interface from `Masmgr.GitCli.Operations`. Pass the corresponding facade
 directly, for example `LoadHistory(repo.Commits)`.
 
 ```csharp
-static System.Collections.Generic.IReadOnlyList<GitWrapper.Models.Commit> LoadHistory(
-    GitWrapper.Operations.ICommitOperations commits) => commits.GetRecent(10);
+static System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit> LoadHistory(
+    Masmgr.GitCli.Operations.ICommitOperations commits) => commits.GetRecent(10);
 ```
 
 `IBranchOperations`, `IDiffOperations`, `IIndexOperations` and `INetworkOperations`
@@ -109,13 +109,13 @@ keep their original property types.
 
 ## Branches, commits and file history
 
-Import `GitWrapper` to enable the extension methods on both `GitRepository` and
+Import `Masmgr.GitCli` to enable the extension methods on both `GitRepository` and
 `IGitRepository`. Existing string overloads still accept revision expressions such as
 `HEAD~2`. The examples below use an open repository named `repo`.
 
 ```csharp
-using GitWrapper;
-using GitWrapper.Options;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Options;
 
 var branchName = await repo.GetCurrentBranchNameAsync();
 var head = await repo.GetHeadCommitAsync();
@@ -138,7 +138,7 @@ var history = await repo.Commits.GetFileHistoryAsync("src/Program.cs");
 | Detached | Branch with canonical name `HEAD` | `null` | Checked-out commit |
 
 **Migration change:** Before the first commit, check `repo.GetHead()?.TipId == null`
-or `repo.GetInfo().IsHeadUnborn`. Earlier GitWrapper versions returned a null branch.
+or `repo.GetInfo().IsHeadUnborn`. Earlier Masmgr.GitCli versions returned a null branch.
 
 - `GetRecent(count)` passes the limit to Git. Zero returns no commits. Negative counts are invalid.
 - `GetRange(from, to)` uses `from..to`, including commits reachable from `to` and excluding those reachable from `from`.
@@ -157,7 +157,7 @@ diffs, history ranges and file reads. Passing an object does not trigger another
 
 ```csharp
 using System;
-using GitWrapper;
+using Masmgr.GitCli;
 
 var signature = await repo.GetDefaultSignatureAsync();
 if (signature != null)
@@ -179,8 +179,8 @@ Use the collection overloads for cancellation or staging options.
 ## Checking one file and staging patterns
 
 ```csharp
-using GitWrapper;
-using GitWrapper.Models;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Models;
 
 var state = await repo.GetFileStatusAsync("src/a[1].cs");
 if (state.HasFlag(FileStatus.ModifiedInWorkdir))
@@ -217,7 +217,7 @@ vendor suffixes. Check it before using version-dependent operations such as
 `RunAutoAsync()` (Git 2.30+). `WriteMultiPackIndexAsync()` indexes existing packs.
 
 ```csharp
-using GitWrapper.Options;
+using Masmgr.GitCli.Options;
 
 var storage = await repo.Maintenance.CountObjectsAsync();
 if (storage.LooseObjectCount > 1000)

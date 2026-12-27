@@ -3,10 +3,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using GitWrapper;
-using GitWrapper.Credentials;
-using GitWrapper.Exceptions;
-using GitWrapper.Options;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Credentials;
+using Masmgr.GitCli.Exceptions;
+using Masmgr.GitCli.Options;
 
 namespace RemoteInspector
 {
@@ -78,15 +78,15 @@ namespace RemoteInspector
             if (mode == "https" && Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
                 uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0)
             {
-                return new UsernamePasswordCredentials(Required("GITWRAPPER_USER"), Required("GITWRAPPER_TOKEN"));
+                return new UsernamePasswordCredentials(Required("MASMGR_GITCLI_USER"), Required("MASMGR_GITCLI_TOKEN"));
             }
 
             if (mode == "ssh" && url.StartsWith("ssh://", StringComparison.OrdinalIgnoreCase))
             {
-                var key = Required("GITWRAPPER_SSH_KEY");
+                var key = Required("MASMGR_GITCLI_SSH_KEY");
                 if (!File.Exists(key) || !Path.IsPathRooted(key))
                 {
-                    throw new ArgumentException("Set GITWRAPPER_SSH_KEY to an existing absolute key path.");
+                    throw new ArgumentException("Set MASMGR_GITCLI_SSH_KEY to an existing absolute key path.");
                 }
 
                 return new SshKeyCredentials(key);

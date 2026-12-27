@@ -18,8 +18,8 @@ Choose the command matching your remote. On Windows you can use `-f net48`.
 | Mode | Inputs |
 | --- | --- |
 | `default` (omitted) | Use Git configuration, a credential helper or SSH agent. Also works with a local repository as the remote. |
-| `https` | Use an HTTPS URL without user information. Supply `GITWRAPPER_USER` and `GITWRAPPER_TOKEN` in the sample process environment via a secret store. |
-| `ssh` | Use an `ssh://` URL and set `GITWRAPPER_SSH_KEY` to the absolute path of a private key. Verify the host key and provision known_hosts first. For scp-style URLs use default mode with an SSH agent. |
+| `https` | Use an HTTPS URL without user information. Supply `MASMGR_GITCLI_USER` and `MASMGR_GITCLI_TOKEN` in the sample process environment via a secret store. |
+| `ssh` | Use an `ssh://` URL and set `MASMGR_GITCLI_SSH_KEY` to the absolute path of a private key. Verify the host key and provision known_hosts first. For scp-style URLs use default mode with an SSH agent. |
 
 The sample sets a 30-second per-command timeout. Ctrl+C requests cancellation.
 Exit codes are 0 for success, 1 for an operation failure, 2 for invalid input and
@@ -34,9 +34,9 @@ remotes use different identities. `GitRepositoryOptions.DefaultCredentials`
 applies to operations without explicit credentials.
 
 ```csharp
-using GitWrapper;
-using GitWrapper.Credentials;
-using GitWrapper.Options;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Credentials;
+using Masmgr.GitCli.Options;
 
 // HTTPS (PAT / username & password) via temporary GIT_ASKPASS scope
 var httpsCreds = new UsernamePasswordCredentials("x-access-token", personalAccessToken);
@@ -80,7 +80,7 @@ await repo.Network.PullAsync();                  // configured upstream
 await repo.Network.FetchAsync(null, new FetchOptions { AllRemotes = true });
 ```
 
-GitWrapper checks these combinations before starting Git and throws an
+Masmgr.GitCli checks these combinations before starting Git and throws an
 `ArgumentException` or a more specific argument exception for invalid input.
 
 - **Pull** requires a remote when a branch is supplied. Replace `Pull(branchName: "topic")`

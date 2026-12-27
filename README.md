@@ -1,6 +1,6 @@
-# GitWrapper
+# Masmgr.GitCli
 
-GitWrapper lets C# applications use the installed Git CLI through synchronous and
+Masmgr.GitCli lets C# applications use the installed Git CLI through synchronous and
 asynchronous APIs. It targets .NET 10 and .NET Standard 2.0, with tests on .NET 10
 and .NET Framework 4.8. It uses [CliWrap](https://github.com/Tyrrrz/CliWrap)
 and has no runtime dependency on LibGit2Sharp.
@@ -10,6 +10,11 @@ and has no runtime dependency on LibGit2Sharp.
 - Stream history and binary content or read multiple blobs in one Git process.
 - Pass cancellation tokens, configure timeouts and trace command durations.
 
+## Project scope
+
+I maintain Masmgr.GitCli as a personal project. Feedback and contributions are
+welcome. I prioritize changes based on my own needs.
+
 ## Installation
 
 Install [Git](https://git-scm.com/downloads) **2.23 or later** on the application
@@ -17,7 +22,7 @@ host. Verify `git --version` under the application account. From this checkout,
 replace the example project path and add a reference.
 
 ```powershell
-dotnet add ../MyApp/MyApp.csproj reference ./src/GitWrapper/GitWrapper.csproj
+dotnet add ../MyApp/MyApp.csproj reference ./src/Masmgr.GitCli/Masmgr.GitCli.csproj
 ```
 
 See [installation](docs/installation.md) for local NuGet builds, explicit Git paths
@@ -30,8 +35,8 @@ without editing files. Each refresh starts fresh Git commands.
 
 ```csharp
 using System;
-using GitWrapper;
-using GitWrapper.Options;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Options;
 
 var repo = await GitRepository.TryOpenFromAsync(Environment.CurrentDirectory);
 if (repo == null)
@@ -59,10 +64,10 @@ dotnet run --project samples/RepositoryInspector -f net10.0 -- .
 
 ## Migrating from LibGit2Sharp
 
-GitWrapper uses Git processes and explicit queries. Plan for process startup costs
+Masmgr.GitCli uses Git processes and explicit queries. Plan for process startup costs
 and the Git configuration of the application account.
 
-| LibGit2Sharp | GitWrapper |
+| LibGit2Sharp | Masmgr.GitCli |
 | --- | --- |
 | `new Repository(root)` | `new GitRepository(root)` for an exact root, or `GitRepository.OpenFrom(path)` to search parents |
 | `repo.Head.Tip` | `repo.GetHeadCommit()` returns null before the first commit |

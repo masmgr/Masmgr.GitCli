@@ -1,4 +1,4 @@
-# GitWrapper
+# Masmgr.GitCli
 
 Use the installed Git CLI from .NET 10 or .NET Framework 4.8 (via .NET Standard 2.0).
 The library uses CliWrap. It does not bundle Git or require LibGit2Sharp.
@@ -10,7 +10,7 @@ and geometric repacks require 2.31.
 
 ```csharp
 using System;
-using GitWrapper;
+using Masmgr.GitCli;
 
 if (GitRepository.TryOpenFrom(Environment.CurrentDirectory, out var repo))
 {
@@ -32,5 +32,10 @@ if (GitRepository.TryOpenFrom(Environment.CurrentDirectory, out var repo))
 Async methods accept cancellation tokens. To diagnose a failure, check
 `GitEnvironment.GetInfo()`, the working directory and the exception type.
 For repeated reads use a snapshot or `repo.Objects.ReadFilesBatchAsync`.
+
+## Project scope
+
+I maintain Masmgr.GitCli as a personal project. Feedback and contributions are
+welcome. I prioritize changes based on my own needs.
 
 MIT License. Copyright (c) 2026 Masaki Ikeda. The package includes the license text.

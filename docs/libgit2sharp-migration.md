@@ -10,7 +10,7 @@ such as `using Legacy = LibGit2Sharp;` to disambiguate model names.
 
 ## What changes at runtime
 
-| Concern | LibGit2Sharp | GitWrapper |
+| Concern | LibGit2Sharp | Masmgr.GitCli |
 | --- | --- | --- |
 | Deployment | Uses native libgit2 binaries. | Starts the installed Git CLI. Check the version and executable path before deployment. |
 | Lifetime | Dispose the repository with `using`. | A repository holds configuration and operation objects. It needs no disposal. Dispose streams you open and finish or dispose async enumerators. |
@@ -48,12 +48,12 @@ foreach (var commit in repo.Commits.Take(10))
 }
 ```
 
-**GitWrapper**
+**Masmgr.GitCli**
 
 ```csharp
 using System;
-using GitWrapper;
-using GitWrapper.Exceptions;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Exceptions;
 
 try
 {
@@ -94,11 +94,11 @@ var commit = repo.Commit("Update usage example", author, author);
 Console.WriteLine(commit.Sha);
 ```
 
-**GitWrapper**
+**Masmgr.GitCli**
 
 ```csharp
 using System;
-using GitWrapper;
+using Masmgr.GitCli;
 
 var repo = GitRepository.OpenFrom(path);
 var author = repo.GetDefaultSignature()
@@ -132,11 +132,11 @@ using var source = blob.GetContentStream();
 source.CopyTo(destination);
 ```
 
-**GitWrapper**
+**Masmgr.GitCli**
 
 ```csharp
 using System;
-using GitWrapper;
+using Masmgr.GitCli;
 
 var repo = await GitRepository.OpenFromAsync(path);
 var commit = await repo.LookupCommitAsync("v1.0")
@@ -148,7 +148,7 @@ if (!await repo.Objects.CopyFileToStreamAsync(commit, "README.md", destination))
 ```
 
 The LibGit2Sharp example explicitly peels an annotated tag with `^{commit}`.
-GitWrapper resolves the target commit automatically. For many files, pass paths
+Masmgr.GitCli resolves the target commit automatically. For many files, pass paths
 from `CompareFileNames` to `ReadFilesBatch` to reduce
 process launches. For a report without file contents, see the
 [release comparison sample](../samples/ReleaseReport/Program.cs).

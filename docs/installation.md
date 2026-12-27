@@ -20,7 +20,7 @@ Run the commands below from the repository root with the .NET SDK. Replace
 **Project reference** works directly from this checkout.
 
 ```powershell
-dotnet add ../MyApp/MyApp.csproj reference ./src/GitWrapper/GitWrapper.csproj
+dotnet add ../MyApp/MyApp.csproj reference ./src/Masmgr.GitCli/Masmgr.GitCli.csproj
 ```
 
 **Local NuGet package** lets another project consume a build from this checkout.
@@ -28,9 +28,9 @@ Keep your normal NuGet sources enabled for dependencies. Use a fresh version for
 each local build to avoid reusing a cached package.
 
 ```powershell
-dotnet pack ./src/GitWrapper/GitWrapper.csproj -c Release -p:PackageVersion=0.0.0-local.1 -o ./src/GitWrapper/bin/local-feed
-dotnet add ../MyApp/MyApp.csproj package GitWrapper --version 0.0.0-local.1 --no-restore
-dotnet restore ../MyApp/MyApp.csproj -p:RestoreAdditionalProjectSources="$((Resolve-Path ./src/GitWrapper/bin/local-feed).Path)"
+dotnet pack ./src/Masmgr.GitCli/Masmgr.GitCli.csproj -c Release -p:PackageVersion=0.0.0-local.1 -o ./src/Masmgr.GitCli/bin/local-feed
+dotnet add ../MyApp/MyApp.csproj package Masmgr.GitCli --version 0.0.0-local.1 --no-restore
+dotnet restore ../MyApp/MyApp.csproj -p:RestoreAdditionalProjectSources="$((Resolve-Path ./src/Masmgr.GitCli/bin/local-feed).Path)"
 ```
 
 For repeatable builds, add the local feed to your solution's NuGet sources.
@@ -49,9 +49,9 @@ the consuming application. The `net10.0` build uses CliWrap 3.12.0.
 
 ```csharp
 using System;
-using GitWrapper;
-using GitWrapper.Options;
-using GitWrapper.Exceptions;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Options;
+using Masmgr.GitCli.Exceptions;
 
 var options = new GitRepositoryOptions
 {

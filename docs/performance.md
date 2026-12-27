@@ -43,7 +43,7 @@ Raw commands always run exclusively, including read-only invocations, because
 arbitrary Git options can change which resources a command updates.
 
 ```csharp
-var options = new GitWrapper.Options.GitRepositoryOptions { MaxConcurrentReads = 2 };
+var options = new Masmgr.GitCli.Options.GitRepositoryOptions { MaxConcurrentReads = 2 };
 var repo = new GitRepository(path, options);
 await repo.Network.FetchAsync(cancellationToken: cancellationToken);
 var changes = await repo.Diff.CompareRawAsync(oldSha, newSha, cancellationToken: cancellationToken);
@@ -51,7 +51,7 @@ var changes = await repo.Diff.CompareRawAsync(oldSha, newSha, cancellationToken:
 
 - Use the same positive read limit, canonical path and local temporary directory across
   workers. Instances and processes coordinate through file handles in
-  `Path.GetTempPath()/GitWrapperLocks`. Empty lock files can persist after release.
+  `Path.GetTempPath()/Masmgr.GitCliLocks`. Empty lock files can persist after release.
   Leave them in place while workers run. Main and linked worktrees share a lock.
 - Separate machines, different temporary directories, path aliases such as symlinks,
   other Git clients and direct executor calls do not share these guarantees.
@@ -77,7 +77,7 @@ var changes = await repo.Diff.CompareRawAsync(oldSha, newSha, cancellationToken:
 ## Fast Tag/Commit Diff & Batch File Content Retrieval
 
 ```csharp
-using GitWrapper.Options;
+using Masmgr.GitCli.Options;
 
 // 1. Get only added/modified file names between two tags without rename detection overhead
 var changedFiles = await repo.Diff.CompareFileNamesAsync("v1.0", "v2.0", new DiffOptions
@@ -145,7 +145,7 @@ Keep the entries when multiple paths may reference the same blob.
 
 ```csharp
 using System.Linq;
-using GitWrapper.Options;
+using Masmgr.GitCli.Options;
 
 var changes = await repo.Diff.CompareRawAsync("v1.0", "v2.0", new DiffOptions
 {
@@ -195,8 +195,8 @@ Run from the repository root. The arguments select the number of files and
 commits. Use `net10.0` for the modern runtime.
 
 ```powershell
-dotnet run -c Release -f net48 --project benchmarks/GitWrapper.Benchmarks -- 1000 1000
-dotnet run -c Release -f net48 --project benchmarks/GitWrapper.Benchmarks -- 5000 50000
+dotnet run -c Release -f net48 --project benchmarks/Masmgr.GitCli.Benchmarks -- 1000 1000
+dotnet run -c Release -f net48 --project benchmarks/Masmgr.GitCli.Benchmarks -- 5000 50000
 ```
 
 The harness imports a temporary repository with distinct eight-byte files and
@@ -218,8 +218,8 @@ modes are `bytes`, `text` and `copy`. The multi-file modes are `paths`, `ids`,
 `enum` and `callback`.
 
 ```powershell
-dotnet run -c Release -f net10.0 --project benchmarks/GitWrapper.Benchmarks -- --memory bytes 128
-dotnet run -c Release -f net48 --project benchmarks/GitWrapper.Benchmarks -- --memory paths 32 4
+dotnet run -c Release -f net10.0 --project benchmarks/Masmgr.GitCli.Benchmarks -- --memory bytes 128
+dotnet run -c Release -f net48 --project benchmarks/Masmgr.GitCli.Benchmarks -- --memory paths 32 4
 ```
 
 Each invocation creates a temporary repository of compressible ASCII files

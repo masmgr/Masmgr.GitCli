@@ -1,13 +1,13 @@
 # AGENTS.md
 
-Guidelines for AI coding agents and contributors working on **GitWrapper**.
+Guidelines for AI coding agents and contributors working on **Masmgr.GitCli**.
 
 ## Project Overview
 
-`GitWrapper` is a `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Git CLI, powered by `CliWrap` and designed as a replacement for `LibGit2Sharp`.
+`Masmgr.GitCli` is a `.NET Standard 2.0` / `.NET Framework 4.8` compatible C# wrapper around the Git CLI, powered by `CliWrap` and designed as a replacement for `LibGit2Sharp`.
 
-- **Library**: `src/GitWrapper/GitWrapper.csproj` — multi-targets `netstandard2.0;net10.0` (only runtime dependency: `CliWrap`, plus `Microsoft.Bcl.AsyncInterfaces` on `netstandard2.0`).
-- **Tests**: `tests/GitWrapper.Tests/GitWrapper.Tests.csproj` — multi-targets `net10.0;net48` (using `Microsoft.NETFramework.ReferenceAssemblies.net48`, `xUnit`, `FsCheck.Xunit`, and `coverlet.collector`).
+- **Library**: `src/Masmgr.GitCli/Masmgr.GitCli.csproj` — multi-targets `netstandard2.0;net10.0` (only runtime dependency: `CliWrap`, plus `Microsoft.Bcl.AsyncInterfaces` on `netstandard2.0`).
+- **Tests**: `tests/Masmgr.GitCli.Tests/Masmgr.GitCli.Tests.csproj` — multi-targets `net10.0;net48` (using `Microsoft.NETFramework.ReferenceAssemblies.net48`, `xUnit`, `FsCheck.Xunit`, and `coverlet.collector`).
 - **Minimum Git CLI**: Git **2.23+** (Git **2.27+** for `commit-graph --changed-paths`; Git **2.31+** for `repack --geometric`).
 
 ## Repository Structure
@@ -15,7 +15,7 @@ Guidelines for AI coding agents and contributors working on **GitWrapper**.
 See [Architecture](docs/architecture.md) for command flow, access modes, and executor boundaries.
 
 ```text
-src/GitWrapper/
+src/Masmgr.GitCli/
   Credentials/   # UsernamePasswordCredentials (GIT_ASKPASS), SshKeyCredentials (GIT_SSH_COMMAND)
   Exceptions/    # GitException hierarchy and GitExceptionClassifier
   Execution/     # IGitCommandExecutor, CliWrapGitCommandExecutor, SyncRunner, GitCommandSanitizer
@@ -26,7 +26,7 @@ src/GitWrapper/
   Parsers/       # Machine-readable Git CLI output parsers and ParserPrimitives
   IGitRepository.cs / GitRepository.cs
 
-tests/GitWrapper.Tests/
+tests/Masmgr.GitCli.Tests/
   Execution/     # Mock executor argument tests, timeouts, cancellation, credential script tests
   Integration/   # Real Git CLI scenarios grouped by feature, concurrency and scale tests
   Parsers/       # Example-based parser tests grouped by Git output format
@@ -36,7 +36,7 @@ tests/GitWrapper.Tests/
 ## Mandatory Engineering Conventions
 
 ### 1. `.NET Standard 2.0` & `.NET Framework 4.8` Compatibility
-- Keep `src/GitWrapper` strictly compatible with `netstandard2.0`:
+- Keep `src/Masmgr.GitCli` strictly compatible with `netstandard2.0`:
   - Avoid APIs unavailable in `netstandard2.0` (e.g. `string.Contains(string, StringComparison)`, `string.Split(char, StringSplitOptions)`, `ArgumentNullException.ThrowIfNull`, `HashCode`, `Index`/`Range`).
   - Use `Guard.NotNull` / `Guard.NotNullOrWhiteSpace` and `ParserPrimitives` shared separator arrays (`static readonly char[]`).
 - Always append `.ConfigureAwait(false)` to every `await` in library code (`CA2007` is enforced).
@@ -59,8 +59,8 @@ tests/GitWrapper.Tests/
   - `<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>`
   - `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
 - `.editorconfig` sets the severity of `CA1501`, `CA1502`, `CA1505`, and `CA1506`. `Directory.Build.props` loads the thresholds from `CodeMetricsConfig.txt`. Keep methods small and focused.
-- `CS1591` is enabled on `src/GitWrapper`: **all public types, methods, properties, and enum members must have concise English XML documentation comments** (`/// <summary>...` or `/// <inheritdoc />`).
-- `Microsoft.CodeAnalysis.PublicApiAnalyzers` tracks the public API surface in `src/GitWrapper/PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`. Update `PublicAPI.Unshipped.txt` whenever adding or modifying public APIs.
+- `CS1591` is enabled on `src/Masmgr.GitCli`: **all public types, methods, properties, and enum members must have concise English XML documentation comments** (`/// <summary>...` or `/// <inheritdoc />`).
+- `Microsoft.CodeAnalysis.PublicApiAnalyzers` tracks the public API surface in `src/Masmgr.GitCli/PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`. Update `PublicAPI.Unshipped.txt` whenever adding or modifying public APIs.
 - All documentation (`README.md`, `AGENTS.md`, XML comments) must be written in English.
 
 ## Verification Commands
@@ -69,21 +69,21 @@ Always run formatting, build, and tests before committing:
 
 ```powershell
 # Format code according to .editorconfig
-dotnet format GitWrapper.sln --no-restore
+dotnet format Masmgr.GitCli.sln --no-restore
 
 # Build in Release (verifies analyzers, complexity gates, and CS1591 XML docs)
-dotnet build GitWrapper.sln -c Release
+dotnet build Masmgr.GitCli.sln -c Release
 
 # Run full test suite (unit, FsCheck PBT, integration, concurrency, scale, stateful PBT)
-dotnet test GitWrapper.sln -c Release
+dotnet test Masmgr.GitCli.sln -c Release
 
 # Optional: run specific test categories
-dotnet test GitWrapper.sln -c Release --filter "Category=Concurrency"
-dotnet test GitWrapper.sln -c Release --filter "Category=Scale"
-dotnet test GitWrapper.sln -c Release --filter "Category=StatefulPBT"
+dotnet test Masmgr.GitCli.sln -c Release --filter "Category=Concurrency"
+dotnet test Masmgr.GitCli.sln -c Release --filter "Category=Scale"
+dotnet test Masmgr.GitCli.sln -c Release --filter "Category=StatefulPBT"
 
 # Collect Cobertura code coverage
-dotnet test GitWrapper.sln --collect:"XPlat Code Coverage" --settings coverlet.runsettings --results-directory TestResults
+dotnet test Masmgr.GitCli.sln --collect:"XPlat Code Coverage" --settings coverlet.runsettings --results-directory TestResults
 ```
 
 ## Testing Expectations

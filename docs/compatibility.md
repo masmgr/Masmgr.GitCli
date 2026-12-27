@@ -1,9 +1,9 @@
 # Compatibility
 
-GitWrapper delegates to an installed Git CLI. Migrating an application requires
+Masmgr.GitCli delegates to an installed Git CLI. Migrating an application requires
 changes to its API calls and deployment. The comparison baseline is LibGit2Sharp
-0.30.0. The [repository tests](../tests/GitWrapper.CompatibilityTests/RepositoryCompatibilityTests.cs)
-and [consumer workflows](../tests/GitWrapper.CompatibilityTests/ConsumerWorkflowTests.cs)
+0.30.0. The [repository tests](../tests/Masmgr.GitCli.CompatibilityTests/RepositoryCompatibilityTests.cs)
+and [consumer workflows](../tests/Masmgr.GitCli.CompatibilityTests/ConsumerWorkflowTests.cs)
 compare both libraries on shared temporary repositories.
 
 ## Runtime and Git versions
@@ -25,7 +25,7 @@ initial branch selection 2.28, automatic maintenance 2.30 and geometric repacks
 | Opening and HEAD | Root, nested path, unborn and detached HEAD | Opt into ancestor discovery. A snapshot has null status for a bare repository. |
 | Status and staging | Combined flags, missing and ignored files, renames, conflict paths, wildcard staging | Use explicit pathspec helpers for patterns. A single path filter can hide rename pairs. |
 | History and identity | Signature, offset, subject, message endings and bounded linear history | Equal commit timestamps can produce a different order and a different subset under a limit. Compare by ID when order is incidental. |
-| Tags and objects | Annotated tag, binary, empty and missing blobs, batch reads at a pinned revision | GitWrapper peels commit tags. LibGit2Sharp may need `^{commit}`. A missing blob returns null. |
+| Tags and objects | Annotated tag, binary, empty and missing blobs, batch reads at a pinned revision | Masmgr.GitCli peels commit tags. LibGit2Sharp may need `^{commit}`. A missing blob returns null. |
 | Remotes | Advertised refs, local push, tracking and pull with different branch names | Tests use local remotes. Live HTTPS and SSH authentication depends on the host environment. |
 | Advanced operations | API mapping only for maintenance, worktrees, submodules and archives | No claim of equivalent LibGit2Sharp behavior. Test relevant workflows against your Git versions. |
 
@@ -35,7 +35,7 @@ Start with the [migration guide](libgit2sharp-migration.md) for behavior differe
 and paired examples covering discovery, history, commits and reading file content.
 Use the table below to locate individual operations.
 
-| LibGit2Sharp | GitWrapper (Async / Sync) |
+| LibGit2Sharp | Masmgr.GitCli (Async / Sync) |
 | :--- | :--- |
 | `Repository.Init(path)` | `GitRepository.InitAsync(path)` / `Init(path)` |
 | `Repository.Clone(url, path, opts)` | `GitRepository.CloneAsync(url, path, opts)` / `Clone(...)` |
@@ -97,7 +97,7 @@ fully qualified, so a Windows drive-relative path such as `C:folder` is invalid.
 
 For a bare repository, `WorkingDirectory` is the bare repository directory and worktree operations remain unavailable.
 This also applies when the bare directory is named `.git`. When opening a
-repository with `core.worktree`, GitWrapper uses the worktree resolved by Git
+repository with `core.worktree`, Masmgr.GitCli uses the worktree resolved by Git
 for file operations. Reopen the repository after changing that setting.
 For a separate Git directory created with `--separate-git-dir`, open the
 checkout containing the `.git` file. Opening the administrative directory
@@ -105,7 +105,7 @@ alone raises `InvalidDataException` if its worktree cannot be determined.
 
 ### Migrating status and commit handling
 
-| Previously in GitWrapper | Current behavior |
+| Previously in Masmgr.GitCli | Current behavior |
 | --- | --- |
 | On Windows, a directory with different casing could be rejected only while it existed on disk. | `GetFileStatus` matches worktree-relative names case-sensitively. A case-only variant with no matching file or Git status returns `Nonexistent`. |
 | `GetFileStatus` could combine the changes under a moved or deleted directory. | A directory raises `ArgumentException` even when only its descendants remain in Git. A replacement file reports only its own flags. |
@@ -212,7 +212,7 @@ Direct remote refs such as `origin/release/HEAD` remain visible. The public
 `RefParser.BranchFormat` still has six fields, so parsing that legacy format
 retains the suffix check when no symbolic target field is available.
 
-GitWrapper preserves leading and trailing Unicode whitespace in branch names,
+Masmgr.GitCli preserves leading and trailing Unicode whitespace in branch names,
 upstream names, remote refs and worktree branch refs. For example, a branch
 named `main` and one named `main` followed by U+3000 are distinct.
 
@@ -244,7 +244,7 @@ commits at once.
 Git command failures such as running outside a repository now propagate as `GitException` subclasses.
 Catch `RepositoryNotFoundException` separately when the application can prompt for another directory.
 
-When Git cannot resolve HEAD, GitWrapper checks that it points to an absent local
+When Git cannot resolve HEAD, Masmgr.GitCli checks that it points to an absent local
 branch before treating it as unborn. A broken ref or a missing commit object
 raises a `GitException` before `Unstage` changes the index. A normal committed
 HEAD still needs only one lookup before unstaging.

@@ -1,7 +1,7 @@
 using System;
-using GitWrapper;
-using GitWrapper.Exceptions;
-using GitWrapper.Options;
+using Masmgr.GitCli;
+using Masmgr.GitCli.Exceptions;
+using Masmgr.GitCli.Options;
 
 namespace ReleaseReport
 {

@@ -13,7 +13,7 @@ Local package versions are for testing. A successful pack does not publish a rel
 
 ## Release review
 
-1. Review the public surface in `src/GitWrapper/PublicAPI.Unshipped.txt` and behavioral differences in the [compatibility guide](compatibility.md). Include callers using both synchronous and asynchronous APIs.
+1. Review the public surface in `src/Masmgr.GitCli/PublicAPI.Unshipped.txt` and behavioral differences in the [compatibility guide](compatibility.md). Include callers using both synchronous and asynchronous APIs.
 2. Run formatting, the Release build, both test frameworks and the [migration checks](libgit2sharp-migration.md). Record the SDK and Git versions used.
 3. For a published release, move released entries into `PublicAPI.Shipped.txt` and keep pending entries separate. Confirm authorship, MIT license, approved package ID, version, project URL and repository URL.
 4. Pack locally and inspect the manifest, standalone README, icon, license, XML docs, target assemblies and symbols. Restore the package in a clean consumer before distribution.
@@ -27,21 +27,21 @@ type-specific CA1506 exception to preserve its existing API across operation gro
 
 ```powershell
 # Build (enforces analyzers, code style, complexity metrics, and XML documentation)
-dotnet build GitWrapper.sln -c Release
+dotnet build Masmgr.GitCli.sln -c Release
 
 # Run unit, FsCheck property-based, Git CLI integration and compatibility tests
-dotnet test GitWrapper.sln -c Release
+dotnet test Masmgr.GitCli.sln -c Release
 
 # Compare both libraries on the same temporary repositories
-dotnet test tests/GitWrapper.CompatibilityTests/GitWrapper.CompatibilityTests.csproj -c Release
+dotnet test tests/Masmgr.GitCli.CompatibilityTests/Masmgr.GitCli.CompatibilityTests.csproj -c Release
 
 # Collect Cobertura code coverage
-dotnet test GitWrapper.sln --collect:"XPlat Code Coverage" --settings coverlet.runsettings --results-directory TestResults
+dotnet test Masmgr.GitCli.sln --collect:"XPlat Code Coverage" --settings coverlet.runsettings --results-directory TestResults
 ```
 
-The [repository suite](../tests/GitWrapper.CompatibilityTests/RepositoryCompatibilityTests.cs)
-compares GitWrapper with LibGit2Sharp 0.30.0 on .NET 10 and .NET Framework 4.8.
+The [repository suite](../tests/Masmgr.GitCli.CompatibilityTests/RepositoryCompatibilityTests.cs)
+compares Masmgr.GitCli with LibGit2Sharp 0.30.0 on .NET 10 and .NET Framework 4.8.
 It covers repository discovery, snapshot metadata, single-file and aggregate status,
 pathspec staging, upstream tracking, push and pull, renames, diffs, commit messages,
 signatures, annotated tags, detached HEAD, binary content and conflicts.
-The GitWrapper library and its NuGet package have no dependency on LibGit2Sharp.
+The Masmgr.GitCli library and its NuGet package have no dependency on LibGit2Sharp.

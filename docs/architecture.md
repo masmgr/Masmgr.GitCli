@@ -1,6 +1,6 @@
-# GitWrapper architecture
+# Masmgr.GitCli architecture
 
-GitWrapper ships as one library. The public API stays compatible with existing
+Masmgr.GitCli ships as one library. The public API stays compatible with existing
 `IGitRepository` and `IGitCommandExecutor` implementations. Internal types separate
 repository lifetime, Git operations, concurrency and process execution.
 
@@ -32,27 +32,27 @@ flowchart TD
 
 | Responsibility | Owner | Example |
 | --- | --- | --- |
-| Public entry points and synchronous wrappers | [GitRepository](../src/GitWrapper/GitRepository.cs) | Delegate a status query to `Index` and use `SyncRunner` for synchronous calls |
-| Initialization and cloning | [RepositoryFactory](../src/GitWrapper/Operations/RepositoryFactory.cs) | Hold the destination lock during setup, including directory creation for init |
-| Discovery and validation | [RepositoryDiscovery](../src/GitWrapper/Operations/RepositoryDiscovery.cs) | Distinguish an exact root from a file or directory inside a worktree |
-| Repository information and HEAD | [RepositoryInfoReader](../src/GitWrapper/Operations/RepositoryInfoReader.cs) | Distinguish a detached HEAD from an unborn branch |
-| Worktree status | [StatusQuery](../src/GitWrapper/Operations/StatusQuery.cs) | Validate pathspecs before taking the read lease and resolve ambiguous branch headers within it |
-| Single-file status | [FileStatusQuery](../src/GitWrapper/Operations/FileStatusQuery.cs) | Match one literal path against worktree and index entries under one read lease |
-| Checkout and reset | [CheckoutOperations](../src/GitWrapper/Operations/CheckoutOperations.cs) | Separate revisions from literal file paths |
-| History edits | [HistoryEditOperations](../src/GitWrapper/Operations/HistoryEditOperations.cs) | Prepare merge, cherry-pick, revert and rebase commands and handle continue and abort requests |
-| Line history | [BlameOperations](../src/GitWrapper/Operations/BlameOperations.cs) | Validate the requested line range and read `blame --line-porcelain` output |
-| Diff commands | [DiffArguments](../src/GitWrapper/Operations/DiffArguments.cs) | Capture one comparison and build the requested output formats from it |
-| Network commands | [NetworkArguments](../src/GitWrapper/Operations/NetworkArguments.cs) | Validate fetch, pull and push options and separate the remote from flags with `--` |
-| Branch tracking | [TrackingTargetResolver](../src/GitWrapper/Operations/TrackingTargetResolver.cs) | Resolve the local branch, remote and destination ref under the caller's lease |
-| Snapshot assembly | [RepositorySnapshotReader](../src/GitWrapper/Operations/RepositorySnapshotReader.cs) | Combine status and identity under a single read lease |
-| Command arguments, access mode and exit semantics | [Operations](../src/GitWrapper/Operations) | Interpret a silent exit 1 from a configuration lookup as an absent key |
-| Repository commands and lease lifetime | [GitRepositoryContext](../src/GitWrapper/Operations/GitRepositoryContext.cs) | Hold the read slot until the caller disposes the log enumerator |
-| Repository settings | [RepositorySettings](../src/GitWrapper/Operations/RepositorySettings.cs) | Capture the executor, credentials and read limits once before discovery or setup |
-| Location and locking | [RepositoryState](../src/GitWrapper/Operations/RepositoryState.cs) | Associate a location and its gate with the captured settings |
-| Cross-instance and cross-process coordination | [RepositoryGate](../src/GitWrapper/Internal/RepositoryGate.cs) | Wait for readers to finish before admitting an exclusive command |
-| Process setup, pipes, timeout, credentials and tracing | [Execution](../src/GitWrapper/Execution) | Scope temporary credentials to one process |
-| Diagnostic text | [GitDiagnostics](../src/GitWrapper/Internal/GitDiagnostics.cs) | Recognize Git messages in the C locale for operations and exception classification |
-| Git output formats | [Parsers](../src/GitWrapper/Parsers) | Decode NUL-separated status entries into model objects |
+| Public entry points and synchronous wrappers | [GitRepository](../src/Masmgr.GitCli/GitRepository.cs) | Delegate a status query to `Index` and use `SyncRunner` for synchronous calls |
+| Initialization and cloning | [RepositoryFactory](../src/Masmgr.GitCli/Operations/RepositoryFactory.cs) | Hold the destination lock during setup, including directory creation for init |
+| Discovery and validation | [RepositoryDiscovery](../src/Masmgr.GitCli/Operations/RepositoryDiscovery.cs) | Distinguish an exact root from a file or directory inside a worktree |
+| Repository information and HEAD | [RepositoryInfoReader](../src/Masmgr.GitCli/Operations/RepositoryInfoReader.cs) | Distinguish a detached HEAD from an unborn branch |
+| Worktree status | [StatusQuery](../src/Masmgr.GitCli/Operations/StatusQuery.cs) | Validate pathspecs before taking the read lease and resolve ambiguous branch headers within it |
+| Single-file status | [FileStatusQuery](../src/Masmgr.GitCli/Operations/FileStatusQuery.cs) | Match one literal path against worktree and index entries under one read lease |
+| Checkout and reset | [CheckoutOperations](../src/Masmgr.GitCli/Operations/CheckoutOperations.cs) | Separate revisions from literal file paths |
+| History edits | [HistoryEditOperations](../src/Masmgr.GitCli/Operations/HistoryEditOperations.cs) | Prepare merge, cherry-pick, revert and rebase commands and handle continue and abort requests |
+| Line history | [BlameOperations](../src/Masmgr.GitCli/Operations/BlameOperations.cs) | Validate the requested line range and read `blame --line-porcelain` output |
+| Diff commands | [DiffArguments](../src/Masmgr.GitCli/Operations/DiffArguments.cs) | Capture one comparison and build the requested output formats from it |
+| Network commands | [NetworkArguments](../src/Masmgr.GitCli/Operations/NetworkArguments.cs) | Validate fetch, pull and push options and separate the remote from flags with `--` |
+| Branch tracking | [TrackingTargetResolver](../src/Masmgr.GitCli/Operations/TrackingTargetResolver.cs) | Resolve the local branch, remote and destination ref under the caller's lease |
+| Snapshot assembly | [RepositorySnapshotReader](../src/Masmgr.GitCli/Operations/RepositorySnapshotReader.cs) | Combine status and identity under a single read lease |
+| Command arguments, access mode and exit semantics | [Operations](../src/Masmgr.GitCli/Operations) | Interpret a silent exit 1 from a configuration lookup as an absent key |
+| Repository commands and lease lifetime | [GitRepositoryContext](../src/Masmgr.GitCli/Operations/GitRepositoryContext.cs) | Hold the read slot until the caller disposes the log enumerator |
+| Repository settings | [RepositorySettings](../src/Masmgr.GitCli/Operations/RepositorySettings.cs) | Capture the executor, credentials and read limits once before discovery or setup |
+| Location and locking | [RepositoryState](../src/Masmgr.GitCli/Operations/RepositoryState.cs) | Associate a location and its gate with the captured settings |
+| Cross-instance and cross-process coordination | [RepositoryGate](../src/Masmgr.GitCli/Internal/RepositoryGate.cs) | Wait for readers to finish before admitting an exclusive command |
+| Process setup, pipes, timeout, credentials and tracing | [Execution](../src/Masmgr.GitCli/Execution) | Scope temporary credentials to one process |
+| Diagnostic text | [GitDiagnostics](../src/Masmgr.GitCli/Internal/GitDiagnostics.cs) | Recognize Git messages in the C locale for operations and exception classification |
+| Git output formats | [Parsers](../src/Masmgr.GitCli/Parsers) | Decode NUL-separated status entries into model objects |
 
 The public facade exposes many existing types. Keep command logic in the feature
 that owns it. The facade's class coupling exception is documented in
@@ -102,7 +102,7 @@ coordinates readers and writers. It does not parse Git command lines.
 
 On a typical committed worktree, `GetSnapshotAsync` reads metadata and the
 worktree root together, then checks symbolic HEAD, status and the configured
-identity. The four commands share one read lease. A queued GitWrapper writer
+identity. The four commands share one read lease. A queued Masmgr.GitCli writer
 waits until the refresh finishes. A bare repository reads HEAD separately
 and skips status. Other Git clients and direct filesystem changes can still
 affect the result. See
@@ -133,7 +133,7 @@ line ending, while `status --porcelain=v2 -z` terminates each header with NUL.
 
 ## Child process environment
 
-[RepositoryCommand](../src/GitWrapper/Operations/RepositoryCommand.cs) clears
+[RepositoryCommand](../src/Masmgr.GitCli/Operations/RepositoryCommand.cs) clears
 inherited repository locations, including `GIT_DIR`, `GIT_WORK_TREE`,
 `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and object directory overrides. Discovery,
 init and clone start with those locations unset.
@@ -166,7 +166,7 @@ ambiguous HEAD diagnostic. The metadata preceding that line must still be valid.
 Malformed metadata raises `InvalidDataException`.
 
 `RevisionResolver` compares the reported name with `symbolic-ref -q HEAD`.
-[ResolvedHead](../src/GitWrapper/Operations/ResolvedHead.cs) retains the full
+[ResolvedHead](../src/Masmgr.GitCli/Operations/ResolvedHead.cs) retains the full
 symbolic target. A detached HEAD has no target. A symbolic HEAD outside
 `refs/heads/` has a target but no local branch name. Both appear as `HEAD`
 in the branch view returned by `GetHead` and `GetSnapshot`.
@@ -187,7 +187,7 @@ so Git can apply `branch.autoSetupMerge`. Otherwise it starts from the tip ID.
 Tags use the tip ID. Explicit targets follow Git's revision rules.
 
 Once the repository is open, `GitRepositoryContext.CreateRequest` uses the same
-[RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs) for
+[RepositoryLocation](../src/Masmgr.GitCli/Operations/RepositoryLocation.cs) for
 text, raw, binary and streaming commands. It pins the absolute `GIT_DIR` and,
 for a worktree, `GIT_WORK_TREE` on every request. The gate derives its
 lock identity from the same Git directory. With the built-in executor the
@@ -288,12 +288,12 @@ producer and releases its read lease.
 ## Binary output and custom executors
 
 `FileContentReader` handles single files. Before taking a read lease,
-`FileBatchReader` creates one [TreePath](../src/GitWrapper/Internal/TreePath.cs)
+`FileBatchReader` creates one [TreePath](../src/Masmgr.GitCli/Internal/TreePath.cs)
 per distinct input spelling. The original string is the result key. Tree
 queries, fallback requests and individual reads for paths containing line
 breaks all use the same normalized path.
 
-[TreeBatchLookup](../src/GitWrapper/Operations/TreeBatchLookup.cs)
+[TreeBatchLookup](../src/Masmgr.GitCli/Operations/TreeBatchLookup.cs)
 uses `TreeQueryPlanner` to split large requests into literal tree queries.
 When several queries are needed, it resolves the tree once. If a lookup cannot
 provide all blob IDs, the fallback uses that same tree for path-based requests.
@@ -346,13 +346,13 @@ already buffered data. Single-file reads on custom executors keep the
 ## Verifying changes
 
 Run the [solution checks](versioning.md#building-testing-and-coverage).
-[RepositoryContextTests](../tests/GitWrapper.Tests/Execution/RepositoryContextTests.cs)
+[RepositoryContextTests](../tests/Masmgr.GitCli.Tests/Execution/RepositoryContextTests.cs)
 cover nested scopes, configuration snapshots, byte budgets and cancellation.
-[ConcurrencyAndLockingTests](../tests/GitWrapper.Tests/Integration/ConcurrencyAndLockingTests.cs)
+[ConcurrencyAndLockingTests](../tests/Masmgr.GitCli.Tests/Integration/ConcurrencyAndLockingTests.cs)
 cover reader limits, cancellation and lock recovery.
-[ParallelRepositoryTests](../tests/GitWrapper.Tests/Integration/ParallelRepositoryTests.cs)
+[ParallelRepositoryTests](../tests/Masmgr.GitCli.Tests/Integration/ParallelRepositoryTests.cs)
 check parallel reads and commits across repository instances.
-[QueuedWriterTests](../tests/GitWrapper.Tests/Integration/QueuedWriterTests.cs)
+[QueuedWriterTests](../tests/Masmgr.GitCli.Tests/Integration/QueuedWriterTests.cs)
 use `ObservedGitCommandExecutor` to queue a writer after a specific command
 inside a lease. For example, a writer queued during a snapshot must wait
 until the final identity query finishes.
@@ -364,14 +364,14 @@ release. A timeout reports the last completed step. The synchronous and
 asynchronous blob enumeration tests each check that another read can acquire
 the only available slot after early disposal.
 
-[BlobBufferLifetimeTests](../tests/GitWrapper.Tests/Execution/BlobBufferLifetimeTests.cs)
+[BlobBufferLifetimeTests](../tests/Masmgr.GitCli.Tests/Execution/BlobBufferLifetimeTests.cs)
 check completion, cancellation and early disposal with buffered and streaming
 executors.
 
-[CommandValidation](../tests/GitWrapper.Tests/Execution/CommandValidation.cs)
+[CommandValidation](../tests/Masmgr.GitCli.Tests/Execution/CommandValidation.cs)
 checks that rejected arguments never reach Git. Setup, revision, path,
 numeric option and network tests group the checks by input type.
-[Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature.
+[Execution tests](../tests/Masmgr.GitCli.Tests/Execution) check arguments by feature.
 Repository setup, command environments, metadata and Git installation probes
 have separate fixtures. For object reads, keep direct file reads, batch
 protocols and tree lookups in their respective fixtures.
@@ -385,17 +385,17 @@ Use `RecordingGitCommandExecutor.Streaming` to exercise the
 All modes honor `ThrowOnNonZeroExitCode`. A failed streaming command can
 deliver partial output before it throws, just like the built-in executor.
 Assert order when the sequence matters, as in
-[SyncWrapperTests](../tests/GitWrapper.Tests/Execution/SyncWrapperTests.cs).
-[SyncRunnerTests](../tests/GitWrapper.Tests/Execution/SyncRunnerTests.cs) check
+[SyncWrapperTests](../tests/Masmgr.GitCli.Tests/Execution/SyncWrapperTests.cs).
+[SyncRunnerTests](../tests/Masmgr.GitCli.Tests/Execution/SyncRunnerTests.cs) check
 context handling without starting Git. The
-[synchronization context integration test](../tests/GitWrapper.Tests/Integration/SynchronizationContextTests.cs)
+[synchronization context integration test](../tests/Masmgr.GitCli.Tests/Integration/SynchronizationContextTests.cs)
 records any callbacks posted to the blocked caller during a real Git workflow.
 
-Group [integration tests](../tests/GitWrapper.Tests/Integration) by feature.
+Group [integration tests](../tests/Masmgr.GitCli.Tests/Integration) by feature.
 Keep a multi-step scenario together when later assertions depend on earlier
 state. Give unrelated operations their own repository fixtures. Parser examples
-live in [Parsers](../tests/GitWrapper.Tests/Parsers). Round-trip properties live
-in [Properties](../tests/GitWrapper.Tests/Properties), alongside the shared
+live in [Parsers](../tests/Masmgr.GitCli.Tests/Parsers). Round-trip properties live
+in [Properties](../tests/Masmgr.GitCli.Tests/Properties), alongside the shared
 `ParserPropertyTests.AllParsers_NeverCrashOnArbitraryStrings` check. Use
 `GitRelativePath` for portable, single-line paths and `NullDelimitedPath` for
 Git's `-z` records, where tabs and line breaks are valid path characters.
