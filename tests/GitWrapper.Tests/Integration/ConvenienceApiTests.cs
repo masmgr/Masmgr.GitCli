@@ -11,6 +11,8 @@ namespace GitWrapper.Tests.Integration
 {
     public class ConvenienceApiTests
     {
+        private const string LiteralPath = "file[1].txt";
+
         [Fact]
         public async Task HeadQueries_DistinguishUnbornAttachedAndDetached()
         {
@@ -61,51 +63,94 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task HistoryAndDiff_AcceptCommitIdsAndLiteralPaths()
+        public async Task Index_StagesAndUnstagesMultipleLiteralPathsAndCanKeepWorkingFiles()
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            const string path = "file[1].txt";
-            File.WriteAllText(Path.Combine(temp.Path, path), "first");
-            File.WriteAllText(Path.Combine(temp.Path, "old"), "old");
-            repo.Stage(path, "old");
-            repo.Unstage(path, "old");
-            Assert.Empty(repo.RetrieveStatus().AllStaged);
-            await repo.Index.StageAsync(path, "old");
-            var initial = repo.Commit("first");
-            File.WriteAllText(Path.Combine(temp.Path, "file1.txt"), "other");
-            repo.Stage("file1.txt");
-            var other = repo.Commit("other");
-            File.WriteAllText(Path.Combine(temp.Path, path), "last");
+            File.WriteAllText(Path.Combine(temp.Path, LiteralPath), "first");
             File.WriteAllText(Path.Combine(temp.Path, "new"), "new");
-            await repo.StageAsync(path, "new");
-            await repo.Index.UnstageAsync(path, "new");
-            repo.Index.Stage(path, "new");
-            repo.Index.Remove("old");
-            var last = repo.Commit("last");
+
+            repo.Stage(LiteralPath, "new");
+            Assert.Equal(new[] { LiteralPath, "new" }, repo.RetrieveStatus().AllStaged.Select(entry => entry.FilePath));
+            repo.Unstage(LiteralPath, "new");
+            Assert.Empty(repo.RetrieveStatus().AllStaged);
+            await repo.StageAsync(LiteralPath, "new");
+            await repo.Index.UnstageAsync(LiteralPath, "new");
+            Assert.Empty(repo.RetrieveStatus().AllStaged);
+            repo.Index.Stage(LiteralPath, "new");
+            repo.Commit("first");
+
+            await repo.Index.RemoveAsync("new", removeFromWorkingDirectory: false);
+            Assert.Equal("new", Assert.Single(repo.RetrieveStatus().Removed).FilePath);
+            Assert.True(File.Exists(Path.Combine(temp.Path, "new")));
+        }
+
+        [Fact]
+        public async Task History_AcceptsCommitReferencesAndIgnoresGlobMatchesForLiteralPaths()
+        {
+            using var temp = new TempDirectory();
+            var (repo, initial, other, last) = await CreateHistoryAsync(temp.Path);
+
             var summary = Assert.Single(repo.Commits.QuerySummaries(new LogOptions { MaxCount = 1 }));
             Assert.Equal(last.Sha, summary.Sha);
             Assert.Empty(repo.Commits.GetRecent(0));
             Assert.Equal(last.Id, Assert.Single(await repo.Commits.GetRecentAsync(1)).Id);
             Assert.Equal(new[] { last.Id, other.Id }, repo.Commits.GetRange(initial, summary).Select(x => x.Id));
             Assert.Equal(last.Id, Assert.Single(await repo.Commits.GetRangeAsync("HEAD~1", "HEAD")).Id);
-            Assert.Equal(new[] { last.Id, initial.Id }, repo.Commits.GetFileHistory(path).Select(x => x.Id));
+            Assert.Equal(new[] { last.Id, initial.Id }, repo.Commits.GetFileHistory(LiteralPath).Select(x => x.Id));
+        }
+
+        [Fact]
+        public async Task Diff_AcceptsCommitIdsAndSummariesAndFiltersChangeKinds()
+        {
+            using var temp = new TempDirectory();
+            var (repo, _, other, last) = await CreateHistoryAsync(temp.Path);
+            var summary = Assert.Single(repo.Commits.QuerySummaries(new LogOptions { MaxCount = 1 }));
+
             var filter = new DiffOptions { ChangeKinds = DiffFilter.Added | DiffFilter.Modified };
-            Assert.Equal(new[] { path, "new" }, await repo.Diff.CompareFileNamesAsync(other.Id, summary, filter));
+            Assert.Equal(new[] { LiteralPath, "new" }, await repo.Diff.CompareFileNamesAsync(other.Id, summary, filter));
             Assert.Equal(3, repo.Diff.Compare(other, last).Files.Count);
             Assert.Equal(3, repo.Diff.CompareRaw(other.Id, last.Id).Count);
             Assert.Equal(3, repo.Diff.CompareFileChanges(other, last).Count);
             Assert.Contains("last", repo.Diff.ComparePatch(other, last), StringComparison.Ordinal);
             Assert.Empty(repo.Diff.CompareFileNames(last));
-            Assert.Equal("first", repo.Objects.ReadFileText(initial, path));
-            Assert.Equal("last", await repo.Objects.ReadFileTextAsync(summary, path));
-            Assert.Contains(path, repo.Objects.ListTree(initial.Id));
+        }
+
+        [Fact]
+        public async Task Objects_ReadLiteralPathsFromCommitReferences()
+        {
+            using var temp = new TempDirectory();
+            var (repo, initial, _, last) = await CreateHistoryAsync(temp.Path);
+            var summary = Assert.Single(repo.Commits.QuerySummaries(new LogOptions { MaxCount = 1 }));
+
+            Assert.Equal("first", repo.Objects.ReadFileText(initial, LiteralPath));
+            Assert.Equal("last", await repo.Objects.ReadFileTextAsync(summary, LiteralPath));
+            Assert.Contains(LiteralPath, repo.Objects.ListTree(initial.Id));
             using var output = new MemoryStream();
-            Assert.True(repo.Objects.CopyFileToStream(last, path, output));
-            Assert.Equal(repo.Objects.ReadFileBytes(last.Id, path), output.ToArray());
-            Assert.Equal(output.ToArray(), repo.Objects.ReadFilesBatch(last, new[] { path })[path]);
-            await repo.Index.RemoveAsync("new", removeFromWorkingDirectory: false);
-            Assert.True(File.Exists(Path.Combine(temp.Path, "new")));
+            Assert.True(repo.Objects.CopyFileToStream(last, LiteralPath, output));
+            Assert.Equal(repo.Objects.ReadFileBytes(last.Id, LiteralPath), output.ToArray());
+            Assert.Equal(output.ToArray(), repo.Objects.ReadFilesBatch(last, new[] { LiteralPath })[LiteralPath]);
+        }
+
+        private static async Task<(GitRepository Repo, Commit Initial, Commit Other, Commit Last)> CreateHistoryAsync(string root)
+        {
+            var repo = await TempDirectory.CreateInitializedRepoAsync(root);
+            File.WriteAllText(Path.Combine(root, LiteralPath), "first");
+            File.WriteAllText(Path.Combine(root, "old"), "old");
+            await repo.Index.StageAsync(LiteralPath, "old");
+            var initial = repo.Commit("first");
+
+            // If treated as a glob, file[1].txt would match this different file.
+            File.WriteAllText(Path.Combine(root, "file1.txt"), "other");
+            repo.Stage("file1.txt");
+            var other = repo.Commit("other");
+
+            File.WriteAllText(Path.Combine(root, LiteralPath), "last");
+            File.WriteAllText(Path.Combine(root, "new"), "new");
+            repo.Index.Stage(LiteralPath, "new");
+            repo.Index.Remove("old");
+            var last = repo.Commit("last");
+            return (repo, initial, other, last);
         }
 
         [Fact]
