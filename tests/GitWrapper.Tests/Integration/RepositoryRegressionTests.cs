@@ -243,5 +243,20 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal("(detached)", (await repo.RetrieveStatusAsync()).BranchName);
             Assert.Equal(snapshot.Status.HeadCommitId, snapshot.Head.TipId);
         }
+
+        [Fact]
+        public async Task BlameContent_PreservesEmbeddedCarriageReturn()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            File.WriteAllText(Path.Combine(temp.Path, "lines.txt"), "first\rsecond\nlast\n");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("embedded CR");
+
+            var lines = await repo.BlameAsync("lines.txt");
+            Assert.Equal(2, lines.Count);
+            Assert.Equal("first\rsecond", lines[0].LineContent);
+            Assert.Equal("last", lines[1].LineContent);
+        }
     }
 }

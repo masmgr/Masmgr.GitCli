@@ -373,5 +373,23 @@ namespace GitWrapper.Tests.Parsers
             Assert.True(wts[1].IsLocked);
             Assert.True(wts[1].IsPrunable);
         }
+
+        [Fact]
+        public void BlameContent_PreservesLoneCrAtEndOfUnterminatedLine()
+        {
+            var line = Assert.Single(BlameParser.Parse(Sha1A + " 1 1 1\n\tcontent\r"));
+            Assert.Equal("content\r", line.LineContent);
+        }
+
+        [Theory]
+        [InlineData("\n")]
+        [InlineData("\r\n")]
+        public void BlameContent_SplitsOnLfWithoutDroppingEmbeddedCr(string newline)
+        {
+            var record = Sha1A + " 1 1 1" + newline + "author A" + newline + "\tfirst\rsecond" + newline;
+            var line = Assert.Single(BlameParser.Parse(record));
+            Assert.Equal("first\rsecond", line.LineContent);
+            Assert.Equal("A", line.Author.Name);
+        }
     }
 }

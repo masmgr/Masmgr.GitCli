@@ -11,6 +11,7 @@ namespace GitWrapper.Parsers
     {
         public static readonly char[] NullSeparator = { '\0' };
         public static readonly char[] LineSeparators = { '\r', '\n' };
+        public static readonly char[] LineFeedSeparator = { '\n' };
         public static readonly char[] TabSeparator = { '\t' };
         public static readonly char[] SpaceSeparator = { ' ' };
         public static readonly char[] FieldSeparator = { '\x1f' };

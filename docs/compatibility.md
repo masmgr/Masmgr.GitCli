@@ -130,6 +130,9 @@ when Git prints an all-zero SHA-1 or SHA-256 ID.
 a detached HEAD. The standalone porcelain parser has no repository context
 and continues to interpret that marker as a detached HEAD.
 
+`BlameLine.LineContent` preserves embedded carriage returns. LF and CRLF
+both terminate a line.
+
 ### Handling missing commits and failures
 
 `repo.Commits.Lookup(revision)` and `repo.Commits.ResolveId(revision)` return `null` for a missing commit, including an unborn HEAD.

@@ -22,12 +22,19 @@ namespace GitWrapper.Parsers
                 return Array.Empty<BlameLine>();
             }
 
-            var lines = output.Split(ParserPrimitives.LineSeparators, StringSplitOptions.None);
+            var lines = output.Split(ParserPrimitives.LineFeedSeparator, StringSplitOptions.None);
             var results = new List<BlameLine>();
             var state = default(BlameEntryState);
 
-            foreach (var rawLine in lines)
+            for (int i = 0; i < lines.Length; i++)
             {
+                // Git separates lines with LF. Only a CR immediately before that LF belongs to CRLF.
+                var rawLine = lines[i];
+                if (i + 1 < lines.Length && rawLine.EndsWith("\r", StringComparison.Ordinal))
+                {
+                    rawLine = rawLine.Substring(0, rawLine.Length - 1);
+                }
+
                 if (rawLine.Length == 0)
                 {
                     continue;
