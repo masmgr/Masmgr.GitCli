@@ -7,6 +7,24 @@ namespace GitWrapper.Tests.Integration
 {
     public class RefLookupTests
     {
+        [Theory]
+        [InlineData("origin/release/HEAD")]
+        [InlineData("another/HEAD")]
+        public async Task RemoteBranches_KeepDirectHeadNamesAndSkipSymbolicHead(string name)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var commit = await repo.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
+            var branch = "refs/remotes/" + name;
+            await repo.ExecuteRawAsync(new[] { "update-ref", branch, commit.Sha });
+            await repo.ExecuteRawAsync(new[] { "symbolic-ref", "refs/remotes/origin/HEAD", branch });
+
+            var remote = Assert.Single(await repo.Branches.ListAsync(), b => b.IsRemote);
+            Assert.Equal(branch, remote.CanonicalName);
+            Assert.Equal(commit.Id, (await repo.Branches.GetAsync(name))!.TipId);
+            Assert.Null(await repo.Branches.GetAsync("origin/HEAD"));
+        }
+
         [Fact]
         public async Task Tags_PreserveControlCharactersAcrossMultipleRecords()
         {

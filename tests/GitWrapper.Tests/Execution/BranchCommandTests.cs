@@ -9,6 +9,20 @@ namespace GitWrapper.Tests.Execution
     public class BranchCommandTests
     {
         [Fact]
+        public async Task BranchQueries_RequestTheSymbolicTargetForListAndLookup()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            const string format = "--format=" + GitWrapper.Parsers.RefParser.BranchFormat + "%09%(symref)";
+
+            await repo.Branches.ListAsync();
+            Assert.Contains(format, Assert.Single(recorder.TakeRequests()).Arguments);
+            await repo.Branches.GetAsync("origin/release/HEAD");
+            Assert.Contains(format, Assert.Single(recorder.Requests).Arguments);
+        }
+
+        [Fact]
         public async Task TagQueries_UseNullTerminatedFields()
         {
             using var temp = new Integration.TempDirectory();

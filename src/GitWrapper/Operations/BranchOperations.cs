@@ -30,7 +30,7 @@ namespace GitWrapper.Operations
             var args = new List<string>
             {
                 "for-each-ref",
-                "--format=" + RefParser.BranchFormat,
+                "--format=" + RefParser.BranchWireFormat,
                 "refs/heads"
             };
 
@@ -56,7 +56,7 @@ namespace GitWrapper.Operations
                 branchName.StartsWith("refs/remotes/", StringComparison.Ordinal);
             var local = canonical ? branchName : "refs/heads/" + branchName;
             var remote = "refs/remotes/" + branchName;
-            var args = new List<string> { "for-each-ref", "--format=" + RefParser.BranchFormat, local };
+            var args = new List<string> { "for-each-ref", "--format=" + RefParser.BranchWireFormat, local };
             if (!canonical)
             {
                 args.Add(remote);

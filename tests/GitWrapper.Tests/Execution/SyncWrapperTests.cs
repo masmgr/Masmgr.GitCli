@@ -96,7 +96,7 @@ namespace GitWrapper.Tests.Execution
         [Fact]
         public void BranchesAndTags_UseQualifiedReferences()
         {
-            const string branchFormat = "--format=" + RefParser.BranchFormat;
+            const string branchFormat = "--format=" + RefParser.BranchWireFormat;
             const string tagFormat = "--format=" + RefParser.TagWireFormat;
             AssertCommand(() => _repo.Branches.List(), "for-each-ref", branchFormat, "refs/heads", "refs/remotes");
             AssertCommand(() => _repo.Branches.Get("main"), "for-each-ref", branchFormat, "refs/heads/main", "refs/remotes/main");

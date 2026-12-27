@@ -170,6 +170,11 @@ when Git prints an all-zero SHA-1 or SHA-256 ID.
 a detached HEAD. The standalone porcelain parser has no repository context
 and continues to interpret that marker as a detached HEAD.
 
+Branch queries use Git's `%(symref)` field to skip symbolic remote aliases.
+Direct remote refs such as `origin/release/HEAD` remain visible. The public
+`RefParser.BranchFormat` still has six fields, so parsing that legacy format
+retains the suffix check when no symbolic target field is available.
+
 GitWrapper preserves leading and trailing Unicode whitespace in branch names,
 upstream names, remote refs and worktree branch refs. For example, a branch
 named `main` and one named `main` followed by U+3000 are distinct.

@@ -19,6 +19,9 @@ namespace GitWrapper.Parsers
         public const string BranchFormat =
             "%(refname)%09%(refname:short)%09%(objectname)%09%(HEAD)%09%(upstream:short)%09%(upstream:track,nobracket)";
 
+        // Repository queries add the symbolic target without changing the public six-field format.
+        internal const string BranchWireFormat = BranchFormat + "%09%(symref)";
+
         /// <summary>The <c>git for-each-ref --format</c> string expected by <see cref="ParseTags"/>.</summary>
         public const string TagFormat =
             "%(refname)%1f%(refname:short)%1f%(objecttype)%1f%(objectname)%1f%(*objectname)%1f%(taggername)%1f%(taggeremail)%1f%(taggerdate:iso-strict)%1f%(contents)%1e";
@@ -74,14 +77,12 @@ namespace GitWrapper.Parsers
                 var upstream = fields.Length > 4 && !string.IsNullOrEmpty(fields[4]) ? fields[4] : null;
                 var trackInfo = fields.Length > 5 ? fields[5] : string.Empty;
 
-                // Skip symbolic remote HEAD pointers like refs/remotes/origin/HEAD.
-                if (canonicalName.StartsWith("refs/remotes/", StringComparison.Ordinal) &&
-                    canonicalName.EndsWith("/HEAD", StringComparison.Ordinal))
+                var isRemote = canonicalName.StartsWith("refs/remotes/", StringComparison.Ordinal);
+                if (isRemote && IsRemoteAlias(canonicalName, fields))
                 {
                     continue;
                 }
 
-                var isRemote = canonicalName.StartsWith("refs/remotes/", StringComparison.Ordinal);
                 var isHead = string.Equals(headMarker, "*", StringComparison.Ordinal);
                 var tipId = ObjectId.TryParse(objectName, out var parsedTip) ? parsedTip : null;
 
@@ -100,6 +101,10 @@ namespace GitWrapper.Parsers
 
             return branches;
         }
+
+        // Legacy BranchFormat has no symref field. Only that format needs the suffix heuristic.
+        private static bool IsRemoteAlias(string canonicalName, string[] fields) =>
+            fields.Length > 6 ? fields[6].Length != 0 : canonicalName.EndsWith("/HEAD", StringComparison.Ordinal);
 
         /// <summary>Parses tag reference output formatted with <see cref="TagFormat"/>.</summary>
         public static IReadOnlyList<Tag> ParseTags(string output)

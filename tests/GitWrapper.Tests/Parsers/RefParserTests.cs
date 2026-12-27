@@ -27,6 +27,18 @@ namespace GitWrapper.Tests.Parsers
         }
 
         [Fact]
+        public void BranchWire_UsesTheSymbolicTargetInsteadOfTheNameSuffix()
+        {
+            var output = $"refs/remotes/origin/HEAD\torigin/HEAD\t{Sha1A}\t \t\t\trefs/remotes/origin/main\n" +
+                         $"refs/remotes/origin/release/HEAD\torigin/release/HEAD\t{Sha1B}\t \t\t\t\n";
+
+            var direct = Assert.Single(RefParser.ParseBranches(output));
+
+            Assert.Equal("origin/release/HEAD", direct.FriendlyName);
+            Assert.Equal(Sha1B, direct.TipId!.Sha);
+        }
+
+        [Fact]
         public void RefParser_ParsesBranchesAndSkipsRemoteHead()
         {
             var output = string.Join("\n", new[]
