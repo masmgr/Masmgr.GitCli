@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -11,6 +12,19 @@ namespace GitWrapper.Tests.Execution
     public class ArgumentValidationTests
     {
         private const string InvalidPath = "sample.txt\0other";
+
+        [Fact]
+        public void CommandRequest_SnapshotsEnvironmentIncludingRemovals()
+        {
+            var variables = new Dictionary<string, string?> { ["GIT_DIR"] = "original", ["GIT_INDEX_FILE"] = null };
+            var request = new GitCommandRequest(new[] { "status" }, environmentVariables: variables);
+            variables.Clear();
+
+            Assert.Equal("original", request.EnvironmentVariables!["GIT_DIR"]);
+            Assert.Null(request.EnvironmentVariables["GIT_INDEX_FILE"]);
+            var environment = Assert.IsAssignableFrom<IDictionary<string, string?>>(request.EnvironmentVariables);
+            Assert.Throws<NotSupportedException>(() => environment["GIT_DIR"] = "changed");
+        }
 
         [Fact]
         public void CommandRequest_KeepsValidatedArgumentsAndAllowsEmptyValues()

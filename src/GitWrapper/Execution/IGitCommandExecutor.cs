@@ -8,6 +8,8 @@ namespace GitWrapper.Execution
     /// <summary>
     /// Abstraction for executing Git CLI commands.
     /// </summary>
+    /// <remarks>Apply the request's environment overrides to the child process in every output mode.
+    /// Remove inherited variables whose requested value is null.</remarks>
     public interface IGitCommandExecutor
     {
         /// <summary>

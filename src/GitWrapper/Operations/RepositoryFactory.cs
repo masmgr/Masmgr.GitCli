@@ -43,7 +43,7 @@ namespace GitWrapper.Operations
             args.Add(fullPath);
 
             var context = CreateContext(fullPath, repositoryOptions);
-            var request = new GitCommandRequest(args);
+            var request = RepositoryCommand.Create(args);
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(fullPath);
             await context.ExecuteAsync(request, RepositoryAccess.Exclusive, cancellationToken).ConfigureAwait(false);
@@ -105,7 +105,7 @@ namespace GitWrapper.Operations
             var credentials = cloneOptions.Credentials ?? context.DefaultCredentials;
 
             await context.ExecuteAsync(
-                new GitCommandRequest(args, credentials: credentials, progress: cloneOptions.Progress),
+                RepositoryCommand.Create(args, credentials: credentials, progress: cloneOptions.Progress),
                 RepositoryAccess.Exclusive,
                 cancellationToken).ConfigureAwait(false);
 

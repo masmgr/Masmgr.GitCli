@@ -52,7 +52,8 @@ namespace GitWrapper.Tests.Execution
                 }
                 else
                 {
-                    Assert.Null(env);
+                    Assert.False(env!.ContainsKey("GIT_AUTHOR_NAME"));
+                    Assert.False(env.ContainsKey("GIT_COMMITTER_NAME"));
                 }
             }
         }

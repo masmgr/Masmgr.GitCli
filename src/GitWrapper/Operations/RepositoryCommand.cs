@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+using GitWrapper.Credentials;
+using GitWrapper.Execution;
+
+namespace GitWrapper.Operations
+{
+    // A parent process such as a Git hook can select a different repository
+    // even when the child process starts in the directory protected by our lease.
+    internal static class RepositoryCommand
+    {
+        private static readonly Dictionary<string, string?> EnvironmentDefaults = new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["GIT_DIR"] = null,
+            ["GIT_COMMON_DIR"] = null,
+            ["GIT_WORK_TREE"] = null,
+            ["GIT_IMPLICIT_WORK_TREE"] = null,
+            ["GIT_INDEX_FILE"] = null,
+            ["GIT_OBJECT_DIRECTORY"] = null,
+            ["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = null,
+            ["GIT_SHALLOW_FILE"] = null,
+            ["GIT_GRAFT_FILE"] = null,
+            ["GIT_PREFIX"] = null,
+            ["GIT_CONFIG"] = null
+        };
+
+        internal static GitCommandRequest Create(
+            IReadOnlyList<string> arguments,
+            string? workingDirectory = null,
+            string? standardInput = null,
+            IReadOnlyDictionary<string, string?>? environmentVariables = null,
+            GitCredentials? credentials = null,
+            bool throwOnNonZeroExitCode = true,
+            IProgress<GitProgress>? progress = null)
+        {
+            var environment = EnvironmentDefaults;
+            if (environmentVariables != null)
+            {
+                environment = new Dictionary<string, string?>(EnvironmentDefaults, StringComparer.Ordinal);
+                foreach (var pair in environmentVariables)
+                {
+                    environment.Add(pair.Key, pair.Value);
+                }
+            }
+
+            return new GitCommandRequest(arguments, workingDirectory, standardInput, environment,
+                credentials, throwOnNonZeroExitCode, progress: progress);
+        }
+    }
+}

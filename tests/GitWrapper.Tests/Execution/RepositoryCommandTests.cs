@@ -25,9 +25,34 @@ namespace GitWrapper.Tests.Execution
             Assert.Collection(recorder.Requests,
                 status => Assert.Equal("0", status.EnvironmentVariables?["GIT_OPTIONAL_LOCKS"]),
                 literal => Assert.Equal("0", literal.EnvironmentVariables?["GIT_OPTIONAL_LOCKS"]),
-                tracked => Assert.Null(tracked.EnvironmentVariables),
-                stage => Assert.Null(stage.EnvironmentVariables),
-                raw => Assert.Null(raw.EnvironmentVariables));
+                tracked => Assert.False(tracked.EnvironmentVariables!.ContainsKey("GIT_OPTIONAL_LOCKS")),
+                stage => Assert.False(stage.EnvironmentVariables!.ContainsKey("GIT_OPTIONAL_LOCKS")),
+                raw => Assert.False(raw.EnvironmentVariables!.ContainsKey("GIT_OPTIONAL_LOCKS")));
+        }
+
+        [Fact]
+        public async Task RepositoryRequests_RemoveInheritedRepositoryLocationsAcrossOutputModes()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+            var repo = await GitRepository.InitAsync(temp.Path, repositoryOptions: options);
+            await GitRepository.CloneAsync("source", temp.Path, repositoryOptions: options);
+            await repo.RetrieveStatusAsync();
+            await repo.ExecuteRawAsync(new[] { "status" });
+            await repo.Objects.ReadFileBytesAsync("HEAD", "file");
+            await repo.Objects.CopyFileToStreamAsync("HEAD", "file", Stream.Null);
+
+            Assert.All(recorder.Requests, request =>
+            {
+                var env = request.EnvironmentVariables!;
+                Assert.Null(env["GIT_DIR"]);
+                Assert.Null(env["GIT_COMMON_DIR"]);
+                Assert.Null(env["GIT_WORK_TREE"]);
+                Assert.Null(env["GIT_INDEX_FILE"]);
+                Assert.Null(env["GIT_OBJECT_DIRECTORY"]);
+                Assert.Null(env["GIT_ALTERNATE_OBJECT_DIRECTORIES"]);
+            });
         }
 
         [Fact]

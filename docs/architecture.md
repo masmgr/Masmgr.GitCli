@@ -79,11 +79,27 @@ When a standalone status query sees this marker, it checks `symbolic-ref -q HEAD
 under the same read lease. The snapshot already knows the HEAD state and skips
 this extra command.
 
+## Child process environment
+
+[RepositoryCommand](../src/GitWrapper/Operations/RepositoryCommand.cs) builds
+requests for discovery, initialization, cloning and every repository output mode,
+including raw commands. The request clears inherited repository locations such as
+`GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and object directory
+overrides. This keeps Git hooks from redirecting a command to a repository outside
+the current lease. The parent process environment stays unchanged.
+
+Custom executors must remove each variable whose requested value is null from
+the child environment. A standalone `GitCommandRequest` keeps its caller's
+environment policy. Its constructor snapshots the arguments and environment
+overrides, including explicit removals.
+
 Both repository status and single-file status set `GIT_OPTIONAL_LOCKS=0` in
 `GitCommandRequest.EnvironmentVariables` to avoid refreshing the index during
 a shared read. Custom executors should apply the supplied environment to the
 child process. The default executor combines the request with its locale and
 prompt defaults. Direct and raw commands use Git's own optional lock behavior.
+
+## Network and history operations
 
 `NetworkOperations` builds and validates options before looking up the current
 branch. A tracking push or pull holds the same exclusive lease from

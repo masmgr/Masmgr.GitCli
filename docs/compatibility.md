@@ -109,6 +109,11 @@ omit `ListTree`'s optional `subPath` or pass `null`. Literal paths can still
 start with a dash. `GitCommandRequest` keeps a read-only copy of its arguments.
 Raw command arguments can be empty but cannot be null or contain NUL.
 
+Repository operations clear inherited repository locations in the child
+environment. To target a separate index or Git directory explicitly, pass a
+standalone `GitCommandRequest` to an executor. Custom executors should follow
+the [child process environment contract](architecture.md#child-process-environment).
+
 Undefined enum values and invalid numeric options raise `ArgumentOutOfRangeException`.
 Log limits, skip counts, diff context lines and stash indices start at zero.
 Clone and fetch depths, mainline parent numbers and blame line numbers start at one.

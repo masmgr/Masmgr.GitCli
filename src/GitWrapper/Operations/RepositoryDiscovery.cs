@@ -63,7 +63,7 @@ namespace GitWrapper.Operations
         {
             var context = RepositoryFactory.CreateContext(RepositoryPaths.WorkingRoot(fullPath), repositoryOptions);
             var result = await context.ExecuteAsync(
-                new GitCommandRequest(RevParseGitDirArgs, fullPath, throwOnNonZeroExitCode: false),
+                RepositoryCommand.Create(RevParseGitDirArgs, fullPath, throwOnNonZeroExitCode: false),
                 RepositoryAccess.Read,
                 cancellationToken).ConfigureAwait(false);
 

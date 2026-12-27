@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using GitWrapper.Credentials;
 using GitWrapper.Internal;
 
@@ -19,7 +20,7 @@ namespace GitWrapper.Execution
         /// <summary>Gets the optional UTF-8 text written to standard input.</summary>
         public string? StandardInput { get; }
 
-        /// <summary>Gets optional additional environment variables for the child process.</summary>
+        /// <summary>Gets a read-only snapshot of child process overrides. A null value removes an inherited variable.</summary>
         public IReadOnlyDictionary<string, string?>? EnvironmentVariables { get; }
 
         /// <summary>Gets optional credentials applied to the command execution environment.</summary>
@@ -40,7 +41,7 @@ namespace GitWrapper.Execution
         /// <param name="arguments">The Git subcommand and arguments. The request keeps a read-only copy.</param>
         /// <param name="workingDirectory">Optional working directory.</param>
         /// <param name="standardInput">Optional standard input text.</param>
-        /// <param name="environmentVariables">Optional extra environment variables.</param>
+        /// <param name="environmentVariables">Optional child environment overrides, copied when the request is created.</param>
         /// <param name="credentials">Optional credentials for remote operations.</param>
         /// <param name="throwOnNonZeroExitCode">Whether to throw on non-zero exit codes.</param>
         /// <param name="timeout">Optional per-command timeout.</param>
@@ -66,11 +67,21 @@ namespace GitWrapper.Execution
             Arguments = Array.AsReadOnly(validated);
             WorkingDirectory = workingDirectory == null ? null : Guard.Argument(workingDirectory, nameof(workingDirectory));
             StandardInput = standardInput;
-            EnvironmentVariables = environmentVariables;
+            EnvironmentVariables = environmentVariables == null ? null : CopyEnvironment(environmentVariables);
             Credentials = credentials;
             ThrowOnNonZeroExitCode = throwOnNonZeroExitCode;
             Timeout = timeout;
             Progress = progress;
+        }
+
+        private static ReadOnlyDictionary<string, string?> CopyEnvironment(IReadOnlyDictionary<string, string?> variables)
+        {
+            var copy = new Dictionary<string, string?>(variables.Count, StringComparer.Ordinal);
+            foreach (var pair in variables)
+            {
+                copy.Add(pair.Key, pair.Value);
+            }
+            return new ReadOnlyDictionary<string, string?>(copy);
         }
     }
 }
