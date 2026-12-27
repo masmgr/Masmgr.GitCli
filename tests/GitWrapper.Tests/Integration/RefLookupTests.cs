@@ -73,6 +73,16 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(c2.Id, t2.TargetId);
             Assert.Contains("Release 0.2.0", t2.AnnotationMessage);
 
+            var v2Tag = await repo.Tags.GetAsync("v0.2.0");
+            Assert.NotNull(v2Tag);
+            Assert.True(v2Tag!.IsAnnotated);
+            Assert.Equal(c2.Id, v2Tag.TargetId);
+            Assert.Null(await repo.Tags.GetAsync("nonexistent-tag"));
+
+            Assert.Equal(c1.Id, await repo.Commits.ResolveIdAsync("v0.1.0"));
+            Assert.Equal(c2.Id, await repo.Commits.ResolveIdAsync("v0.2.0"));
+            Assert.Null(await repo.Commits.ResolveIdAsync("no-such-rev"));
+
             await repo.Tags.RemoveAsync("v0.1.0");
             Assert.Single(await repo.Tags.ListAsync());
         }
