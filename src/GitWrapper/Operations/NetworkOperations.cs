@@ -27,13 +27,14 @@ namespace GitWrapper.Operations
             Remotes = remotes;
         }
 
-        /// <summary>Fetches refs and objects from a remote repository (<c>git fetch</c>).</summary>
+        /// <summary>Fetches refs and objects. Pass a null remote when fetching all remotes.</summary>
         public Task FetchAsync(
             string? remoteName = "origin",
             FetchOptions? options = null,
             CancellationToken cancellationToken = default)
         {
             options ??= new FetchOptions();
+            ValidateFetch(remoteName, options);
             var args = new List<string> { "fetch" };
 
             if (options.Prune)
@@ -81,7 +82,7 @@ namespace GitWrapper.Operations
         public void Fetch(string? remoteName = "origin", FetchOptions? options = null) =>
             SyncRunner.Run(() => FetchAsync(remoteName, options));
 
-        /// <summary>Fetches from and integrates with a remote repository (<c>git pull</c>).</summary>
+        /// <summary>Pulls from the configured upstream or an explicit remote. A branch requires a remote.</summary>
         public async Task<MergeResult> PullAsync(
             string? remoteName = null,
             string? branchName = null,
@@ -90,6 +91,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             options ??= new PullOptions();
+            ValidatePull(remoteName, branchName, options);
             var args = new List<string> { "pull" };
 
             if (options.Rebase)
@@ -147,6 +149,7 @@ namespace GitWrapper.Operations
             Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName), "Remote name cannot be empty.");
 
             options ??= new PushOptions();
+            ValidatePush(refSpec, options);
             var args = new List<string> { "push" };
 
             if (options.Force)
@@ -195,6 +198,81 @@ namespace GitWrapper.Operations
         /// <summary>Synchronous wrapper for <see cref="PushAsync"/>.</summary>
         public void Push(string remoteName = "origin", string? refSpec = null, PushOptions? options = null) =>
             SyncRunner.Run(() => PushAsync(remoteName, refSpec, options));
+
+        private static void ValidateFetch(string? remoteName, FetchOptions options)
+        {
+            if (remoteName != null)
+            {
+                Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName));
+                if (options.AllRemotes)
+                {
+                    throw new ArgumentException("Pass remoteName: null when fetching all remotes.", nameof(remoteName));
+                }
+            }
+
+            if (options.Depth <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), options.Depth, "Fetch depth must be positive.");
+            }
+
+            if (options.RefSpecs != null && options.RefSpecs.Count > 0)
+            {
+                if (remoteName == null)
+                {
+                    throw new ArgumentException("Fetch refspecs require a single explicit remote.", nameof(remoteName));
+                }
+
+                foreach (var spec in options.RefSpecs)
+                {
+                    Guard.NotNullOrWhiteSpace(spec, nameof(options), "Fetch refspecs cannot be blank.");
+                }
+            }
+        }
+
+        private static void ValidatePull(string? remoteName, string? branchName, PullOptions options)
+        {
+            if (remoteName != null || branchName != null)
+            {
+                Guard.NotNullOrWhiteSpace(remoteName, nameof(remoteName), "Specify a remote when pulling a branch.");
+            }
+
+            if (branchName != null)
+            {
+                Guard.NotNullOrWhiteSpace(branchName, nameof(branchName));
+            }
+
+            if (options.FastForwardStrategy is not (FastForwardStrategy.Default or FastForwardStrategy.FastForwardOnly or FastForwardStrategy.NoFastForward))
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), options.FastForwardStrategy, "Invalid fast-forward strategy.");
+            }
+
+            if (options.Rebase && options.FastForwardStrategy == FastForwardStrategy.FastForwardOnly)
+            {
+                throw new ArgumentException("Fast-forward-only prevents rebasing a diverged branch.", nameof(options));
+            }
+        }
+
+        private static void ValidatePush(string? refSpec, PushOptions options)
+        {
+            if (refSpec != null)
+            {
+                Guard.NotNullOrWhiteSpace(refSpec, nameof(refSpec));
+            }
+
+            if (options.Force && options.ForceWithLease)
+            {
+                throw new ArgumentException("Choose either Force or ForceWithLease.", nameof(options));
+            }
+
+            if (options.Delete)
+            {
+                Guard.NotNullOrWhiteSpace(refSpec, nameof(refSpec), "Deletion requires a target ref.");
+                if (options.PushTags || options.SetUpstream || refSpec!.IndexOf(':') >= 0)
+                {
+                    throw new ArgumentException("Delete requires a single target without PushTags or SetUpstream.", nameof(options));
+                }
+            }
+        }
 
         /// <summary>Lists references available in a remote repository (<c>git ls-remote</c>).</summary>
         public async Task<IReadOnlyDictionary<string, ObjectId>> ListReferencesAsync(

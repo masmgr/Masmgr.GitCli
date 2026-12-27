@@ -43,8 +43,8 @@ namespace GitWrapper.Options
     /// <summary>Options for <c>git status</c>.</summary>
     public sealed class StatusOptions
     {
-        /// <summary>Gets or sets a value indicating whether to include ignored files.</summary>
-        public bool IncludeIgnored { get; set; }
+        /// <summary>Gets or sets whether to include ignored files. Defaults to true for LibGit2Sharp compatibility.</summary>
+        public bool IncludeIgnored { get; set; } = true;
 
         /// <summary>Gets or sets a value indicating whether to include untracked files. Defaults to <see langword="true"/>.</summary>
         public bool IncludeUntracked { get; set; } = true;

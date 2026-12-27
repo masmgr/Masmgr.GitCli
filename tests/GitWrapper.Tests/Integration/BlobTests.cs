@@ -16,7 +16,8 @@ namespace GitWrapper.Tests.Integration
         public async Task BatchOutsideRepository_PreservesGitError()
         {
             using var temp = new TempDirectory();
-            var repo = new GitRepository(temp.Path);
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            Directory.Move(Path.Combine(temp.Path, ".git"), Path.Combine(temp.Path, "saved.git"));
             var ids = new[] { new ObjectId(new string('a', 40)) };
             await Assert.ThrowsAsync<Exceptions.RepositoryNotFoundException>(() => repo.Objects.ReadBlobsBatchAsync(ids));
         }

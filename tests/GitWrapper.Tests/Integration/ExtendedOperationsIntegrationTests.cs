@@ -87,14 +87,14 @@ namespace GitWrapper.Tests.Integration
             await repo.StageAllAsync();
             const string message = "subject\u001ftext\n\n<<<GITWRAPPER_COMMIT_END>>>\n\ntail\u001fend";
             await repo.CommitAsync(message, TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
-            Assert.Equal(message, Assert.Single(await repo.Commits.QueryByAsync()).Message);
+            Assert.Equal(message + "\n", Assert.Single(await repo.Commits.QueryByAsync()).Message);
             var messages = new System.Collections.Generic.List<string>();
             await foreach (var commit in repo.Commits.StreamAsync())
             {
                 messages.Add(commit.Message);
             }
 
-            Assert.Equal(message, Assert.Single(messages));
+            Assert.Equal(message + "\n", Assert.Single(messages));
             await Assert.ThrowsAnyAsync<GitException>(async () =>
             {
                 await foreach (var _ in repo.Commits.StreamAsync(new LogOptions { IncludeReachableFrom = "missing" })) { }
@@ -129,10 +129,10 @@ namespace GitWrapper.Tests.Integration
             File.WriteAllText(literal, "one");
             File.WriteAllText(sibling, "two");
             await repo.StageAsync("a[1].txt");
-            Assert.Equal("a[1].txt", Assert.Single((await repo.RetrieveStatusAsync()).Staged).FilePath);
+            Assert.Equal("a[1].txt", Assert.Single((await repo.RetrieveStatusAsync()).AllStaged).FilePath);
             await repo.StageAllAsync();
             await repo.UnstageAsync("a[1].txt");
-            Assert.Equal("a1.txt", Assert.Single((await repo.RetrieveStatusAsync()).Staged).FilePath);
+            Assert.Equal("a1.txt", Assert.Single((await repo.RetrieveStatusAsync()).AllStaged).FilePath);
             await repo.StageAllAsync();
             await repo.CommitAsync("initial", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
             File.WriteAllText(sibling, "edited");

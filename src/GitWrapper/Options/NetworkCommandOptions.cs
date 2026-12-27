@@ -14,10 +14,10 @@ namespace GitWrapper.Options
         /// <summary>Gets or sets a value indicating whether to fetch all tags from the remote (<c>--tags</c>).</summary>
         public bool FetchTags { get; set; }
 
-        /// <summary>Gets or sets a value indicating whether to fetch all configured remotes (<c>--all</c>).</summary>
+        /// <summary>Gets or sets whether to fetch all remotes. Pass a null remote and omit refspecs.</summary>
         public bool AllRemotes { get; set; }
 
-        /// <summary>Gets or sets an optional shallow fetch depth (<c>--depth</c>).</summary>
+        /// <summary>Gets or sets a positive shallow fetch depth (<c>--depth</c>).</summary>
         public int? Depth { get; set; }
 
         /// <summary>Gets or sets optional explicit refspecs to fetch.</summary>
@@ -33,7 +33,7 @@ namespace GitWrapper.Options
     /// <summary>Options for <c>git pull</c>.</summary>
     public sealed class PullOptions
     {
-        /// <summary>Gets or sets a value indicating whether to rebase instead of merging (<c>--rebase</c>).</summary>
+        /// <summary>Gets or sets whether to rebase. Incompatible with fast-forward-only integration.</summary>
         public bool Rebase { get; set; }
 
         /// <summary>Gets or sets the fast-forward strategy.</summary>
@@ -49,7 +49,7 @@ namespace GitWrapper.Options
     /// <summary>Options for <c>git push</c>.</summary>
     public sealed class PushOptions
     {
-        /// <summary>Gets or sets a value indicating whether to force push (<c>--force</c>).</summary>
+        /// <summary>Gets or sets whether to force push. Cannot be combined with <see cref="ForceWithLease"/>.</summary>
         public bool Force { get; set; }
 
         /// <summary>Gets or sets a value indicating whether to use <c>--force-with-lease</c>.</summary>
@@ -61,7 +61,7 @@ namespace GitWrapper.Options
         /// <summary>Gets or sets a value indicating whether to push all tags (<c>--tags</c>).</summary>
         public bool PushTags { get; set; }
 
-        /// <summary>Gets or sets a value indicating whether to delete the remote ref (<c>--delete</c>).</summary>
+        /// <summary>Gets or sets whether to delete one destination ref. Omit PushTags and SetUpstream.</summary>
         public bool Delete { get; set; }
 
         /// <summary>Gets or sets optional per-call credentials.</summary>

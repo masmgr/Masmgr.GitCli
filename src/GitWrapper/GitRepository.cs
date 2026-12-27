@@ -73,11 +73,16 @@ namespace GitWrapper
 
         /// <summary>
         /// Opens a <see cref="GitRepository"/> rooted at <paramref name="repositoryPath"/>.
-        /// Validates that the directory exists; Git repository validity is checked lazily on command execution.
+        /// Validates the exact location. Use <see cref="OpenFrom"/> to search parent directories.
         /// </summary>
-        /// <param name="repositoryPath">A worktree directory, a subdirectory, a discovered Git directory or a bare repository.</param>
+        /// <param name="repositoryPath">A worktree root, a discovered Git directory or a bare repository.</param>
         /// <param name="options">Optional configuration for git executable path, timeout, credentials, or custom executor.</param>
         public GitRepository(string repositoryPath, GitRepositoryOptions? options = null)
+            : this(OpenExact(repositoryPath, options))
+        {
+        }
+
+        private static GitRepositoryContext OpenExact(string repositoryPath, GitRepositoryOptions? options)
         {
             Guard.NotNullOrWhiteSpace(repositoryPath, nameof(repositoryPath), "Repository path cannot be empty.");
 
@@ -87,10 +92,17 @@ namespace GitWrapper
                 throw new DirectoryNotFoundException($"Repository directory does not exist: '{fullPath}'.");
             }
 
-            options ??= new GitRepositoryOptions();
-            var executor = CreateExecutor(options);
+            if (!IsValid(fullPath, options))
+            {
+                throw new RepositoryNotFoundException($"No Git repository at '{fullPath}'. Use OpenFrom to search parent directories.");
+            }
 
-            _context = new GitRepositoryContext(RepositoryPaths.WorkingRoot(fullPath), executor, options.DefaultCredentials);
+            return new GitRepositoryContext(RepositoryPaths.WorkingRoot(fullPath), CreateExecutor(options), options?.DefaultCredentials);
+        }
+
+        internal GitRepository(GitRepositoryContext context)
+        {
+            _context = context;
             _worktree = new WorktreeOperations(_context);
 
             Index = new IndexOperations(_context);
@@ -139,7 +151,7 @@ namespace GitWrapper
             var executor = CreateExecutor(repositoryOptions);
             await executor.ExecuteAsync(new GitCommandRequest(args), cancellationToken).ConfigureAwait(false);
 
-            return new GitRepository(fullPath, repositoryOptions);
+            return new GitRepository(new GitRepositoryContext(fullPath, executor, repositoryOptions?.DefaultCredentials));
         }
 
         /// <summary>Synchronous wrapper for <see cref="InitAsync"/>.</summary>
@@ -206,7 +218,7 @@ namespace GitWrapper
                 new GitCommandRequest(args, credentials: credentials, progress: cloneOptions.Progress),
                 cancellationToken).ConfigureAwait(false);
 
-            return new GitRepository(fullPath, repositoryOptions);
+            return new GitRepository(new GitRepositoryContext(fullPath, executor, repositoryOptions?.DefaultCredentials));
         }
 
         /// <summary>Synchronous wrapper for <see cref="CloneAsync"/>.</summary>
@@ -217,7 +229,7 @@ namespace GitWrapper
             GitRepositoryOptions? repositoryOptions = null) =>
             SyncRunner.Run(() => CloneAsync(sourceUrl, workdirPath, cloneOptions, repositoryOptions));
 
-        /// <summary>Discovers the enclosing <c>.git</c> directory starting from <paramref name="startingPath"/>, or returns <see langword="null"/> if none is found.</summary>
+        /// <summary>Discovers the enclosing Git directory, or returns null if none is found. Other Git failures propagate.</summary>
         public static async Task<string?> DiscoverAsync(
             string startingPath,
             GitRepositoryOptions? repositoryOptions = null,
@@ -246,13 +258,20 @@ namespace GitWrapper
 
             if (!result.IsSuccess)
             {
-                return null;
+                if (result.ExitCode == 128 &&
+                    (result.StandardError.StartsWith("fatal: not a git repository (or any of the parent directories)", StringComparison.Ordinal) ||
+                     result.StandardError.StartsWith("fatal: not a git repository (or any parent up to mount point ", StringComparison.Ordinal)))
+                {
+                    return null;
+                }
+
+                throw GitRepositoryContext.CreateClassifiedException(result, RevParseGitDirArgs);
             }
 
             var gitDir = result.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators);
             if (string.IsNullOrEmpty(gitDir))
             {
-                return null;
+                throw new InvalidDataException("Git returned an empty repository path.");
             }
 
             return ResolveRelativePath(fullPath, gitDir);
@@ -271,7 +290,8 @@ namespace GitWrapper
                 ?? throw new RepositoryNotFoundException("No Git repository found at the specified location.");
 
             var path = File.Exists(startingPath) ? Path.GetDirectoryName(Path.GetFullPath(startingPath)) : startingPath;
-            return new GitRepository(path ?? gitDir, repositoryOptions);
+            var root = RepositoryPaths.WorkingRoot(Path.GetFullPath(path ?? gitDir));
+            return new GitRepository(new GitRepositoryContext(root, CreateExecutor(repositoryOptions), repositoryOptions?.DefaultCredentials));
         }
 
         /// <summary>Synchronous wrapper for <see cref="OpenFromAsync"/>.</summary>
@@ -287,7 +307,7 @@ namespace GitWrapper
         public static bool IsInsideRepository(string path, GitRepositoryOptions? repositoryOptions = null) =>
             SyncRunner.Run(() => IsInsideRepositoryAsync(path, repositoryOptions));
 
-        /// <summary>Checks a worktree root or Git directory directly, without searching parent directories.</summary>
+        /// <summary>Checks the exact worktree root or Git directory. Git configuration errors propagate.</summary>
         public static async Task<bool> IsValidAsync(
             string path,
             GitRepositoryOptions? repositoryOptions = null,
@@ -300,11 +320,14 @@ namespace GitWrapper
 
             var fullPath = Path.GetFullPath(path);
             var marker = Path.Combine(fullPath, ".git");
-            var candidate = Directory.Exists(marker) || File.Exists(marker) ? marker : fullPath;
-            var args = new[] { "rev-parse", "--resolve-git-dir", candidate };
-            var result = await CreateExecutor(repositoryOptions).ExecuteAsync(
-                new GitCommandRequest(args, fullPath, throwOnNonZeroExitCode: false), cancellationToken).ConfigureAwait(false);
-            return result.IsSuccess;
+            if (!Directory.Exists(marker) && !File.Exists(marker) && !File.Exists(Path.Combine(fullPath, "HEAD")))
+            {
+                return false;
+            }
+
+            var gitDir = await DiscoverAsync(fullPath, repositoryOptions, cancellationToken).ConfigureAwait(false);
+            return gitDir != null && (File.Exists(marker) || RepositoryPaths.SameDirectory(gitDir, marker) ||
+                RepositoryPaths.SameDirectory(gitDir, fullPath));
         }
 
         /// <summary>Synchronous wrapper for <see cref="IsValidAsync"/>.</summary>

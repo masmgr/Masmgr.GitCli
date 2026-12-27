@@ -70,7 +70,7 @@ namespace RepositoryInspector
                 return;
             }
 
-            var status = await repo.RetrieveStatusAsync().ConfigureAwait(false);
+            var status = await repo.RetrieveStatusAsync(new StatusOptions { IncludeIgnored = false }).ConfigureAwait(false);
             Console.WriteLine(status.IsDirty ? "Pending changes" : "Clean working tree");
             foreach (var entry in status)
             {

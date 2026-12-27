@@ -380,6 +380,7 @@ GitWrapper.Models.RepositoryStatus.Removed.get -> System.Collections.Generic.IEn
 GitWrapper.Models.RepositoryStatus.RenamedInIndex.get -> System.Collections.Generic.IEnumerable<GitWrapper.Models.StatusEntry!>!
 GitWrapper.Models.RepositoryStatus.RenamedInWorkDir.get -> System.Collections.Generic.IEnumerable<GitWrapper.Models.StatusEntry!>!
 GitWrapper.Models.RepositoryStatus.RepositoryStatus(System.Collections.Generic.IReadOnlyList<GitWrapper.Models.StatusEntry!>! entries, string? branchName = null, GitWrapper.Models.ObjectId? headCommitId = null, string? upstreamBranchName = null, int? aheadBy = null, int? behindBy = null) -> void
+GitWrapper.Models.RepositoryStatus.AllStaged.get -> System.Collections.Generic.IEnumerable<GitWrapper.Models.StatusEntry!>!
 GitWrapper.Models.RepositoryStatus.Staged.get -> System.Collections.Generic.IEnumerable<GitWrapper.Models.StatusEntry!>!
 GitWrapper.Models.RepositoryStatus.Untracked.get -> System.Collections.Generic.IEnumerable<GitWrapper.Models.StatusEntry!>!
 GitWrapper.Models.RepositoryStatus.UpstreamBranchName.get -> string?

@@ -62,7 +62,7 @@ namespace GitWrapper.Operations
                 environmentVariables: env.Count > 0 ? env : null,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var headCommit = await LookupAsync("HEAD", cancellationToken).ConfigureAwait(false);
+            var headCommit = await ReadCommitAsync("HEAD", cancellationToken).ConfigureAwait(false);
             return headCommit ?? throw new InvalidOperationException("Commit succeeded but HEAD could not be resolved.");
         }
 
@@ -287,14 +287,18 @@ namespace GitWrapper.Operations
             }
         }
 
-        /// <summary>Looks up a single commit by revision spec (SHA, branch, tag), or returns <see langword="null"/> if not found.</summary>
+        /// <summary>Looks up a single commit. Missing commits and revision sets return null.</summary>
         public async Task<Commit?> LookupAsync(
             string revisionSpec,
             CancellationToken cancellationToken = default)
         {
-            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            var id = await ResolveIdAsync(revisionSpec, cancellationToken).ConfigureAwait(false);
+            return id == null ? null : await ReadCommitAsync(id.Sha, cancellationToken).ConfigureAwait(false);
+        }
 
-            var args = new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", revisionSpec, "--" };
+        private async Task<Commit?> ReadCommitAsync(string revision, CancellationToken cancellationToken)
+        {
+            var args = new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", revision, "--" };
             var result = await _context.RunAsync(
                 args,
                 throwOnNonZeroExitCode: false,
@@ -302,15 +306,6 @@ namespace GitWrapper.Operations
 
             if (!result.IsSuccess)
             {
-                // Confirm a missing revision without adding a second process to successful lookups.
-                if (result.ExitCode == 128 &&
-                    (result.StandardError.StartsWith("fatal: bad revision ", StringComparison.Ordinal) ||
-                     result.StandardError.StartsWith("fatal: bad object ", StringComparison.Ordinal)) &&
-                    await ResolveIdAsync(revisionSpec, cancellationToken).ConfigureAwait(false) == null)
-                {
-                    return null;
-                }
-
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
@@ -323,13 +318,20 @@ namespace GitWrapper.Operations
             SyncRunner.Run(() => LookupAsync(revisionSpec));
 
         /// <summary>
-        /// Resolves a tag name (lightweight or annotated), branch name, or revision spec to its target commit <see cref="ObjectId"/>.
+        /// Resolves a single commit ID, including annotated tags. Missing commits and revision sets return null.
         /// </summary>
         public async Task<ObjectId?> ResolveIdAsync(
             string revisionSpec,
             CancellationToken cancellationToken = default)
         {
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            // rev-parse can report success with a negated ID for an exclusion.
+            if (revisionSpec.StartsWith("^", StringComparison.Ordinal))
+            {
+                return null;
+            }
 
             var args = new[] { "rev-parse", "--verify", "--quiet", revisionSpec + "^{commit}" };
             var result = await _context.RunAsync(

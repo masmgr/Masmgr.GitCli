@@ -6,7 +6,11 @@ namespace GitWrapper.Internal
 {
     internal static class RepositoryPaths
     {
-        // Keep construction lazy and avoid a Git process on each open.
+        internal static bool SameDirectory(string left, string right) =>
+            string.Equals(left.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
         internal static string WorkingRoot(string path)
         {
             for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent)
@@ -47,8 +51,7 @@ namespace GitWrapper.Internal
                     var reference = File.ReadAllText(marker).TrimEnd(ParserPrimitives.LineSeparators);
                     const string prefix = "gitdir: ";
                     if (reference.StartsWith(prefix, StringComparison.Ordinal) &&
-                        string.Equals(Path.GetFullPath(Path.Combine(root, reference.Substring(prefix.Length))), gitDir,
-                            Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                        SameDirectory(Path.GetFullPath(Path.Combine(root, reference.Substring(prefix.Length))), gitDir))
                     {
                         return root;
                     }

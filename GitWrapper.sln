@@ -17,12 +17,18 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RepositoryInspector", "samp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ReleaseReport", "samples\ReleaseReport\ReleaseReport.csproj", "{BA39D13B-0F81-4433-BD64-B9008968059C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GitWrapper.CompatibilityTests", "tests\GitWrapper.CompatibilityTests\GitWrapper.CompatibilityTests.csproj", "{F2C19431-BC79-4C55-9C8D-BD489CF42ED3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F2C19431-BC79-4C55-9C8D-BD489CF42ED3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F2C19431-BC79-4C55-9C8D-BD489CF42ED3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F2C19431-BC79-4C55-9C8D-BD489CF42ED3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F2C19431-BC79-4C55-9C8D-BD489CF42ED3}.Release|Any CPU.Build.0 = Release|Any CPU
 		{B4C4D5A1-2D7A-4F6B-8C9E-1A2B3C4D5E01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{B4C4D5A1-2D7A-4F6B-8C9E-1A2B3C4D5E01}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B4C4D5A1-2D7A-4F6B-8C9E-1A2B3C4D5E01}.Release|Any CPU.ActiveCfg = Release|Any CPU

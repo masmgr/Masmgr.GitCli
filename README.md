@@ -145,6 +145,8 @@ foreach (var path in modified)
 // await repo.StageAsync(modified);
 ```
 
+Ignored files are included by default, as in LibGit2Sharp. Ignored files alone do
+not make `IsDirty` true. Set `IncludeIgnored = false` to skip them on large trees.
 To include ignored files while hiding untracked files, use
 `new StatusOptions { IncludeIgnored = true, IncludeUntracked = false }`.
 Tracked changes remain visible. GitWrapper requests both kinds of files from Git
@@ -402,16 +404,61 @@ Use the table below to locate individual operations.
 | `IsValid(path)` | Checks the specified worktree root, Git directory or bare repository. A nested source directory returns `false`. |
 | `IsInsideRepository(path)` | Searches from an existing file or directory, including parent directories. Use this to retain the former `IsValid` behavior. |
 | `Discover(path)` | Returns the Git administration directory or `null`. You can pass the result to `new GitRepository(gitDir)` for a regular repository, linked worktree or bare repository. |
-| `OpenFrom(path)` | Finds and opens the enclosing repository from a file or directory. Throws `RepositoryNotFoundException` if discovery fails. |
+| `OpenFrom(path)` | Finds and opens the enclosing repository from a file or directory. Throws `RepositoryNotFoundException` if no repository is found. |
 
-Each method has an async counterpart. The constructor accepts an existing directory and defers Git validation until command execution.
-When opening a subdirectory, `WorkingDirectory` and command execution now use the worktree root.
+Each method has an async counterpart. **The constructor now validates the exact directory.**
+`new GitRepository(subdirectory)` throws `RepositoryNotFoundException` instead of opening
+the parent repository. A missing directory throws `DirectoryNotFoundException`.
+Use `GitRepository.OpenFrom(subdirectory)` when you intend to work on the enclosing
+repository. This matters for operations such as `StageAll()` that affect the whole worktree.
+Discovery and validation propagate Git failures such as malformed configuration.
 Pass root-relative paths to file operations. This also affects relative arguments to `ExecuteRaw`.
 For a bare repository, `WorkingDirectory` is the bare repository directory and worktree operations remain unavailable.
+
+### Migrating status and commit handling
+
+| Previously in GitWrapper | Current behavior |
+| --- | --- |
+| `status.Staged` included every indexed change. | `Staged` contains staged modifications to existing files. Use `AllStaged` for additions, modifications, deletions, renames and type changes together. |
+| `RetrieveStatus()` omitted ignored entries. | Use `new StatusOptions { IncludeIgnored = false }` to retain the former behavior. |
+| `Commit.Message` discarded trailing line breaks. | It preserves trailing newlines, including a missing final newline. Use `MessageShort` for a subject line. |
+| A range could return a single commit from `LookupCommit`. | Use `repo.Commits.GetRange("v1", "v2")` for ranges. Single-commit lookups and ID resolution return null for `v1..v2`. |
+
+```csharp
+var status = await repo.RetrieveStatusAsync();
+foreach (var entry in status.AllStaged)
+{
+    Console.WriteLine($"{entry.State} {entry.FilePath}");
+}
+```
+
+### Selecting a remote and branch
+
+```csharp
+// Choose one pull mode.
+await repo.Network.PullAsync();                  // configured upstream
+// await repo.Network.PullAsync("origin", "topic"); // explicit source
+
+// Fetch defaults to origin. Pass null explicitly for all remotes.
+await repo.Network.FetchAsync(null, new FetchOptions { AllRemotes = true });
+```
+
+GitWrapper checks these combinations before starting Git and throws an
+`ArgumentException` or a more specific argument exception for invalid input.
+
+- **Pull** requires a remote when a branch is supplied. Replace `Pull(branchName: "topic")`
+  with `Pull("origin", "topic")` after confirming the intended remote. Choose either
+  rebase or fast-forward-only integration.
+- **Fetch** requires a positive depth if supplied. Explicit refspecs require one remote.
+  Do not combine `AllRemotes` with a remote name or refspecs.
+- **Push** accepts either `Force` or `ForceWithLease`. With `Delete`, supply a single
+  destination ref without a source, `PushTags` or `SetUpstream`.
 
 ### Handling missing commits and failures
 
 `repo.Commits.Lookup(revision)` and `repo.Commits.ResolveId(revision)` return `null` for a missing commit, including an unborn HEAD.
+Lookup resolves one commit ID before reading its details. Use `ResolveId` alone if
+you only need the ID, or a history query to load many commits at once.
 Git command failures such as running outside a repository now propagate as `GitException` subclasses.
 Catch `RepositoryNotFoundException` separately when the application can prompt for another directory.
 
@@ -452,12 +499,21 @@ On conflicts, `CommitId` is null and `ResultingHeadId` reports HEAD at the stop 
 # Build (enforces analyzers, code style, complexity metrics, and XML documentation)
 dotnet build GitWrapper.sln -c Release
 
-# Run unit, FsCheck property-based, and Git CLI integration tests
+# Run unit, FsCheck property-based, Git CLI integration and compatibility tests
 dotnet test GitWrapper.sln -c Release
+
+# Compare both libraries on the same temporary repositories
+dotnet test tests/GitWrapper.CompatibilityTests/GitWrapper.CompatibilityTests.csproj -c Release
 
 # Collect Cobertura code coverage
 dotnet test GitWrapper.sln --collect:"XPlat Code Coverage" --settings coverlet.runsettings --results-directory TestResults
 ```
+
+The [compatibility suite](tests/GitWrapper.CompatibilityTests/RepositoryCompatibilityTests.cs)
+compares GitWrapper with LibGit2Sharp 0.30.0 on .NET 10 and .NET Framework 4.8.
+It covers repository discovery, status categories, renames, diffs, commit messages,
+signatures, annotated tags, detached HEAD, binary content and conflicts.
+The GitWrapper library and its NuGet package have no dependency on LibGit2Sharp.
 
 ## Benchmarks
 

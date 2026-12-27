@@ -107,8 +107,12 @@ namespace GitWrapper.Models
         public IEnumerable<StatusEntry> Added =>
             _entries.Where(e => (e.State & FileStatus.NewInIndex) != 0);
 
-        /// <summary>Gets entries with any staged change in the index.</summary>
+        /// <summary>Gets modifications to existing files staged in the index, as in LibGit2Sharp.</summary>
         public IEnumerable<StatusEntry> Staged =>
+            _entries.Where(e => (e.State & FileStatus.ModifiedInIndex) != 0);
+
+        /// <summary>Gets all staged additions, modifications, deletions, renames and type changes.</summary>
+        public IEnumerable<StatusEntry> AllStaged =>
             _entries.Where(e => (e.State & (FileStatus.NewInIndex | FileStatus.ModifiedInIndex | FileStatus.DeletedFromIndex | FileStatus.RenamedInIndex | FileStatus.TypeChangeInIndex)) != 0);
 
         /// <summary>Gets entries deleted from the index.</summary>

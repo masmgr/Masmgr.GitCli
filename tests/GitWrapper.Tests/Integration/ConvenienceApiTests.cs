@@ -70,7 +70,7 @@ namespace GitWrapper.Tests.Integration
             File.WriteAllText(Path.Combine(temp.Path, "old"), "old");
             repo.Stage(path, "old");
             repo.Unstage(path, "old");
-            Assert.Empty(repo.RetrieveStatus().Staged);
+            Assert.Empty(repo.RetrieveStatus().AllStaged);
             await repo.Index.StageAsync(path, "old");
             var initial = repo.Commit("first");
             File.WriteAllText(Path.Combine(temp.Path, "file1.txt"), "other");

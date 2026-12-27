@@ -90,7 +90,7 @@ namespace GitWrapper.Tests.Properties
             Assert.Equal(new ObjectId(parentSha2.Value), parsed.Parents[1]);
             Assert.Equal(authorName.Value, parsed.Author.Name);
             Assert.Equal(message.Subject, parsed.MessageShort);
-            Assert.Equal(message.FullMessage, parsed.Message);
+            Assert.Equal(message.FullMessage + "\n", parsed.Message);
         }
 
         [Property(Arbitrary = new[] { typeof(GitArbitraries) })]

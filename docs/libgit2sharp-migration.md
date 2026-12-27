@@ -14,7 +14,9 @@ such as `using Legacy = LibGit2Sharp;` to disambiguate model names.
 | --- | --- | --- |
 | Deployment | Uses native libgit2 binaries. | Starts the installed Git CLI. Check the version and executable path before deployment. |
 | Lifetime | Dispose the repository with `using`. | A repository holds configuration and operation objects. It needs no disposal. Dispose streams you open and finish or dispose async enumerators. |
-| Opening | The constructor opens the repository immediately. | The constructor checks that the directory exists and defers Git validation. Use `OpenFrom` for discovery and eager validation. |
+| Opening | The constructor opens the repository immediately. | The constructor validates the exact directory. Use `OpenFrom` to search parent directories. Malformed Git configuration raises an error during discovery. |
+| Status | `Staged` lists modifications to existing files. Ignored entries appear by default. | The same defaults apply. Use `AllStaged` for all indexed changes, including renames. Use `IncludeIgnored = false` to skip ignored entries. |
+| Commit text | `Message` includes trailing line breaks. | Trailing newlines are preserved. Use `MessageShort` for display and `GetRange` for revision ranges. |
 | Creation | `Repository.Init` and `Repository.Clone` return paths. | `GitRepository.Init` and `GitRepository.Clone` return usable repository instances. |
 | Paths | Existing code may pass a path from `Repository.Discover`. | `Discover` returns the Git directory. File operations use paths relative to the worktree root. Use `IsValid` for an exact location and `IsInsideRepository` to search parents. |
 | References | Code often navigates from `Head` to `Tip` and `Parents`. | `Branch.TipId` and `Commit.Parents` contain IDs. Fetch details explicitly. A branch argument uses the current ref. A commit or ID pins a revision. |
@@ -122,7 +124,7 @@ using System;
 using LibGit2Sharp;
 
 using var repo = new Repository(path);
-var commit = repo.Lookup<Commit>("v1.0")
+var commit = repo.Lookup<Commit>("v1.0^{commit}")
     ?? throw new InvalidOperationException("Missing release.");
 var blob = commit["README.md"]?.Target as Blob;
 if (blob == null) return;
@@ -145,9 +147,18 @@ if (!await repo.Objects.CopyFileToStreamAsync(commit, "README.md", destination))
 }
 ```
 
-For many files, pass paths from `CompareFileNames` to `ReadFilesBatch` to reduce
+The LibGit2Sharp example explicitly peels an annotated tag with `^{commit}`.
+GitWrapper resolves the target commit automatically. For many files, pass paths
+from `CompareFileNames` to `ReadFilesBatch` to reduce
 process launches. For a report without file contents, see the
 [release comparison sample](../samples/ReleaseReport/Program.cs).
+
+## 4. Check the source before pulling
+
+Use `repo.Network.Pull()` for the configured upstream. To select a different branch,
+pass the remote too, for example `repo.Network.Pull("origin", "topic")`.
+A branch without a remote throws before the fetch starts. See the
+[network option rules](../README.md#selecting-a-remote-and-branch) for validation details.
 
 ## Verify the migration
 

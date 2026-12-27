@@ -59,7 +59,7 @@ namespace GitWrapper.Tests.Integration
             // Unstage on unborn HEAD must work via git rm --cached fallback
             await repo.UnstageAsync(jpFile);
             var statusUnstaged = await repo.RetrieveStatusAsync();
-            Assert.Empty(statusUnstaged.Staged);
+            Assert.Empty(statusUnstaged.AllStaged);
             Assert.Contains(statusUnstaged.Untracked, e => e.FilePath == jpFile);
 
             await repo.StageAsync(jpFile);

@@ -19,7 +19,7 @@ namespace GitWrapper.Tests.Execution
             var id = new string('a', 40);
             var recorder = new RecordingGitCommandExecutor(stdout: id);
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
             await repo.MergeAsync("feature");
             Assert.Equal(new[] { "rev-parse", "--verify", "feature^{commit}" }, recorder.Requests[1].Arguments);
             Assert.Equal(new[] { "merge-base", "--is-ancestor", id, id }, recorder.Requests[4].Arguments);
@@ -31,7 +31,7 @@ namespace GitWrapper.Tests.Execution
             var recorder = new RecordingGitCommandExecutor();
             var creds = new UsernamePasswordCredentials("alice", "secret");
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder, DefaultCredentials = creds });
+            var repo = recorder.CreateRepository(temp.Path, creds);
             await repo.RetrieveStatusAsync();
             await repo.Objects.ReadFileBytesAsync("HEAD", "file");
             await repo.Objects.CopyFileToStreamAsync("HEAD", "file", Stream.Null);
@@ -89,7 +89,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor();
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Network.FetchAsync(
                 "upstream",
@@ -116,7 +116,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor(stdout: "Already up to date.\n");
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Network.PullAsync(
                 "origin",
@@ -124,14 +124,16 @@ namespace GitWrapper.Tests.Execution
                 options: new PullOptions
                 {
                     Rebase = true,
-                    Prune = true,
-                    FastForwardStrategy = FastForwardStrategy.FastForwardOnly
+                    Prune = true
                 });
 
             Assert.True(recorder.Requests.Count >= 2);
             Assert.Equal(
-                new[] { "pull", "--rebase", "--prune", "--ff-only", "--", "origin", "main" },
+                new[] { "pull", "--rebase", "--prune", "--", "origin", "main" },
                 recorder.Requests[1].Arguments);
+            recorder.Requests.Clear();
+            await repo.Network.PullAsync(options: new PullOptions { FastForwardStrategy = FastForwardStrategy.FastForwardOnly });
+            Assert.Equal(new[] { "pull", "--ff-only" }, recorder.Requests[1].Arguments);
         }
 
         [Fact]
@@ -139,7 +141,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor();
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Network.PushAsync(
                 "origin",
@@ -171,7 +173,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor(exitCode: 42, stdout: "out", stderr: "err");
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             var result = await repo.ExecuteRawAsync(new[] { "version" }, throwOnNonZeroExitCode: false);
 
@@ -188,7 +190,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor();
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             var since = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
             var until = new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero);
@@ -219,7 +221,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor();
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Branches.SetUpstreamAsync("main", "origin/main");
             Assert.Equal(new[] { "branch", "--set-upstream-to=origin/main", "main" }, recorder.Requests[0].Arguments);
@@ -243,7 +245,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor(stdout: "Already up to date.\n");
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             repo.StageAll();
             repo.Stage(new[] { "a.txt" });
@@ -262,7 +264,7 @@ namespace GitWrapper.Tests.Execution
             repo.Branches.SetUpstream("main", "origin/main");
 
             repo.Commits.QueryBy();
-            repo.Commits.Lookup("HEAD");
+            Assert.Throws<InvalidDataException>(() => repo.Commits.Lookup("HEAD"));
 
             repo.Config.Get("user.name");
             repo.Config.List();
@@ -319,7 +321,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor();
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Diff.CompareFileNamesAsync("v1.0", "v2.0", new DiffOptions
             {
@@ -368,7 +370,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor();
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             var result = await repo.Objects.ReadFilesBatchAsync("HEAD", Array.Empty<string>());
 
@@ -381,7 +383,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor(exitCode: 1, stdout: "", stderr: "missing blob abcdef\ndangling commit 123456\n");
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             var fsck = await repo.Maintenance.FsckAsync();
 
@@ -395,7 +397,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor(stdout: "Removing temp.log\n");
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Submodules.ListAsync(recursive: true);
             Assert.Equal(new[] { "submodule", "status", "--recursive" }, recorder.Requests[0].Arguments);
@@ -446,7 +448,7 @@ namespace GitWrapper.Tests.Execution
         {
             var recorder = new RecordingGitCommandExecutor();
             using var temp = new Integration.TempDirectory();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Maintenance.GcAsync(new GcOptions { Auto = true, Aggressive = true, PruneExpire = "now" });
             Assert.Equal(new[] { "gc", "--auto", "--aggressive", "--prune=now" }, recorder.Requests[0].Arguments);
@@ -473,7 +475,7 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor(stdout: "git version 2.56.1.windows.1");
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
             await repo.Diff.CompareRawAsync("a", "b", new DiffOptions { RenameDetection = RenameDetectionMode.Disabled, ContextLines = 2 });
             Assert.Equal(new[] { "diff", "--raw", "--no-abbrev", "-z", "--no-renames", "a", "b", "--" }, recorder.Requests[0].Arguments);
             var id = new Models.ObjectId(new string('a', 40));
@@ -495,11 +497,12 @@ namespace GitWrapper.Tests.Execution
         public async Task DiscoveryAndStatus_UseExactDirectoryAndCompatibleFlags()
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor();
+            Directory.CreateDirectory(Path.Combine(temp.Path, ".git"));
+            var recorder = new RecordingGitCommandExecutor(stdout: ".git\n");
             var options = new GitRepositoryOptions { CommandExecutor = recorder };
             Assert.True(await GitRepository.IsValidAsync(temp.Path, options));
-            Assert.Equal(new[] { "rev-parse", "--resolve-git-dir", temp.Path }, recorder.Requests[0].Arguments);
-            var repo = new GitRepository(temp.Path, options);
+            Assert.Equal(new[] { "rev-parse", "--git-dir" }, recorder.Requests[0].Arguments);
+            var repo = recorder.CreateRepository(temp.Path);
             await repo.RetrieveStatusAsync(new StatusOptions { IncludeUntracked = false, IncludeIgnored = true });
             Assert.Contains("--untracked-files=all", recorder.Requests[1].Arguments);
             Assert.Contains("--ignored=matching", recorder.Requests[1].Arguments);
@@ -510,7 +513,7 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor(exitCode: 1, stderr: "fatal: unable to read repository");
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
             await Assert.ThrowsAsync<Exceptions.GitException>(() => repo.Commits.LookupAsync("main"));
             await Assert.ThrowsAsync<Exceptions.GitException>(() => repo.Commits.ResolveIdAsync("main"));
             Assert.Equal(new[] { "rev-parse", "--verify", "--quiet", "main^{commit}" }, recorder.Requests[1].Arguments);
@@ -521,7 +524,7 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
             repo.Commits.GetRecent(3);
             Assert.Contains("--max-count=3", recorder.Requests[0].Arguments);
             await repo.Commits.GetFileHistoryAsync("a[1]");
@@ -542,7 +545,7 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { CommandExecutor = recorder });
+            var repo = recorder.CreateRepository(temp.Path);
             var id = new Models.ObjectId(new string('a', 40));
             var remote = new Models.Branch("origin/topic", "refs/remotes/origin/topic", id, true, false);
             await repo.CheckoutAsync(remote, new CheckoutOptions { Force = true });
@@ -600,6 +603,34 @@ namespace GitWrapper.Tests.Execution
             Assert.Empty(failed.Requests);
         }
 
+        [Fact]
+        public async Task InvalidNetworkOptions_FailBeforeStartingGit()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var network = recorder.CreateRepository(temp.Path).Network;
+            await Assert.ThrowsAsync<ArgumentException>(() => network.PullAsync(branchName: "topic"));
+            Assert.Throws<ArgumentException>(() => network.Pull("origin", " "));
+            Assert.Throws<ArgumentException>(() => network.Pull(options: new PullOptions
+            {
+                Rebase = true,
+                FastForwardStrategy = FastForwardStrategy.FastForwardOnly
+            }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => network.Pull(options: new PullOptions { FastForwardStrategy = (FastForwardStrategy)42 }));
+            var fetch = new FetchOptions { AllRemotes = true, RefSpecs = new[] { "refs/heads/main" } };
+            Assert.Throws<ArgumentException>(() => network.Fetch(null, fetch));
+            Assert.Throws<ArgumentException>(() => network.Fetch("upstream", new FetchOptions { AllRemotes = true }));
+            fetch.AllRemotes = false;
+            Assert.Throws<ArgumentException>(() => network.Fetch(null, fetch));
+            Assert.Throws<ArgumentOutOfRangeException>(() => network.Fetch("origin", new FetchOptions { Depth = 0 }));
+            Assert.Throws<ArgumentException>(() => network.Push(options: new PushOptions { Force = true, ForceWithLease = true }));
+            Assert.Throws<ArgumentException>(() => network.Push(options: new PushOptions { Delete = true }));
+            Assert.Throws<ArgumentException>(() => network.Push("origin", "topic", new PushOptions { Delete = true, PushTags = true }));
+            Assert.Throws<ArgumentException>(() => network.Push("origin", "topic", new PushOptions { Delete = true, SetUpstream = true }));
+            Assert.Throws<ArgumentException>(() => network.Push("origin", "source:target", new PushOptions { Delete = true }));
+            Assert.Empty(recorder.Requests);
+        }
+
         private sealed class RecordingGitCommandExecutor : IGitCommandExecutor
         {
             private readonly int _exitCode;
@@ -607,6 +638,10 @@ namespace GitWrapper.Tests.Execution
             private readonly string _stderr;
 
             public List<GitCommandRequest> Requests { get; } = new();
+
+            // Argument tests start with an open context so discovery does not consume a recorded response.
+            public GitRepository CreateRepository(string path, GitCredentials? credentials = null) =>
+                new GitRepository(new Operations.GitRepositoryContext(path, this, credentials));
 
             public RecordingGitCommandExecutor(int exitCode = 0, string stdout = "", string stderr = "")
             {

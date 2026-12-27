@@ -26,7 +26,7 @@ namespace GitWrapper.Models
         /// <summary>Gets the first line (subject) of the commit message.</summary>
         public string MessageShort { get; }
 
-        /// <summary>Gets the full commit message including subject and body.</summary>
+        /// <summary>Gets the full commit message, including the subject, body and trailing newlines.</summary>
         public string Message { get; }
 
         /// <summary>Initializes a new instance of <see cref="Commit"/>.</summary>

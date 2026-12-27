@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -25,10 +26,11 @@ namespace GitWrapper.Tests.Integration
             var gitDir = GitRepository.Discover(file)!;
             Assert.True(GitRepository.IsValid(gitDir));
             var discovered = new GitRepository(gitDir);
-            var repo = new GitRepository(nested);
+            Assert.Throws<RepositoryNotFoundException>(() => new GitRepository(nested));
+            var repo = GitRepository.OpenFrom(nested);
             Assert.Equal(root.WorkingDirectory, repo.WorkingDirectory);
             Assert.Equal(root.WorkingDirectory, discovered.WorkingDirectory);
-            Assert.Equal(root.WorkingDirectory, GitRepository.OpenFrom(nested).WorkingDirectory);
+            Assert.Equal(root.WorkingDirectory, new GitRepository(temp.Path).WorkingDirectory);
             Assert.Equal(root.WorkingDirectory, (await GitRepository.OpenFromAsync(file)).WorkingDirectory);
 
             var path = Assert.Single(discovered.RetrieveStatus().Untracked).FilePath;
@@ -79,13 +81,75 @@ namespace GitWrapper.Tests.Integration
             using var temp = new TempDirectory();
             Assert.False(GitRepository.IsInsideRepository(temp.Path));
             Assert.Throws<RepositoryNotFoundException>(() => GitRepository.OpenFrom(temp.Path));
-            var repo = new GitRepository(temp.Path);
+            Assert.Throws<RepositoryNotFoundException>(() => new GitRepository(temp.Path));
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var marker = Path.Combine(temp.Path, ".git");
+            var backup = Path.Combine(temp.Path, "saved.git");
+            Directory.Move(marker, backup);
             await Assert.ThrowsAsync<RepositoryNotFoundException>(() => repo.Commits.LookupAsync("HEAD"));
             await Assert.ThrowsAsync<RepositoryNotFoundException>(() => repo.Commits.ResolveIdAsync("HEAD"));
-            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            Directory.Move(backup, marker);
             Assert.Null(repo.Commits.Lookup("HEAD"));
             Assert.Null(repo.Commits.ResolveId("HEAD"));
             Assert.Null(repo.Commits.Lookup(new string('1', 40)));
+        }
+
+        [Fact]
+        public async Task SingleCommitQueries_RejectRevisionSetsAndPeelTags()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var empty = new CommitOptions { AllowEmptyCommit = true };
+            var first = repo.Commit("one", options: empty);
+            repo.Tags.AddAnnotated("start", "release", first);
+            repo.Commit("two", options: empty);
+            foreach (var revision in new[] { "HEAD~1..HEAD", "HEAD~1...HEAD", "^HEAD", "HEAD^!", "HEAD^@", "missing" })
+            {
+                Assert.Null(await repo.Commits.ResolveIdAsync(revision));
+                Assert.Null(await repo.LookupCommitAsync(revision));
+            }
+
+            foreach (var revision in new[] { "HEAD~1", "start", first.Id.ShortSha })
+            {
+                Assert.Equal(first.Id, repo.Commits.ResolveId(revision));
+                Assert.Equal(first.Id, repo.LookupCommit(revision)!.Id);
+            }
+
+            Assert.Single(repo.Commits.GetRange("start", "HEAD"));
+        }
+
+        [Fact]
+        public async Task BrokenConfig_PreservesTheOriginalErrorDuringDiscovery()
+        {
+            using var temp = new TempDirectory();
+            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            File.WriteAllText(Path.Combine(temp.Path, ".git", "config"), "[invalid\n");
+            var error = await Assert.ThrowsAsync<GitException>(() => GitRepository.DiscoverAsync(temp.Path));
+            Assert.Contains("config", error.StandardError, StringComparison.OrdinalIgnoreCase);
+            Assert.Throws<GitException>(() => GitRepository.IsValid(temp.Path));
+            Assert.Throws<GitException>(() => GitRepository.IsInsideRepository(temp.Path));
+            Assert.Throws<GitException>(() => GitRepository.OpenFrom(temp.Path));
+            Assert.Throws<GitException>(() => new GitRepository(temp.Path));
+        }
+
+        [Fact]
+        public async Task Pull_RequiresRemoteAndUsesExplicitBranch()
+        {
+            using var source = new TempDirectory();
+            using var destination = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(source.Path);
+            var empty = new CommitOptions { AllowEmptyCommit = true };
+            var original = repo.Commit("base", options: empty);
+            var clone = await GitRepository.CloneAsync(source.Path, destination.Path);
+            repo.Checkout("topic", new CheckoutOptions { CreateBranch = true });
+            var topic = repo.Commit("topic", options: empty);
+            repo.Checkout("main");
+            repo.Commit("main", options: empty);
+            await Assert.ThrowsAsync<ArgumentException>(() => clone.Network.PullAsync(branchName: "topic"));
+            Assert.Equal(original.Id, clone.GetHeadCommit()!.Id);
+            var result = await clone.Network.PullAsync("origin", "topic", TempDirectory.DefaultSignature);
+            Assert.Equal(topic.Id, result.ResultingHeadId);
+            Assert.Equal(topic.Id, clone.GetHeadCommit()!.Id);
         }
 
         [Theory]
@@ -107,7 +171,8 @@ namespace GitWrapper.Tests.Integration
                 IncludeIgnored = ignored
             });
             Assert.Equal("main", status.BranchName);
-            Assert.Single(status.Staged);
+            Assert.Single(status.AllStaged);
+            Assert.Empty(status.Staged);
             Assert.Equal(untracked, status.Untracked.Any());
             Assert.Equal(ignored, status.Ignored.Any());
         }

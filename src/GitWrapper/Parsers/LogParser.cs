@@ -120,7 +120,7 @@ namespace GitWrapper.Parsers
             var author = new Signature(fields[2], fields[3], ParserPrimitives.ParseIsoDateOrDefault(fields[4]));
             var committer = new Signature(fields[5], fields[6], ParserPrimitives.ParseIsoDateOrDefault(fields[7]));
             var subject = fields[8];
-            var fullMessage = fields[9].TrimEnd('\r', '\n');
+            var fullMessage = fields[9];
 
             return new Commit(id, parents, author, committer, subject, fullMessage);
         }
