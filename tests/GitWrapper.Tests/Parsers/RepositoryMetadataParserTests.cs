@@ -1,0 +1,94 @@
+using System.Linq;
+using GitWrapper.Models;
+using GitWrapper.Parsers;
+using Xunit;
+using static GitWrapper.Tests.Parsers.ParserTestIds;
+
+namespace GitWrapper.Tests.Parsers
+{
+    public class RepositoryMetadataParserTests
+    {
+        [Theory]
+        [InlineData("\n", 40)]
+        [InlineData("\r\n", 64)]
+        [InlineData("\r", 40)]
+        public void WorktreeRecords_KeepFieldsTogetherAndTreatZeroHeadAsUnborn(string newline, int width)
+        {
+            var id = new string('a', width);
+            var input = string.Join(newline, new[]
+            {
+                "worktree /src/main", "HEAD " + id, "branch refs/heads/main", "locked reason", "",
+                "worktree /src/new", "HEAD " + new string('0', width), "branch refs/heads/new", "",
+                "worktree /src/other", "HEAD " + id, "detached", "prunable reason"
+            });
+
+            var trees = WorktreeParser.Parse(input);
+            Assert.Equal(3, trees.Count);
+            Assert.Equal(id, trees[0].HeadId?.Sha);
+            Assert.Equal("main", trees[0].BranchName);
+            Assert.True(trees[0].IsLocked);
+            Assert.Null(trees[1].HeadId);
+            Assert.Equal("new", trees[1].BranchName);
+            Assert.True(trees[2].IsDetached);
+            Assert.True(trees[2].IsPrunable);
+            Assert.Null(trees[2].BranchName);
+        }
+
+        [Fact]
+        public void WorktreeParser_ReportsLockedAndPrunableWorktrees()
+        {
+            var wtOut =
+                "worktree C:/repo\n" +
+                $"HEAD {Sha1A}\n" +
+                "branch refs/heads/main\n\n" +
+                "worktree C:/repo-wt\n" +
+                $"HEAD {Sha1B}\n" +
+                "detached\n" +
+                "locked\n" +
+                "prunable gitdir file points to non-existent location\n\n";
+            var wts = WorktreeParser.Parse(wtOut);
+            Assert.Equal(2, wts.Count);
+            Assert.Equal("main", wts[0].BranchName);
+            Assert.True(wts[1].IsDetached);
+            Assert.True(wts[1].IsLocked);
+            Assert.True(wts[1].IsPrunable);
+        }
+
+        [Fact]
+        public void SubmoduleParser_MapsAllStatusPrefixes()
+        {
+            var subOut =
+                $" {Sha1A} libs/core (v1.0.0)\n" +
+                $"-{Sha1B} libs/uninit\n" +
+                $"+{Sha1C} libs/dirty (heads/main)\n" +
+                $"U{Sha1A} libs/conflict\n";
+            var subs = SubmoduleParser.Parse(subOut);
+            Assert.Equal(4, subs.Count);
+            Assert.Equal(SubmoduleStatus.Initialized, subs[0].Status);
+            Assert.Equal("v1.0.0", subs[0].Describe);
+            Assert.Equal(SubmoduleStatus.Uninitialized, subs[1].Status);
+            Assert.Equal(SubmoduleStatus.Modified, subs[2].Status);
+            Assert.Equal(SubmoduleStatus.MergeConflict, subs[3].Status);
+        }
+
+        [Fact]
+        public void ConfigParser_ReadsNullDelimitedEntries()
+        {
+            var configOut = "user.name\nTaro\0core.autocrlf\ntrue\0";
+            var configs = ConfigParser.ParseNullDelimited(configOut, ConfigurationLevel.Local);
+            Assert.Equal(2, configs.Count);
+            Assert.Equal("Taro", configs.Single(c => c.Key == "user.name").Value);
+        }
+
+        [Fact]
+        public void GitProgressParser_ReadsPercentageAndCounts()
+        {
+            Assert.True(GitProgressParser.TryParse("Receiving objects:  42% (42/100)", out var prog));
+            Assert.Equal("Receiving objects", prog!.Phase);
+            Assert.Equal(42, prog.Percentage);
+            Assert.Equal(42, prog.Current);
+            Assert.Equal(100, prog.Total);
+            Assert.False(GitProgressParser.TryParse("not a progress line", out _));
+        }
+    }
+}
