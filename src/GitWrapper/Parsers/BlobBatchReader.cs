@@ -112,7 +112,7 @@ namespace GitWrapper.Parsers
             int limit = MaxHeaderBytes;
             foreach (var spec in specs)
             {
-                limit = Math.Max(limit, Encoding.UTF8.GetByteCount(spec) + " ambiguous\n".Length);
+                limit = Math.Max(limit, Encoding.UTF8.GetByteCount(spec) + " ambiguous\r\n".Length);
             }
             var input = new BatchInput(output, Math.Max(InputBufferSize, limit));
             var separator = new byte[1];
@@ -192,7 +192,9 @@ namespace GitWrapper.Parsers
                     int newline = Array.IndexOf(_buffer, (byte)'\n', _start + scanned, available - scanned);
                     if (newline >= 0)
                     {
-                        var header = Encoding.UTF8.GetString(_buffer, _start, newline - _start);
+                        // Buffered executors can supply CRLF headers. Payload lengths count raw bytes.
+                        int end = newline > _start && _buffer[newline - 1] == '\r' ? newline - 1 : newline;
+                        var header = Encoding.UTF8.GetString(_buffer, _start, end - _start);
                         _start = newline + 1;
                         return header;
                     }

@@ -26,6 +26,8 @@ namespace GitWrapper.Operations
 
         public IGitCommandExecutor Executor { get; }
 
+        internal bool SupportsStreamingReads => Executor is IGitOutputReader;
+
         public GitCredentials? DefaultCredentials { get; }
 
         public GitRepositoryContext(
@@ -104,6 +106,27 @@ namespace GitWrapper.Operations
 
             using var lease = await EnterAsync(arguments, cancellationToken).ConfigureAwait(false);
             return await Executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal async Task ReadOutputAsync(IReadOnlyList<string> arguments, string standardInput,
+            Func<Stream, CancellationToken, Task> read, CancellationToken cancellationToken)
+        {
+            if (Executor is IGitOutputReader reader)
+            {
+                var request = new GitCommandRequest(arguments, WorkingDirectory, standardInput);
+                using var handle = await EnterAsync(arguments, cancellationToken).ConfigureAwait(false);
+                await reader.ReadOutputAsync(request, read, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            // Custom executors complete the command before their buffered output is consumed.
+            var result = await RunBinaryAsync(arguments, standardInput, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!result.IsSuccess)
+            {
+                throw CreateClassifiedException(result, arguments);
+            }
+            using var buffer = new MemoryStream(result.StandardOutput, writable: false);
+            await read(buffer, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<GitBinaryCommandResult> RunBinaryAsync(

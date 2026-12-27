@@ -14,7 +14,7 @@ namespace GitWrapper.Execution
     /// Executes Git CLI commands using CliWrap with UTF-8 encoding, safe argument escaping,
     /// deterministic localization, binary streaming support, progress reporting, command tracing, and secure credential scoping.
     /// </summary>
-    public sealed class CliWrapGitCommandExecutor : IGitCommandExecutor
+    public sealed class CliWrapGitCommandExecutor : IGitCommandExecutor, IGitOutputReader
     {
         /// <summary>Gets the resolved path to the <c>git</c> executable.</summary>
         public string GitExecutablePath { get; }
@@ -74,7 +74,11 @@ namespace GitWrapper.Execution
             return ExecutePipeAsync(request, PipeTarget.ToStream(standardOutputDestination), cancellationToken);
         }
 
-        internal async Task<GitCommandResult> ExecutePipeAsync(
+        Task IGitOutputReader.ReadOutputAsync(GitCommandRequest request, Func<Stream, CancellationToken, Task> read,
+            CancellationToken cancellationToken) =>
+            ExecutePipeAsync(request, PipeTarget.Create(read), cancellationToken);
+
+        private async Task<GitCommandResult> ExecutePipeAsync(
             GitCommandRequest request, PipeTarget? target, CancellationToken cancellationToken)
         {
             using var invocation = new GitCommandInvocation(this, request, cancellationToken);

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using GitWrapper.Internal;
 
 namespace GitWrapper.Parsers
 {
@@ -26,41 +25,26 @@ namespace GitWrapper.Parsers
                 return results;
             }
 
-            ParseInto(rawOutput, requestedKeys, results, expectedSpecs: null);
-            return results;
-        }
-
-        internal static void ParseInto(byte[] rawOutput, IReadOnlyList<string> requestedKeys,
-            Dictionary<string, byte[]?> results, IReadOnlyList<string>? expectedSpecs, BlobReadBudget? budget = null)
-        {
-            bool strict = expectedSpecs != null;
+            // This public parser tolerates incomplete input. Repository reads use BlobBatchReader
+            // to validate complete responses against each request and enforce memory limits.
             var offset = 0;
             for (var i = 0; i < requestedKeys.Count; i++)
             {
                 var key = requestedKeys[i];
                 if (!TryReadHeaderLine(rawOutput, ref offset, out var headerLine))
                 {
-                    if (strict)
-                    {
-                        throw new InvalidDataException("Truncated git cat-file response.");
-                    }
                     results[key] = null;
                     break;
                 }
 
-                if (!TryParseHeader(headerLine, expectedSpecs?[i], out var size))
+                if (!TryParseObjectSize(headerLine, out var size))
                 {
                     results[key] = null;
                     continue;
                 }
 
-                budget?.Reserve(size);
                 if (!TryReadPayload(rawOutput, ref offset, size, out var payload))
                 {
-                    if (strict)
-                    {
-                        throw new InvalidDataException("Truncated git cat-file response.");
-                    }
                     results[key] = null;
                     break;
                 }
@@ -68,23 +52,20 @@ namespace GitWrapper.Parsers
                 results[key] = payload;
             }
 
-            if (strict && offset != rawOutput.Length)
-            {
-                throw new InvalidDataException("Unexpected extra git cat-file output.");
-            }
+            return results;
         }
 
-        internal static bool TryParseHeader(string header, string? expectedSpec, out int size)
+        internal static bool TryParseHeader(string header, string expectedSpec, out int size)
         {
             if (!TryParseObjectSize(header, out size))
             {
-                if (expectedSpec != null && header != expectedSpec + " missing" && header != expectedSpec + " ambiguous")
+                if (header != expectedSpec + " missing" && header != expectedSpec + " ambiguous")
                 {
                     throw new InvalidDataException("Malformed git cat-file header.");
                 }
                 return false;
             }
-            if (expectedSpec != null && !IsBlobHeader(header))
+            if (!IsBlobHeader(header))
             {
                 throw new InvalidDataException("Expected a blob in git cat-file output.");
             }

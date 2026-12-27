@@ -1,0 +1,177 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using GitWrapper.Internal;
+using GitWrapper.Models;
+using GitWrapper.Parsers;
+
+namespace GitWrapper.Operations
+{
+    internal sealed class FileContentReader(GitRepositoryContext context)
+    {
+        private static readonly Encoding DefaultUtf8 = new UTF8Encoding(false);
+
+        internal async Task<byte[]?> ReadBytesAsync(string revisionSpec, string filePath,
+            BlobReadBudget budget, CancellationToken token)
+        {
+            var spec = ValidateFileSpec(revisionSpec, filePath);
+            if (context.SupportsStreamingReads)
+            {
+                return await ReadSingleAsync(spec, (stream, ct) => BlobBatchReader.BufferAsync(stream, budget, ct),
+                    token).ConfigureAwait(false);
+            }
+
+            // Custom executors retain the binary request contract and own the original allocation.
+            var args = new[] { "cat-file", "blob", spec };
+            var result = await context.RunBinaryAsync(
+                args,
+                throwOnNonZeroExitCode: false,
+                cancellationToken: token).ConfigureAwait(false);
+
+            if (!result.IsSuccess)
+            {
+                if (IsMissingObjectError(result.StandardError))
+                {
+                    return null;
+                }
+
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
+            }
+
+            budget.Reserve(result.StandardOutput.LongLength);
+            return result.StandardOutput;
+        }
+
+        private async Task<T?> ReadSingleAsync<T>(string spec, Func<Stream, CancellationToken, Task<T?>> read,
+            CancellationToken cancellationToken) where T : class
+        {
+            // A line break cannot be sent through the line-delimited batch protocol.
+            if (spec.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
+            {
+                var args = new[] { "rev-parse", "--verify", "--quiet", spec };
+                var resolved = await context.RunAsync(args, throwOnNonZeroExitCode: false,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (resolved.IsQuietMiss)
+                {
+                    return null;
+                }
+                if (!resolved.IsSuccess)
+                {
+                    throw GitRepositoryContext.CreateClassifiedException(resolved, args);
+                }
+                spec = new ObjectId(resolved.StandardOutput).Sha;
+            }
+
+            T? value = null;
+            await BlobBatchExecutor.RunAsync(context, spec + "\n", (output, token) =>
+                BlobBatchReader.ProcessPathsAsync(output, new[] { spec }, async (_, stream, ct) =>
+                {
+                    if (stream != null)
+                    {
+                        value = await read(stream, ct).ConfigureAwait(false);
+                    }
+                }, token), cancellationToken).ConfigureAwait(false);
+            return value;
+        }
+
+        private static string ValidateFileSpec(string revisionSpec, string filePath)
+        {
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.NotNullOrWhiteSpace(filePath, nameof(filePath), "File path cannot be empty.");
+            return BuildObjectSpec(revisionSpec, filePath);
+        }
+
+        internal async Task<bool> CopyFileToStreamAsync(
+            string revisionSpec,
+            string filePath,
+            Stream destination,
+            CancellationToken cancellationToken = default)
+        {
+            var spec = ValidateFileSpec(revisionSpec, filePath);
+            Guard.NotNull(destination, nameof(destination));
+            var args = new[] { "cat-file", "blob", spec };
+            var result = await context.RunToStreamAsync(
+                args,
+                destination,
+                throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            if (!result.IsSuccess)
+            {
+                if (IsMissingObjectError(result.StandardError))
+                {
+                    return false;
+                }
+
+                throw GitRepositoryContext.CreateClassifiedException(result, args);
+            }
+
+            return true;
+        }
+
+        internal async Task<string?> ReadFileTextAsync(
+            string revisionSpec,
+            string filePath,
+            Encoding? encoding = null,
+            CancellationToken cancellationToken = default)
+        {
+            var budget = context.CreateReadBudget(batch: false);
+            if (context.SupportsStreamingReads)
+            {
+                var spec = ValidateFileSpec(revisionSpec, filePath);
+                return await ReadSingleAsync<string>(spec, async (stream, token) =>
+                {
+                    budget.Reserve(stream.Length);
+                    return await DecodeAsync(stream, encoding, token).ConfigureAwait(false);
+                }, cancellationToken).ConfigureAwait(false);
+            }
+
+            var bytes = await ReadBytesAsync(revisionSpec, filePath, budget, cancellationToken).ConfigureAwait(false);
+            if (bytes == null)
+            {
+                return null;
+            }
+            using var stream = new MemoryStream(bytes, writable: false);
+            return await DecodeAsync(stream, encoding, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task<string> DecodeAsync(Stream stream, Encoding? encoding, CancellationToken token)
+        {
+            const int decodeBufferSize = 32 * 1024;
+            using var reader = new StreamReader(stream, encoding ?? DefaultUtf8, detectEncodingFromByteOrderMarks: true,
+                bufferSize: decodeBufferSize, leaveOpen: true);
+#if NET10_0_OR_GREATER
+            return await reader.ReadToEndAsync(token).ConfigureAwait(false);
+#else
+            var text = new StringBuilder();
+            var chars = new char[decodeBufferSize];
+            int count;
+            while ((count = await reader.ReadAsync(chars, 0, chars.Length).ConfigureAwait(false)) != 0)
+            {
+                token.ThrowIfCancellationRequested();
+                text.Append(chars, 0, count);
+            }
+            return text.ToString();
+#endif
+        }
+
+        internal static string BuildObjectSpec(string revisionSpec, string filePath)
+        {
+            return revisionSpec + ":" + NormalizeGitPath(filePath);
+        }
+
+        internal static string NormalizeGitPath(string path)
+        {
+            return path.Replace('\\', '/').TrimStart('/');
+        }
+
+        private static bool IsMissingObjectError(string stderr)
+        {
+            return stderr.IndexOf("Not a valid object name", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   stderr.IndexOf("does not exist in", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   stderr.IndexOf("exists on disk, but not in", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+    }
+}

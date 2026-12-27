@@ -111,11 +111,12 @@ namespace GitWrapper.Tests.Parsers
         }
 
         [Fact]
-        public void PathBatch_RejectsUnrelatedMissingResponse()
+        public async Task PathBatch_RejectsUnrelatedMissingResponse()
         {
-            Assert.Throws<InvalidDataException>(() => CatFileBatchParser.ParseInto(
-                Encoding.ASCII.GetBytes("HEAD:b missing\n"), new[] { "a" },
-                new Dictionary<string, byte[]?>(), new[] { "HEAD:a" }));
+            using var input = new MemoryStream(Encoding.ASCII.GetBytes("HEAD:b missing\n"));
+            await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ReadPathsAsync(input,
+                new[] { "a" }, new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
+                new Internal.BlobReadBudget(null, null), default));
         }
 
         [Theory]

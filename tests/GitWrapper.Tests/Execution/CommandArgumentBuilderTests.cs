@@ -494,6 +494,37 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task BufferedExecutor_PreservesBinaryPayloadAndMissingPaths()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var output = new List<byte>(System.Text.Encoding.ASCII.GetBytes(new string('a', 40) + " blob 4\r\n"));
+            var contents = new byte[] { 0, 255, 13, 10 };
+            output.AddRange(contents);
+            output.AddRange(System.Text.Encoding.ASCII.GetBytes("\nHEAD:b missing\r\n"));
+            recorder.BinaryOutput = output.ToArray();
+            var repo = recorder.CreateRepository(temp.Path);
+
+            var files = await repo.Objects.ReadFilesBatchAsync("HEAD", new[] { "a", "b" });
+
+            Assert.Equal(contents, files["a"]);
+            Assert.Null(files["b"]);
+            Assert.Equal("HEAD:a\nHEAD:b\n", Assert.Single(recorder.Requests).StandardInput);
+        }
+
+        [Fact]
+        public async Task BufferedExecutor_ClassifiesGitFailureBeforeParsingBatch()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(128, stderr: "fatal: broken object store");
+            var repo = recorder.CreateRepository(temp.Path);
+            var failure = await Assert.ThrowsAsync<Exceptions.GitException>(() =>
+                repo.Objects.ReadFilesBatchAsync("HEAD", new[] { "a" }));
+            Assert.Equal("fatal: broken object store", failure.StandardError);
+            Assert.Single(recorder.Requests);
+        }
+
+        [Fact]
         public async Task ReadFilesBatchAsync_EmptyInput_SkipsProcessExecution()
         {
             var recorder = new RecordingGitCommandExecutor();
@@ -791,6 +822,8 @@ namespace GitWrapper.Tests.Execution
 
             public Queue<GitCommandResult> Responses { get; } = new();
 
+            public byte[] BinaryOutput { get; set; } = Array.Empty<byte>();
+
             // Argument tests start with an open context so discovery does not consume a recorded response.
             public GitRepository CreateRepository(string path, GitCredentials? credentials = null) =>
                 new GitRepository(new Operations.GitRepositoryContext(path, this, credentials));
@@ -817,7 +850,7 @@ namespace GitWrapper.Tests.Execution
                 CancellationToken cancellationToken = default)
             {
                 Requests.Add(request);
-                return Task.FromResult(new GitBinaryCommandResult(_exitCode, Array.Empty<byte>(), _stderr, TimeSpan.Zero));
+                return Task.FromResult(new GitBinaryCommandResult(_exitCode, BinaryOutput, _stderr, TimeSpan.Zero));
             }
 
             public Task<GitCommandResult> ExecuteToStreamAsync(
