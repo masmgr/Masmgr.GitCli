@@ -1,0 +1,141 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using GitWrapper.Credentials;
+using GitWrapper.Options;
+using Xunit;
+
+namespace GitWrapper.Tests.Execution
+{
+    public class RepositoryCommandTests
+    {
+        [Fact]
+        public async Task RawEmptyArguments_AreRejectedBeforeExecution()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.ExecuteRawAsync(Array.Empty<string>()));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task CloneAsync_BuildsExpectedArgumentsAndPassesCredentials()
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            var creds = new UsernamePasswordCredentials("alice", "secret");
+            var repoOpts = new GitRepositoryOptions { CommandExecutor = recorder };
+
+            using var temp = new Integration.TempDirectory();
+            var repo = await GitRepository.CloneAsync(
+                "https://example.com/org/repo.git",
+                temp.Path,
+                new CloneOptions
+                {
+                    IsBare = true,
+                    BranchName = "develop",
+                    RecurseSubmodules = true,
+                    Depth = 1,
+                    SingleBranch = true,
+                    Credentials = creds
+                },
+                repoOpts);
+
+            Assert.NotNull(repo);
+            var req = Assert.Single(recorder.Requests);
+            Assert.Equal(
+                new[]
+                {
+                    "clone", "--bare", "--branch", "develop",
+                    "--recurse-submodules", "--depth=1", "--single-branch",
+                    "--", "https://example.com/org/repo.git", temp.Path
+                },
+                req.Arguments);
+            Assert.Same(creds, req.Credentials);
+        }
+
+        [Fact]
+        public async Task ExecuteRawAsync_ForwardsArgumentsAndThrowFlag()
+        {
+            var recorder = new RecordingGitCommandExecutor(exitCode: 42, stdout: "out", stderr: "err");
+            using var temp = new Integration.TempDirectory();
+            var repo = recorder.CreateRepository(temp.Path);
+
+            var result = await repo.ExecuteRawAsync(new[] { "version" }, throwOnNonZeroExitCode: false);
+
+            Assert.Equal(42, result.ExitCode);
+            Assert.Equal("out", result.StandardOutput);
+            Assert.Equal("err", result.StandardError);
+            var req = Assert.Single(recorder.Requests);
+            Assert.False(req.ThrowOnNonZeroExitCode);
+            Assert.Equal(new[] { "version" }, req.Arguments);
+        }
+
+        [Fact]
+        public async Task DiscoveryAndStatus_UseExactDirectoryAndCompatibleFlags()
+        {
+            using var temp = new Integration.TempDirectory();
+            Directory.CreateDirectory(Path.Combine(temp.Path, ".git"));
+            var recorder = new RecordingGitCommandExecutor(stdout: ".git\n");
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+            Assert.True(await GitRepository.IsValidAsync(temp.Path, options));
+            Assert.Equal(new[] { "rev-parse", "--git-dir" }, recorder.Requests[0].Arguments);
+            var repo = recorder.CreateRepository(temp.Path);
+            await repo.RetrieveStatusAsync(new StatusOptions { IncludeUntracked = false, IncludeIgnored = true });
+            Assert.Contains("--untracked-files=all", recorder.Requests[1].Arguments);
+            Assert.Contains("--ignored=matching", recorder.Requests[1].Arguments);
+        }
+
+        [Fact]
+        public void DefaultSignature_ReadsEffectiveUserConfig()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+
+            Assert.Null(repo.GetDefaultSignature());
+            Assert.Equal(new[] { "config", "--null", "--get-regexp", "^user[.](name|email)$" }, Assert.Single(recorder.Requests).Arguments);
+        }
+
+        [Theory]
+        [InlineData("git version 2.22.9", false)]
+        [InlineData("git version 2.23.0.windows.1", true)]
+        [InlineData("git version 3.0.0", true)]
+        public async Task Environment_ProbesOnceWithoutRepositoryOrCredentials(string version, bool supported)
+        {
+            var recorder = new RecordingGitCommandExecutor(stdout: version);
+            var options = new GitRepositoryOptions
+            {
+                CommandExecutor = recorder,
+                DefaultCredentials = new UsernamePasswordCredentials("test", "unused")
+            };
+            var info = await GitEnvironment.GetInfoAsync(options);
+            Assert.Null(info.ExecutablePath);
+            Assert.Equal(supported, info.IsSupported);
+            var request = Assert.Single(recorder.Requests);
+            Assert.Equal(new[] { "--version" }, request.Arguments);
+            Assert.Null(request.WorkingDirectory);
+            Assert.Null(request.Credentials);
+            Assert.True(GitEnvironment.IsAvailable(options));
+        }
+
+        [Fact]
+        public async Task Environment_DistinguishesFailuresAndPropagatesCancellation()
+        {
+            var options = new GitRepositoryOptions { CommandExecutor = new RecordingGitCommandExecutor(stdout: "unknown") };
+            Assert.False(await GitEnvironment.IsAvailableAsync(options));
+            Assert.Throws<FormatException>(() => GitEnvironment.GetInfo(options));
+            var failed = new RecordingGitCommandExecutor(exitCode: 42, stderr: "failed");
+            options.CommandExecutor = failed;
+            var error = await Assert.ThrowsAsync<Exceptions.GitException>(() => GitEnvironment.GetInfoAsync(options));
+            Assert.Equal(42, error.ExitCode);
+            Assert.False(GitEnvironment.IsAvailable(options));
+            failed.Requests.Clear();
+            var token = new CancellationToken(true);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GitEnvironment.IsAvailableAsync(options, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GitEnvironment.GetInfoAsync(options, token));
+            Assert.Empty(failed.Requests);
+        }
+    }
+}

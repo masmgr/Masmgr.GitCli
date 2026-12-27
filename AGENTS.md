@@ -89,6 +89,6 @@ dotnet test GitWrapper.sln --collect:"XPlat Code Coverage" --settings coverlet.r
 
 When adding a new Git command or parser:
 1. Add parser unit tests and include the parser in `ParserPropertyTests.AllParsers_NeverCrashOnArbitraryStrings`.
-2. Add mock `IGitCommandExecutor` argument tests in `CommandArgumentBuilderTests`.
+2. Add mock `IGitCommandExecutor` argument tests to the matching `Execution/*CommandTests.cs` file. Keep cross-feature checks in `CommandArgumentBuilderTests` and synchronous command sequences in `SyncWrapperTests`.
 3. Add a real Git CLI integration test using `TempDirectory`.
 4. Ensure `dotnet build -c Release` succeeds with 0 warnings / 0 errors and all tests pass.
