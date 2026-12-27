@@ -79,6 +79,12 @@ When a standalone status query sees this marker, it checks `symbolic-ref -q HEAD
 under the same read lease. The snapshot already knows the HEAD state and skips
 this extra command.
 
+Both repository status and single-file status set `GIT_OPTIONAL_LOCKS=0` in
+`GitCommandRequest.EnvironmentVariables` to avoid refreshing the index during
+a shared read. Custom executors should apply the supplied environment to the
+child process. The default executor combines the request with its locale and
+prompt defaults. Direct and raw commands use Git's own optional lock behavior.
+
 `NetworkOperations` builds and validates options before looking up the current
 branch. A tracking push or pull holds the same exclusive lease from
 `for-each-ref` through the remote command. When the caller specifies a push

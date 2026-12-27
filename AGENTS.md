@@ -44,6 +44,7 @@ tests/GitWrapper.Tests/
 
 ### 2. Git CLI Invocation & Security
 - Route repository commands through `GitRepositoryContext`. Use `QueryAsync` for known reads and `RunExclusiveAsync` for mutations, raw commands, and uncertain effects. For compound operations, use `AcquireReadAsync` or `AcquireExclusiveAsync` and pass `lease.Context` to each step.
+- Supply operation-specific environment settings on the request. Both status forms use `StatusQuery` to disable optional index locks under a read lease.
 - Rely on `CliWrapGitCommandExecutor` defaults (`core.quotepath=false`, `i18n.logOutputEncoding=utf-8`, `color.ui=false`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`).
 - Prefer machine-readable plumbing flags (`--porcelain=v2`, `-z`, `for-each-ref`, `--list --null`, `cat-file --batch`, `blame --line-porcelain`, `worktree list --porcelain`).
 - For raw binary file retrieval, use `IGitCommandExecutor.ExecuteBinaryAsync` (never decode binary payloads through UTF-8 strings).

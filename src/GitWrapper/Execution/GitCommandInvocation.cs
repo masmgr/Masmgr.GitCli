@@ -24,7 +24,7 @@ namespace GitWrapper.Execution
         {
             _callerToken = callerToken;
             _timeout = request.Timeout ?? executor.DefaultTimeout;
-            var env = BuildEnvironment(request);
+            var env = BuildEnvironment(request.EnvironmentVariables);
             _credentials = request.Credentials?.ApplyToEnvironment(env);
             try
             {
@@ -47,7 +47,7 @@ namespace GitWrapper.Execution
             _credentials?.Dispose();
         }
 
-        private static Dictionary<string, string?> BuildEnvironment(GitCommandRequest request)
+        private static Dictionary<string, string?> BuildEnvironment(IReadOnlyDictionary<string, string?>? overrides)
         {
             var env = new Dictionary<string, string?>(StringComparer.Ordinal)
             {
@@ -56,17 +56,9 @@ namespace GitWrapper.Execution
                 ["LANG"] = "C"
             };
 
-            // A status query can otherwise refresh and lock the index during concurrent reads.
-            var args = request.Arguments;
-            if (args.Count > 0 && (args[0] == "status" ||
-                (args[0] == "--literal-pathspecs" && args.Count > 1 && args[1] == "status")))
+            if (overrides != null)
             {
-                env["GIT_OPTIONAL_LOCKS"] = "0";
-            }
-
-            if (request.EnvironmentVariables != null)
-            {
-                foreach (var kvp in request.EnvironmentVariables)
+                foreach (var kvp in overrides)
                 {
                     env[kvp.Key] = kvp.Value;
                 }

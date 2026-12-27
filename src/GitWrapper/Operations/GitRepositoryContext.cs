@@ -126,8 +126,9 @@ namespace GitWrapper.Operations
             IReadOnlyList<string> arguments,
             GitCredentials? credentials = null,
             bool throwOnNonZeroExitCode = true,
+            IReadOnlyDictionary<string, string?>? environmentVariables = null,
             CancellationToken cancellationToken = default) =>
-            ExecuteAsync(new GitCommandRequest(arguments, WorkingDirectory, credentials: credentials,
+            ExecuteAsync(new GitCommandRequest(arguments, WorkingDirectory, environmentVariables: environmentVariables, credentials: credentials,
                 throwOnNonZeroExitCode: throwOnNonZeroExitCode), RepositoryAccess.Read, cancellationToken);
 
         internal Task<GitCommandResult> RunExclusiveAsync(

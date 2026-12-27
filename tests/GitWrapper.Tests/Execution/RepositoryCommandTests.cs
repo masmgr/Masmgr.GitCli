@@ -12,6 +12,25 @@ namespace GitWrapper.Tests.Execution
     public class RepositoryCommandTests
     {
         [Fact]
+        public async Task Status_DisablesOptionalIndexLocksForCustomExecutors()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            await repo.RetrieveStatusAsync();
+            await repo.GetFileStatusAsync("file");
+            await repo.StageAsync("file");
+            await repo.ExecuteRawAsync(new[] { "status" });
+
+            Assert.Collection(recorder.Requests,
+                status => Assert.Equal("0", status.EnvironmentVariables?["GIT_OPTIONAL_LOCKS"]),
+                literal => Assert.Equal("0", literal.EnvironmentVariables?["GIT_OPTIONAL_LOCKS"]),
+                tracked => Assert.Null(tracked.EnvironmentVariables),
+                stage => Assert.Null(stage.EnvironmentVariables),
+                raw => Assert.Null(raw.EnvironmentVariables));
+        }
+
+        [Fact]
         public async Task RawEmptyArguments_AreRejectedBeforeExecution()
         {
             using var temp = new Integration.TempDirectory();

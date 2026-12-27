@@ -1,14 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
 using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
-using GitWrapper.Parsers;
 
 namespace GitWrapper.Operations
 {
@@ -49,18 +47,8 @@ namespace GitWrapper.Operations
                 throw new ArgumentException("Expected a single file, not a directory.", nameof(path));
             }
 
-            var args = new[] { "--literal-pathspecs", "status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignored", "--", path };
             using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
-            var result = await lease.Context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            var entries = StatusPorcelainV2Parser.Parse(result.StandardOutput).Entries;
-            if (entries.Count != 0)
-            {
-                return entries.Aggregate(FileStatus.Unaltered, (state, entry) => state | entry.State);
-            }
-
-            var tracked = await lease.Context.QueryAsync(new[] { "--literal-pathspecs", "ls-files", "-z", "--", path },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            return tracked.StandardOutput.Length == 0 ? FileStatus.Nonexistent : FileStatus.Unaltered;
+            return await StatusQuery.ReadFileAsync(lease, path, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Gets the status of a literal file path.</summary>
