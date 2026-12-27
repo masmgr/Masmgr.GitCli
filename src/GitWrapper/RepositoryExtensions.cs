@@ -12,11 +12,11 @@ namespace GitWrapper
     /// <summary>Convenience queries for repository state and identity.</summary>
     public static class RepositoryExtensions
     {
-        /// <summary>Gets combined flags for a literal file path.</summary>
+        /// <summary>Gets combined flags for a literal file path, matching case even on Windows.</summary>
         public static Task<FileStatus> GetFileStatusAsync(this IGitRepository repo, string path, CancellationToken cancellationToken = default) =>
             Guard.NotNull(repo, nameof(repo)).Index.GetFileStatusAsync(path, cancellationToken);
 
-        /// <summary>Gets combined flags for a literal file path.</summary>
+        /// <summary>Gets combined flags for a literal file path, matching case even on Windows.</summary>
         public static FileStatus GetFileStatus(this IGitRepository repo, string path) =>
             SyncRunner.Run(() => repo.GetFileStatusAsync(path));
 

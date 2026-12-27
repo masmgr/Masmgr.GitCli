@@ -198,6 +198,11 @@ untracked path returns `Nonexistent`, and an ignored file returns `Ignored`. A p
 filter can report a rename as a deletion or addition. Use `RetrieveStatus()` for
 rename pairs or to inspect many files in one call.
 
+Use the exact spelling of each path component with `GetFileStatus`, even on
+Windows with `core.ignorecase=true`. If only `Nested/Sample.txt` exists,
+`GetFileStatus("nested/Sample.txt")` returns `Nonexistent`. You can pass
+`StatusEntry.FilePath` directly.
+
 `GetFileStatus` expects one file. It rejects directories, including moved
 directories whose tracked files still appear in Git's output. To inspect
 changes under a directory, use `RetrieveStatus` with `StatusOptions.PathSpec`.

@@ -29,6 +29,49 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(FileStatus.DeletedFromWorkdir, await repo.GetFileStatusAsync(JapanesePath));
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task GetFileStatus_MatchesTheExactWorktreeSpellingThroughoutTheFileLifecycle(bool ignoreCase)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await repo.Config.SetAsync("core.ignorecase", ignoreCase ? "true" : "false");
+            const string path = "Nested/Sub/Sample.txt";
+            var directory = Directory.CreateDirectory(Path.Combine(temp.Path, "Nested", "Sub"));
+            File.WriteAllText(Path.Combine(temp.Path, path), "initial");
+
+            Assert.Equal(FileStatus.NewInWorkdir, await repo.GetFileStatusAsync(path));
+            Assert.Equal(FileStatus.Nonexistent, await repo.GetFileStatusAsync("nested/Sub/Sample.txt"));
+            Assert.Equal(FileStatus.Nonexistent, await repo.GetFileStatusAsync("Nested/sub/Sample.txt"));
+            await repo.StageAsync(path);
+            await repo.CommitAsync("initial");
+
+            Assert.Equal(FileStatus.Unaltered, await repo.GetFileStatusAsync(path));
+            Assert.Equal(FileStatus.Nonexistent, await repo.GetFileStatusAsync("Nested/Sub/sample.txt"));
+            await Assert.ThrowsAsync<ArgumentException>("path", () => repo.GetFileStatusAsync("Nested/Sub"));
+            Assert.Equal(FileStatus.Nonexistent, await repo.GetFileStatusAsync("nested/Sub"));
+
+            directory.MoveTo(Path.Combine(temp.Path, "moved"));
+            Assert.Equal(FileStatus.DeletedFromWorkdir, await repo.GetFileStatusAsync(path));
+            Assert.Equal(FileStatus.Nonexistent, await repo.GetFileStatusAsync("nested/Sub/Sample.txt"));
+            await Assert.ThrowsAsync<ArgumentException>("path", () => repo.GetFileStatusAsync("Nested/Sub"));
+            Assert.Equal(FileStatus.Nonexistent, await repo.GetFileStatusAsync("nested/Sub"));
+        }
+
+        [Fact]
+        public async Task GetFileStatus_RequiresTheExactParentForIgnoredFiles()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            File.WriteAllText(Path.Combine(temp.Path, ".gitignore"), "ignored.txt\n");
+            var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "Nested"));
+            File.WriteAllText(Path.Combine(folder.FullName, "ignored.txt"), "data");
+
+            Assert.Equal(FileStatus.Ignored, await repo.GetFileStatusAsync("Nested/ignored.txt"));
+            Assert.Equal(FileStatus.Nonexistent, await repo.GetFileStatusAsync("nested/ignored.txt"));
+        }
+
         [Fact]
         public async Task GetFileStatus_ReportsTheFileReplacingATrackedDirectory()
         {

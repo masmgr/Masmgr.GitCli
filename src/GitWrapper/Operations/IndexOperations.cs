@@ -36,7 +36,7 @@ namespace GitWrapper.Operations
         public RepositoryStatus RetrieveStatus(StatusOptions? options = null) =>
             SyncRunner.Run(() => RetrieveStatusAsync(options));
 
-        /// <summary>Gets combined flags for one literal worktree path, including ignored and missing files.</summary>
+        /// <summary>Gets combined flags for one literal worktree path, matching case even on Windows.</summary>
         /// <exception cref="System.ArgumentException">The path is invalid or identifies a directory.</exception>
         public async Task<FileStatus> GetFileStatusAsync(string path, CancellationToken cancellationToken = default)
         {
@@ -45,7 +45,7 @@ namespace GitWrapper.Operations
             return await StatusQuery.ReadFileAsync(lease, path, cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>Gets the status of a literal file path.</summary>
+        /// <summary>Gets the status of a literal file path, matching case even on Windows.</summary>
         public FileStatus GetFileStatus(string path) => SyncRunner.Run(() => GetFileStatusAsync(path));
 
         /// <summary>Stages a single file path (<c>git add</c>).</summary>

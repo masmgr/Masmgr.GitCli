@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using GitWrapper.Parsers;
 
 namespace GitWrapper.Internal
@@ -7,10 +8,10 @@ namespace GitWrapper.Internal
     internal static class RepositoryPaths
     {
         private static readonly bool IsWindows = Path.DirectorySeparatorChar == '\\';
-        internal static readonly StringComparison PathComparison = IsWindows
+        private static readonly StringComparison FileSystemComparison = IsWindows
             ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-        private static bool IsGitMarker(string name) => string.Equals(name, ".git", PathComparison);
+        private static bool IsGitMarker(string name) => string.Equals(name, ".git", FileSystemComparison);
 
         private static string WorktreeOrSelf(DirectoryInfo directory) =>
             IsGitMarker(directory.Name) && directory.Parent != null ? directory.Parent.FullName : directory.FullName;
@@ -54,11 +55,28 @@ namespace GitWrapper.Internal
         {
             var prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
             var fullPath = Path.GetFullPath(Path.Combine(prefix, path));
-            if (!fullPath.StartsWith(prefix, PathComparison))
+            if (fullPath.Length <= prefix.Length || !fullPath.StartsWith(prefix, FileSystemComparison))
             {
                 throw new ArgumentException("Expected a file inside the worktree.", nameof(path));
             }
             return fullPath.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar, '/').TrimEnd('/');
+        }
+
+        // An insensitive filesystem can resolve a differently spelled parent, and Git can
+        // echo that parent in an untracked path. Check names on disk one component at a time.
+        internal static bool HasExactSpelling(string root, string relativePath)
+        {
+            var parent = root;
+            foreach (var name in relativePath.Split(ParserPrimitives.SlashSeparator))
+            {
+                if (!Directory.EnumerateFileSystemEntries(parent, name)
+                    .Any(entry => string.Equals(Path.GetFileName(entry), name, StringComparison.Ordinal)))
+                {
+                    return false;
+                }
+                parent = Path.Combine(parent, name);
+            }
+            return true;
         }
 
         internal static string? ReadGitFile(string root)
@@ -97,7 +115,7 @@ namespace GitWrapper.Internal
 
         internal static bool SameDirectory(string left, string right) =>
             string.Equals(left.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), PathComparison);
+                right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), FileSystemComparison);
 
         internal static string WorkingRoot(string path, string? discoveredGitDir = null)
         {

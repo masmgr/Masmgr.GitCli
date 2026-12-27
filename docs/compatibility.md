@@ -104,6 +104,7 @@ alone raises `InvalidDataException` if its worktree cannot be determined.
 
 | Previously in GitWrapper | Current behavior |
 | --- | --- |
+| On Windows, a directory with different casing could be rejected only while it existed on disk. | `GetFileStatus` matches worktree-relative names case-sensitively. A case-only variant with no matching file or Git status returns `Nonexistent`. |
 | `GetFileStatus` could combine the changes under a moved or deleted directory. | A directory raises `ArgumentException` even when only its descendants remain in Git. A replacement file reports only its own flags. |
 | `status.Staged` included every indexed change. | `Staged` contains staged modifications to existing files. Use `AllStaged` for additions, modifications, deletions, renames and type changes together. |
 | `RetrieveStatus()` omitted ignored entries. | Use `new StatusOptions { IncludeIgnored = false }` to retain the former behavior. |

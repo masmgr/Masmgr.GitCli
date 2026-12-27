@@ -12,6 +12,20 @@ namespace GitWrapper.Tests.Execution
     public class IndexCommandTests
     {
         [Theory]
+        [InlineData(".")]
+        [InlineData("./")]
+        [InlineData("nested/../")]
+        public async Task GetFileStatus_RejectsTheWorktreeRootBeforeQueryingGit(string path)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+
+            await Assert.ThrowsAsync<ArgumentException>(nameof(path), () => repo.GetFileStatusAsync(path));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Theory]
         [InlineData("status", "? nested/file\0")]
         [InlineData("ls-files", "nested/file\0")]
         public async Task GetFileStatus_RejectsDirectoryMatchesEvenWhenTheDirectoryIsGone(string command, string output)
@@ -29,9 +43,13 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Theory]
+        [InlineData("status", "? File\0")]
+        [InlineData("ls-files", "File\0")]
+        [InlineData("status", "? File/child\0")]
+        [InlineData("ls-files", "File/child\0")]
         [InlineData("status", "? filename\0")]
         [InlineData("ls-files", "filename\0")]
-        public async Task GetFileStatus_RejectsUnrelatedPathsWithACommonPrefix(string command, string output)
+        public async Task GetFileStatus_RejectsUnrelatedPathsEvenWhenTheyDifferOnlyInCase(string command, string output)
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();

@@ -97,8 +97,13 @@ affect the result. See
 For a single file, `StatusQuery` checks the directory on disk, runs
 `status` and, if needed, checks `ls-files` under one read lease. Both commands
 can match descendants of a directory that no longer exists. Only exact file
-matches contribute flags. A response containing only descendants identifies
-a directory, and an unrelated path raises `InvalidDataException`.
+matches contribute flags. Git names and descendant prefixes use ordinal
+comparison on every platform. On a case-insensitive filesystem, Git can echo
+the requested parent spelling for an untracked or ignored file. `StatusQuery`
+checks each component on disk for those records and existing directories.
+Index entries retain their own spelling even if the worktree changes.
+If only descendants match, the path identifies a directory. An unrelated
+path raises `InvalidDataException`.
 
 The snapshot uses the detached and unborn flags from `RepositoryInfoReader`.
 Git also prints `# branch.head (detached)` for a real branch named `(detached)`.
@@ -133,8 +138,9 @@ for commands are tracked separately.
 Discovery and `GetInfo` share the parser for the Git directory and bare flag.
 Single-path queries accept exactly one nonblank line without NUL and preserve
 whitespace in the path. The worktree root from `--show-toplevel` must be fully
-qualified. On Windows, directory comparison, recognition of the `.git` marker
-and lock identity all ignore case.
+qualified. On Windows, repository directory comparison and recognition of
+the `.git` marker ignore case. The lock key uses the uppercased common
+directory identity. These rules apply only to repository locations.
 
 For a worktree, the metadata query requests `--show-toplevel` with the Git
 directory, bare flag and HEAD reference. A bare repository omits the worktree

@@ -46,7 +46,10 @@ namespace GitWrapper.Operations
             GitRepositoryContext.Lease lease, string path, CancellationToken cancellationToken)
         {
             var root = lease.Context.WorkingDirectory;
-            if (Directory.Exists(Path.Combine(root, path)))
+            var expected = RepositoryPaths.RelativeFilePath(root, path);
+            var fullPath = Path.Combine(root, path);
+            var isDirectory = Directory.Exists(fullPath);
+            if (isDirectory && RepositoryPaths.HasExactSpelling(root, expected))
             {
                 throw new ArgumentException(DirectoryPathMessage, nameof(path));
             }
@@ -54,42 +57,59 @@ namespace GitWrapper.Operations
             var args = new[] { "--literal-pathspecs", "status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignored", "--", path };
             var result = await ExecuteAsync(lease, args, cancellationToken).ConfigureAwait(false);
             var entries = StatusPorcelainV2Parser.Parse(result.StandardOutput).Entries;
-            if (entries.Count != 0)
+            // A directory that passed the check above has a different spelling on disk.
+            // An index entry can still match the requested name exactly.
+            var alias = isDirectory || (entries.Any(IsUntrackedOrIgnored) && File.Exists(fullPath) &&
+                !RepositoryPaths.HasExactSpelling(root, expected));
+            var state = GetFileState(expected, entries, alias);
+            if (state.HasValue)
             {
-                return GetFileState(root, path, entries);
+                return state.Value;
             }
 
             var tracked = await lease.Context.QueryAsync(new[] { "--literal-pathspecs", "ls-files", "-z", "--", path },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (tracked.StandardOutput.Length == 0)
-            {
-                return FileStatus.Nonexistent;
-            }
-
             var names = tracked.StandardOutput.Split(ParserPrimitives.NullSeparator, StringSplitOptions.RemoveEmptyEntries);
-            return GetFileState(root, path, names.Select(name => new StatusEntry(name, FileStatus.Unaltered)));
+            var indexed = names.Select(name => new StatusEntry(name, FileStatus.Unaltered));
+            return GetFileState(expected, indexed) ?? FileStatus.Nonexistent;
         }
 
-        private static FileStatus GetFileState(string root, string path, IEnumerable<StatusEntry> entries)
+        private static bool IsUntrackedOrIgnored(StatusEntry entry) =>
+            entry.State is FileStatus.NewInWorkdir or FileStatus.Ignored;
+
+        private static FileStatus? GetFileState(string path, IEnumerable<StatusEntry> entries, bool worktreeAlias = false)
         {
-            var expected = RepositoryPaths.RelativeFilePath(root, path);
-            var prefix = expected + "/";
+            var prefix = path + "/";
             FileStatus? state = null;
+            var hasDescendants = false;
             foreach (var entry in entries)
             {
-                if (string.Equals(entry.FilePath, expected, RepositoryPaths.PathComparison))
-                {
-                    state = (state ?? FileStatus.Unaltered) | entry.State;
-                }
-                else if (!entry.FilePath.StartsWith(prefix, RepositoryPaths.PathComparison))
+                var exact = string.Equals(entry.FilePath, path, StringComparison.Ordinal);
+                if (!exact && !entry.FilePath.StartsWith(prefix, StringComparison.Ordinal))
                 {
                     throw new InvalidDataException("Git returned an unrelated path for a single file.");
                 }
+                if (worktreeAlias && IsUntrackedOrIgnored(entry))
+                {
+                    continue;
+                }
+
+                if (exact)
+                {
+                    state = (state ?? FileStatus.Unaltered) | entry.State;
+                }
+                else
+                {
+                    hasDescendants = true;
+                }
             }
 
-            // Git also matches descendants of a deleted directory. If a file replaced it,
-            // report only that file's flags, never the changes below the old directory.
-            return state ?? throw new ArgumentException(DirectoryPathMessage, nameof(path));
+            // A file can replace a deleted directory. Only its own flags count.
+            if (!state.HasValue && hasDescendants)
+            {
+                throw new ArgumentException(DirectoryPathMessage, nameof(path));
+            }
+            return state;
         }
 
         private static Task<GitCommandResult> ExecuteAsync(

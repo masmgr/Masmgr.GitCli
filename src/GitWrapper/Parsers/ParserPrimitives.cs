@@ -17,6 +17,7 @@ namespace GitWrapper.Parsers
         public static readonly char[] FieldSeparator = { '\x1f' };
         public static readonly char[] RecordSeparator = { '\x1e' };
         public static readonly char[] CommaSeparator = { ',' };
+        public static readonly char[] SlashSeparator = { '/' };
 
         // Git uses an all-zero ID for an absent side of a diff or an unborn HEAD.
         internal static ObjectId? NonZero(ObjectId id)
