@@ -13,8 +13,24 @@ using Xunit;
 
 namespace GitWrapper.Tests.Execution
 {
-    internal sealed class RecordingGitCommandExecutor : IGitCommandExecutor
+    internal class RecordingGitCommandExecutor : IGitCommandExecutor
     {
+        // Opt in explicitly so tests of the public executor contract still use buffered reads.
+        internal sealed class Streaming : RecordingGitCommandExecutor, IGitOutputReader
+        {
+            internal GitCommandRequest? LastOutputRead { get; private set; }
+
+            public async Task ReadOutputAsync(GitCommandRequest request, Func<Stream, CancellationToken, Task> read,
+                CancellationToken cancellationToken)
+            {
+                LastOutputRead = request;
+                var (result, bytes) = ResolveBinary(request, cancellationToken);
+                using var output = new MemoryStream(bytes, writable: false);
+                await read(output, cancellationToken);
+                await CompleteAsync(request, result);
+            }
+        }
+
         private readonly GitCommandResult _defaultResult;
         private List<GitCommandRequest> _requests = new();
 

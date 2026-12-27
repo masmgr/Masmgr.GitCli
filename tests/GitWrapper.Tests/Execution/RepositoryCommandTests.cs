@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
@@ -140,43 +141,104 @@ namespace GitWrapper.Tests.Execution
 
             await bare.ExecuteRawAsync(new[] { "rev-parse", "--git-dir" });
 
-            var env = Assert.Single(recorder.Requests).EnvironmentVariables!;
-            Assert.Equal(temp.Path, env["GIT_DIR"]);
-            Assert.Null(env["GIT_WORK_TREE"]);
+            AssertPinnedRequest(Assert.Single(recorder.Requests), temp.Path, bare: true);
         }
 
-        [Fact]
-        public async Task WorktreeRequests_PinRepositoryAcrossOutputModes()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Status_PinsRepositoryAndDisablesOptionalLocks(bool bare)
+        {
+            var request = await RunPinnedAsync(bare, repo => repo.RetrieveStatusAsync());
+            Assert.Equal("0", request.EnvironmentVariables!["GIT_OPTIONAL_LOCKS"]);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public Task RawCommand_PinsRepository(bool bare) =>
+            RunPinnedAsync(bare, repo => repo.ExecuteRawAsync(new[] { "status" }));
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task BinaryRead_PinsRepository(bool bare)
+        {
+            var recorder = new RecordingGitCommandExecutor();
+            var payload = new byte[] { 0, 255, 128 };
+            recorder.BinaryOutputs["cat-file"] = payload;
+            var request = await RunPinnedAsync(bare, async repo =>
+            {
+                Assert.Equal(payload, await repo.Objects.ReadFileBytesAsync("HEAD", "file"));
+            }, recorder);
+
+            Assert.Equal(new[] { "cat-file", "blob", "HEAD:file" }, request.Arguments);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task StreamCopy_PinsRepository(bool bare)
+        {
+            using var destination = new MemoryStream();
+            var recorder = new RecordingGitCommandExecutor(stdout: "content");
+            await RunPinnedAsync(bare, repo => repo.Objects.CopyFileToStreamAsync("HEAD", "file", destination), recorder);
+            Assert.Equal(Encoding.UTF8.GetBytes("content"), destination.ToArray());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task StreamingRead_PinsRepositoryAndPassesBatchInput(bool bare)
+        {
+            var recorder = new RecordingGitCommandExecutor.Streaming();
+            recorder.BinaryOutputs["cat-file"] = Encoding.ASCII.GetBytes(new string('a', 40) + " blob 1\nx\n");
+            var request = await RunPinnedAsync(bare, async repo =>
+            {
+                var bytes = await repo.Objects.ReadFileBytesAsync("HEAD", "file");
+                Assert.Equal(new byte[] { (byte)'x' }, bytes);
+            }, recorder);
+
+            Assert.Same(recorder.LastOutputRead, request);
+            Assert.Equal(new[] { "cat-file", "--batch", "--buffer" }, request.Arguments);
+            Assert.Equal("HEAD:file\n", request.StandardInput);
+        }
+
+        private static async Task<GitCommandRequest> RunPinnedAsync(bool bare, Func<GitRepository, Task> execute,
+            RecordingGitCommandExecutor? recorder = null)
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor();
+            recorder ??= new RecordingGitCommandExecutor();
             var options = new GitRepositoryOptions { CommandExecutor = recorder };
-            var repo = await GitRepository.InitAsync(temp.Path, repositoryOptions: options);
+            var repo = await GitRepository.InitAsync(temp.Path, new InitOptions { IsBare = bare }, options);
             recorder.TakeRequests();
 
-            await repo.RetrieveStatusAsync();
-            AssertPinnedRequest();
-            await repo.ExecuteRawAsync(new[] { "status" });
-            AssertPinnedRequest();
-            await repo.Objects.ReadFileBytesAsync("HEAD", "file");
-            AssertPinnedRequest();
-            await repo.Objects.CopyFileToStreamAsync("HEAD", "file", Stream.Null);
-            AssertPinnedRequest();
+            await execute(repo);
 
-            void AssertPinnedRequest()
-            {
-                var env = Assert.Single(recorder.TakeRequests()).EnvironmentVariables!;
-                Assert.Equal(Path.Combine(temp.Path, ".git"), env["GIT_DIR"]);
-                Assert.Null(env["GIT_COMMON_DIR"]);
-                Assert.Equal(temp.Path, env["GIT_WORK_TREE"]);
-                Assert.Null(env["GIT_INDEX_FILE"]);
-                Assert.Null(env["GIT_OBJECT_DIRECTORY"]);
-                Assert.Null(env["GIT_ALTERNATE_OBJECT_DIRECTORIES"]);
-                Assert.Null(env["GIT_LITERAL_PATHSPECS"]);
-                Assert.Null(env["GIT_GLOB_PATHSPECS"]);
-                Assert.Null(env["GIT_NOGLOB_PATHSPECS"]);
-                Assert.Null(env["GIT_ICASE_PATHSPECS"]);
-            }
+            var request = Assert.Single(recorder.Requests);
+            AssertPinnedRequest(request, temp.Path, bare);
+            return request;
+        }
+
+        private static void AssertPinnedRequest(GitCommandRequest request, string root, bool bare)
+        {
+            Assert.Equal(root, request.WorkingDirectory);
+            var env = request.EnvironmentVariables!;
+            Assert.Equal(bare ? root : Path.Combine(root, ".git"), env["GIT_DIR"]);
+            Assert.Equal(bare ? null : root, env["GIT_WORK_TREE"]);
+            Assert.Null(env["GIT_COMMON_DIR"]);
+            Assert.Null(env["GIT_IMPLICIT_WORK_TREE"]);
+            Assert.Null(env["GIT_INDEX_FILE"]);
+            Assert.Null(env["GIT_OBJECT_DIRECTORY"]);
+            Assert.Null(env["GIT_ALTERNATE_OBJECT_DIRECTORIES"]);
+            Assert.Null(env["GIT_SHALLOW_FILE"]);
+            Assert.Null(env["GIT_GRAFT_FILE"]);
+            Assert.Null(env["GIT_PREFIX"]);
+            Assert.Null(env["GIT_CONFIG"]);
+            Assert.Null(env["GIT_LITERAL_PATHSPECS"]);
+            Assert.Null(env["GIT_GLOB_PATHSPECS"]);
+            Assert.Null(env["GIT_NOGLOB_PATHSPECS"]);
+            Assert.Null(env["GIT_ICASE_PATHSPECS"]);
         }
 
         [Fact]

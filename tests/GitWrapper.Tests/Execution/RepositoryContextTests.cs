@@ -85,6 +85,34 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task StreamingRead_ReleasesWaitingWriterWhenCallbackFails()
+        {
+            using var temp = new TempDirectory();
+            var recorder = new RecordingGitCommandExecutor.Streaming();
+            var options = new GitRepositoryOptions { CommandExecutor = recorder, MaxConcurrentReads = 1 };
+            var context = GitRepositoryContext.ForRepository(RepositoryLocation.ForDestination(temp.Path, bare: false), options);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            Task? write = null;
+            var failure = new InvalidDataException("Cannot consume output.");
+
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                context.ReadOutputAsync(new[] { "cat-file", "--batch" }, "HEAD:file\n", (_, token) =>
+                {
+                    write = context.RunExclusiveAsync(new[] { "config", "test.key", "value" }, cancellationToken: token);
+                    Assert.False(write.IsCompleted);
+                    Assert.Single(recorder.Requests);
+                    throw failure;
+                }, deadline.Token));
+
+            Assert.Same(failure, error);
+            Assert.NotNull(write);
+            await write;
+            Assert.Collection(recorder.Requests,
+                read => Assert.Same(recorder.LastOutputRead, read),
+                update => Assert.Equal("config", update.Arguments[0]));
+        }
+
+        [Fact]
         public async Task ExclusiveLease_BlocksVersionProbeUntilCancellation()
         {
             using var temp = new TempDirectory();
