@@ -1,0 +1,110 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using GitWrapper.Execution;
+using GitWrapper.Options;
+using Xunit;
+
+namespace GitWrapper.Tests.Execution
+{
+    public class ArgumentValidationTests
+    {
+        private const string InvalidPath = "sample.txt\0other";
+
+        [Fact]
+        public void CommandRequest_KeepsValidatedArgumentsAndAllowsEmptyValues()
+        {
+            var args = new[] { "config", "example.key", "" };
+            var request = new GitCommandRequest(args);
+            args[2] = InvalidPath;
+
+            Assert.Equal("", request.Arguments[2]);
+            Assert.Throws<ArgumentException>(() => new GitCommandRequest(args));
+            Assert.Throws<ArgumentException>(() => new GitCommandRequest(new[] { "status", null! }));
+            Assert.Throws<ArgumentException>(() => new GitCommandRequest(new[] { "status" }, InvalidPath));
+        }
+
+        [Fact]
+        public async Task InvalidOptions_AreRejectedBeforeCreatingDirectoriesOrInspectingHead()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            var directory = Path.Combine(temp.Path, "unused");
+            var output = Path.Combine(directory, "out.zip");
+            await Assert.ThrowsAsync<ArgumentException>(() => GitRepository.InitAsync(directory,
+                new InitOptions { InitialBranchName = InvalidPath }, new GitRepositoryOptions { CommandExecutor = recorder }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ExportArchiveAsync(
+                "HEAD", output, new ArchiveOptions { Prefix = InvalidPath }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ExportArchiveAsync(
+                "HEAD", output, new ArchiveOptions { PathSpec = new[] { "valid", InvalidPath } }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.MergeAsync("main", options: new MergeOptions { Message = InvalidPath }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.RebaseAsync("main", new RebaseOptions { Onto = InvalidPath }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Network.PullAsync("origin", InvalidPath));
+            Assert.False(Directory.Exists(directory));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task InvalidPaths_AreRejectedBeforeAnyCommand()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            var paths = new[] { "valid", InvalidPath };
+
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.StageAsync(InvalidPath));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.UnstageAsync(paths));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Index.RemoveAsync(paths));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Index.MoveAsync("valid", InvalidPath));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.CheckoutPathsAsync("HEAD", paths));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.GetFileStatusAsync(InvalidPath));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.BlameAsync(InvalidPath));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ReadFileBytesAsync("HEAD", InvalidPath));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ReadFileTextAsync("HEAD", InvalidPath));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.CopyFileToStreamAsync("HEAD", InvalidPath, Stream.Null));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ReadFilesBatchAsync("HEAD", paths));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.ExecuteRawAsync(new[] { "log", InvalidPath }));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" ")]
+        [InlineData(InvalidPath)]
+        public async Task InvalidCollectionEntries_AreRejectedBeforeAnyCommand(string? invalid)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            var paths = new[] { "valid", invalid! };
+
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.StageAsync(paths));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.UnstageAsync(paths));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ReadFilesBatchAsync("HEAD", paths));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.QueryByAsync(new LogOptions { PathSpec = paths }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Maintenance.CleanAsync(new CleanOptions { PathSpec = paths }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Diff.CompareAsync(options: new DiffOptions { PathSpec = paths }));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task ZeroCountsAndLeadingDashes_AreStillValid()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            await repo.StageAsync("-literal");
+            await repo.StageByPathSpecAsync("*.txt");
+            await repo.Commits.QueryByAsync(new LogOptions { MaxCount = 0, Skip = 0 });
+            await repo.Diff.ComparePatchAsync(options: new DiffOptions { ContextLines = 0 });
+
+            Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "-literal" }, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "add", "--", "*.txt" }, recorder.Requests[1].Arguments);
+            Assert.Contains("--max-count=0", recorder.Requests[2].Arguments);
+            Assert.Contains("--skip=0", recorder.Requests[2].Arguments);
+            Assert.Contains("-U0", recorder.Requests[3].Arguments);
+        }
+    }
+}

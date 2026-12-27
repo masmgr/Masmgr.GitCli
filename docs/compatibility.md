@@ -100,6 +100,15 @@ foreach (var entry in status.AllStaged)
 }
 ```
 
+### Validating inputs
+
+File paths and pathspec entries must be nonblank and free of NUL characters.
+`ReadFilesBatch` now rejects null or blank entries with `ArgumentException`.
+Remove unused entries before passing a collection. To list the entire tree,
+omit `ListTree`'s optional `subPath` or pass `null`. Literal paths can still
+start with a dash. `GitCommandRequest` keeps a read-only copy of its arguments.
+Raw command arguments can be empty but cannot be null or contain NUL.
+
 ### Reading files and worktrees
 
 A missing revision or path returns `null` from `ReadFileBytes` and `ReadFileText`,

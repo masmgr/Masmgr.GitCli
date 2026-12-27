@@ -99,7 +99,7 @@ namespace GitWrapper.Operations
         /// <summary>Gets history at a literal repository-relative path without following renames.</summary>
         public Task<IReadOnlyList<Commit>> GetFileHistoryAsync(string filePath, CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(filePath, nameof(filePath));
+            Guard.FilePath(filePath, nameof(filePath));
             return QueryByAsync(new LogOptions { PathSpec = new[] { ":(literal)" + filePath } }, cancellationToken);
         }
 

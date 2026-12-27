@@ -14,7 +14,7 @@ namespace GitWrapper
             bool force = false, CancellationToken cancellationToken = default)
         {
             Guard.NotNull(index, nameof(index));
-            Guard.NotNullOrWhiteSpace(path, nameof(path));
+            Guard.FilePath(path, nameof(path));
             return index.RemoveAsync(new[] { path }, removeFromWorkingDirectory, force, cancellationToken);
         }
 

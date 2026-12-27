@@ -65,7 +65,7 @@ namespace GitWrapper.Operations
         /// <summary>Gets combined flags for one literal worktree path, including ignored and missing files.</summary>
         public async Task<FileStatus> GetFileStatusAsync(string path, CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(path, nameof(path));
+            Guard.FilePath(path, nameof(path));
             if (Directory.Exists(Path.Combine(_context.WorkingDirectory, path)))
             {
                 throw new ArgumentException("Expected a single file, not a directory.", nameof(path));
@@ -91,7 +91,7 @@ namespace GitWrapper.Operations
         /// <summary>Stages a single file path (<c>git add</c>).</summary>
         public Task StageAsync(string path, StageOptions? options = null, CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(path, nameof(path), "Path cannot be empty.");
+            Guard.FilePath(path, nameof(path));
             return StageAsync(new[] { path }, options, cancellationToken);
         }
 
@@ -108,7 +108,7 @@ namespace GitWrapper.Operations
 
         /// <summary>Stages paths matching a Git pathspec, including wildcard and magic patterns.</summary>
         public Task StageByPathSpecAsync(string pathSpec, StageOptions? options = null, CancellationToken cancellationToken = default) =>
-            StageCoreAsync(new[] { Guard.NotNullOrWhiteSpace(pathSpec, nameof(pathSpec)) }, options, false, cancellationToken);
+            StageCoreAsync(new[] { Guard.FilePath(pathSpec, nameof(pathSpec)) }, options, false, cancellationToken);
 
         /// <summary>Stages paths matching a Git pathspec.</summary>
         public void StageByPathSpec(string pathSpec, StageOptions? options = null) =>
@@ -116,9 +116,7 @@ namespace GitWrapper.Operations
 
         private async Task StageCoreAsync(IEnumerable<string> paths, StageOptions? options, bool literal, CancellationToken cancellationToken)
         {
-            Guard.NotNull(paths, nameof(paths));
-
-            var pathList = paths.ToList();
+            var pathList = Guard.Paths(paths, nameof(paths));
             if (pathList.Count == 0)
             {
                 return;
@@ -159,7 +157,7 @@ namespace GitWrapper.Operations
         /// <summary>Unstages a single file path from the index.</summary>
         public Task UnstageAsync(string path, CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(path, nameof(path), "Path cannot be empty.");
+            Guard.FilePath(path, nameof(path));
             return UnstageAsync(new[] { path }, cancellationToken);
         }
 
@@ -172,16 +170,14 @@ namespace GitWrapper.Operations
 
         /// <summary>Unstages paths matching a Git pathspec.</summary>
         public Task UnstageByPathSpecAsync(string pathSpec, CancellationToken cancellationToken = default) =>
-            UnstageCoreAsync(new[] { Guard.NotNullOrWhiteSpace(pathSpec, nameof(pathSpec)) }, false, cancellationToken);
+            UnstageCoreAsync(new[] { Guard.FilePath(pathSpec, nameof(pathSpec)) }, false, cancellationToken);
 
         /// <summary>Unstages paths matching a Git pathspec.</summary>
         public void UnstageByPathSpec(string pathSpec) => SyncRunner.Run(() => UnstageByPathSpecAsync(pathSpec));
 
         private async Task UnstageCoreAsync(IEnumerable<string> paths, bool literal, CancellationToken cancellationToken)
         {
-            Guard.NotNull(paths, nameof(paths));
-
-            var pathList = paths.ToList();
+            var pathList = Guard.Paths(paths, nameof(paths));
             if (pathList.Count == 0)
             {
                 return;
@@ -219,9 +215,7 @@ namespace GitWrapper.Operations
             bool force = false,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNull(paths, nameof(paths));
-
-            var pathList = paths.ToList();
+            var pathList = Guard.Paths(paths, nameof(paths));
             if (pathList.Count == 0)
             {
                 return;
@@ -255,8 +249,8 @@ namespace GitWrapper.Operations
             bool force = false,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(sourcePath, nameof(sourcePath), "Source path cannot be empty.");
-            Guard.NotNullOrWhiteSpace(destinationPath, nameof(destinationPath), "Destination path cannot be empty.");
+            Guard.FilePath(sourcePath, nameof(sourcePath));
+            Guard.FilePath(destinationPath, nameof(destinationPath));
 
             var args = new List<string> { "mv" };
             if (force)

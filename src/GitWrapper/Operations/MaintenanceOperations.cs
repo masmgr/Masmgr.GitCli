@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Options;
 using GitWrapper.Parsers;
@@ -231,7 +232,7 @@ namespace GitWrapper.Operations
             if (options.PathSpec != null && options.PathSpec.Count > 0)
             {
                 args.Add("--");
-                args.AddRange(options.PathSpec);
+                args.AddRange(Guard.Paths(options.PathSpec, nameof(options.PathSpec)));
             }
 
             var result = await _context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);

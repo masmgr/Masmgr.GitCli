@@ -143,7 +143,7 @@ namespace GitWrapper
         public static async Task<GitRepository> OpenFromAsync(
             string startingPath, GitRepositoryOptions? repositoryOptions = null, CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(startingPath, nameof(startingPath));
+            Guard.FilePath(startingPath, nameof(startingPath));
             return await TryOpenFromAsync(startingPath, repositoryOptions, cancellationToken).ConfigureAwait(false)
                 ?? throw new RepositoryNotFoundException("No Git repository found at the specified location.");
         }

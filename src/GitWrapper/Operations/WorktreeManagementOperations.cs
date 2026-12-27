@@ -42,7 +42,7 @@ namespace GitWrapper.Operations
             WorktreeAddOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(worktreePath, nameof(worktreePath), "Worktree path cannot be empty.");
+            Guard.FilePath(worktreePath, nameof(worktreePath));
 
             options ??= new WorktreeAddOptions();
             var args = new List<string> { "worktree", "add" };
@@ -82,7 +82,7 @@ namespace GitWrapper.Operations
             bool force = false,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(worktreePath, nameof(worktreePath), "Worktree path cannot be empty.");
+            Guard.FilePath(worktreePath, nameof(worktreePath));
 
             var args = new List<string> { "worktree", "remove" };
             if (force)

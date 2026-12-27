@@ -16,7 +16,7 @@ namespace GitWrapper.Operations
 
         internal static GitRepositoryContext OpenExact(string repositoryPath, GitRepositoryOptions? options)
         {
-            Guard.NotNullOrWhiteSpace(repositoryPath, nameof(repositoryPath), "Repository path cannot be empty.");
+            Guard.FilePath(repositoryPath, nameof(repositoryPath));
 
             var fullPath = Path.GetFullPath(repositoryPath);
             if (!Directory.Exists(fullPath))

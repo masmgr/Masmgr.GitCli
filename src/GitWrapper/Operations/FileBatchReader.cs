@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -74,18 +73,17 @@ namespace GitWrapper.Operations
         private static (List<string> Batch, List<string> Individual) PartitionPaths(
             IEnumerable<string> filePaths, CancellationToken cancellationToken)
         {
-            var uniquePaths = filePaths
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .Distinct(StringComparer.Ordinal);
+            var uniquePaths = new HashSet<string>(StringComparer.Ordinal);
             var batch = new List<string>();
             var individual = new List<string>();
 
-            foreach (var path in uniquePaths)
+            foreach (var path in filePaths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (path.IndexOf('\0') >= 0)
+                Guard.FilePath(path, nameof(filePaths));
+                if (!uniquePaths.Add(path))
                 {
-                    throw new ArgumentException("File paths cannot contain NUL.", nameof(filePaths));
+                    continue;
                 }
 
                 if (path.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)

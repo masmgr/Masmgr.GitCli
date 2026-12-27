@@ -13,15 +13,9 @@ namespace GitWrapper.Operations
             ArchiveOptions? options, CancellationToken cancellationToken)
         {
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
-            Guard.NotNullOrWhiteSpace(outputFilePath, nameof(outputFilePath), "Output file path cannot be empty.");
+            Guard.FilePath(outputFilePath, nameof(outputFilePath));
 
             var fullOutputPath = Path.GetFullPath(outputFilePath);
-            var parentDir = Path.GetDirectoryName(fullOutputPath);
-            if (!string.IsNullOrEmpty(parentDir))
-            {
-                Directory.CreateDirectory(parentDir);
-            }
-
             options ??= new ArchiveOptions();
             var formatStr = options.Format == ArchiveFormat.Tar ? "tar" : "zip";
             var args = new List<string>
@@ -33,7 +27,7 @@ namespace GitWrapper.Operations
 
             if (!string.IsNullOrWhiteSpace(options.Prefix))
             {
-                args.Add("--prefix=" + options.Prefix);
+                args.Add("--prefix=" + Guard.Argument(options.Prefix, nameof(options.Prefix)));
             }
 
             args.Add(revisionSpec);
@@ -43,8 +37,15 @@ namespace GitWrapper.Operations
                 args.Add("--");
                 foreach (var path in options.PathSpec)
                 {
-                    args.Add(RepositoryPaths.NormalizeTreePath(path));
+                    args.Add(RepositoryPaths.NormalizeTreePath(Guard.FilePath(path, nameof(options.PathSpec))));
                 }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var parentDir = Path.GetDirectoryName(fullOutputPath);
+            if (!string.IsNullOrEmpty(parentDir))
+            {
+                Directory.CreateDirectory(parentDir);
             }
 
             return context.QueryAsync(args, cancellationToken: cancellationToken);

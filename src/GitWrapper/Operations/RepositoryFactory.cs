@@ -24,10 +24,9 @@ namespace GitWrapper.Operations
             GitRepositoryOptions? repositoryOptions = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(path, nameof(path), "Path cannot be empty.");
+            Guard.FilePath(path, nameof(path));
 
             var fullPath = Path.GetFullPath(path);
-            Directory.CreateDirectory(fullPath);
 
             initOptions ??= new InitOptions();
             var args = new List<string> { "init" };
@@ -44,7 +43,10 @@ namespace GitWrapper.Operations
             args.Add(fullPath);
 
             var context = CreateContext(fullPath, repositoryOptions);
-            await context.ExecuteAsync(new GitCommandRequest(args), RepositoryAccess.Exclusive, cancellationToken).ConfigureAwait(false);
+            var request = new GitCommandRequest(args);
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(fullPath);
+            await context.ExecuteAsync(request, RepositoryAccess.Exclusive, cancellationToken).ConfigureAwait(false);
 
             return context;
         }
@@ -57,7 +59,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             Guard.NotNullOrWhiteSpace(sourceUrl, nameof(sourceUrl), "Source URL cannot be empty.");
-            Guard.NotNullOrWhiteSpace(workdirPath, nameof(workdirPath), "Working directory path cannot be empty.");
+            Guard.FilePath(workdirPath, nameof(workdirPath));
 
             var fullPath = Path.GetFullPath(workdirPath);
             cloneOptions ??= new CloneOptions();

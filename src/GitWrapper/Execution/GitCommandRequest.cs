@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GitWrapper.Credentials;
+using GitWrapper.Internal;
 
 namespace GitWrapper.Execution
 {
@@ -36,7 +37,7 @@ namespace GitWrapper.Execution
         public IProgress<GitProgress>? Progress { get; }
 
         /// <summary>Initializes a new instance of <see cref="GitCommandRequest"/>.</summary>
-        /// <param name="arguments">The Git subcommand and arguments.</param>
+        /// <param name="arguments">The Git subcommand and arguments. The request keeps a read-only copy.</param>
         /// <param name="workingDirectory">Optional working directory.</param>
         /// <param name="standardInput">Optional standard input text.</param>
         /// <param name="environmentVariables">Optional extra environment variables.</param>
@@ -44,6 +45,7 @@ namespace GitWrapper.Execution
         /// <param name="throwOnNonZeroExitCode">Whether to throw on non-zero exit codes.</param>
         /// <param name="timeout">Optional per-command timeout.</param>
         /// <param name="progress">Optional progress reporter.</param>
+        /// <exception cref="ArgumentException">An argument is null or contains NUL, or the working directory contains NUL.</exception>
         public GitCommandRequest(
             IReadOnlyList<string> arguments,
             string? workingDirectory = null,
@@ -54,8 +56,15 @@ namespace GitWrapper.Execution
             TimeSpan? timeout = null,
             IProgress<GitProgress>? progress = null)
         {
-            Arguments = arguments ?? throw new ArgumentNullException(nameof(arguments));
-            WorkingDirectory = workingDirectory;
+            Guard.NotNull(arguments, nameof(arguments));
+            var validated = new string[arguments.Count];
+            for (int i = 0; i < validated.Length; i++)
+            {
+                validated[i] = Guard.Argument(arguments[i], nameof(arguments));
+            }
+
+            Arguments = Array.AsReadOnly(validated);
+            WorkingDirectory = workingDirectory == null ? null : Guard.Argument(workingDirectory, nameof(workingDirectory));
             StandardInput = standardInput;
             EnvironmentVariables = environmentVariables;
             Credentials = credentials;

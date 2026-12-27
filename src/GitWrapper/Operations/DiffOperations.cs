@@ -173,7 +173,7 @@ namespace GitWrapper.Operations
             args.Add("--");
             if (options.PathSpec != null && options.PathSpec.Count > 0)
             {
-                args.AddRange(options.PathSpec);
+                args.AddRange(Guard.Paths(options.PathSpec, nameof(options.PathSpec)));
             }
 
             return args;

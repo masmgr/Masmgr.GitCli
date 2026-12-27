@@ -174,5 +174,22 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(message, Assert.Single(tags, t => t.IsAnnotated).AnnotationMessage);
             Assert.Equal("b", Assert.Single(tags, t => !t.IsAnnotated).FriendlyName);
         }
+
+        [Fact]
+        public async Task InvalidLiteralPath_CannotReadOrStageAnotherFile()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var file = Path.Combine(temp.Path, "sample.txt");
+            File.WriteAllText(file, "base");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("base");
+            File.WriteAllText(file, "changed");
+
+            const string invalid = "sample.txt\0other";
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ReadFileTextAsync("HEAD", invalid));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.StageAsync(invalid));
+            Assert.Empty((await repo.RetrieveStatusAsync()).AllStaged);
+        }
     }
 }

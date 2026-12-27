@@ -101,10 +101,10 @@ namespace GitWrapper.Operations
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
 
             var args = new List<string> { "ls-tree", "-r", "--name-only", "-z", revisionSpec };
-            if (!string.IsNullOrWhiteSpace(subPath))
+            if (subPath != null)
             {
                 args.Add("--");
-                args.Add(RepositoryPaths.NormalizeTreePath(subPath!));
+                args.Add(RepositoryPaths.NormalizeTreePath(Guard.FilePath(subPath, nameof(subPath))));
             }
 
             var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);

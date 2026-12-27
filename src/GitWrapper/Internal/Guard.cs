@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace GitWrapper.Internal
 {
@@ -10,12 +11,38 @@ namespace GitWrapper.Internal
         public static string Operand(string? value, string paramName, string? message = null)
         {
             var operand = NotNullOrWhiteSpace(value, paramName, message);
-            if (operand.StartsWith("-", StringComparison.Ordinal) || operand.IndexOf('\0') >= 0)
+            if (operand.StartsWith("-", StringComparison.Ordinal))
             {
-                throw new ArgumentException("Expected a Git operand without a leading dash or NUL.", paramName);
+                throw new ArgumentException("Expected a Git operand without a leading dash.", paramName);
             }
 
             return operand;
+        }
+
+        // A NUL can truncate an argument at the process or batch protocol boundary.
+        // Empty arguments are valid for raw commands and configuration values.
+        internal static string Argument(string? value, string paramName)
+        {
+            if (value == null || value.IndexOf('\0') >= 0)
+            {
+                throw new ArgumentException("Git arguments cannot be null or contain NUL.", paramName);
+            }
+            return value;
+        }
+
+        // Paths after "--" can start with a dash. Literal and pathspec semantics
+        // are selected by the caller, independently of this validation.
+        internal static string FilePath(string? path, string paramName) =>
+            NotNullOrWhiteSpace(path, paramName, "Path cannot be empty.");
+
+        internal static List<string> Paths(IEnumerable<string> paths, string paramName)
+        {
+            var result = new List<string>();
+            foreach (var path in NotNull(paths, paramName))
+            {
+                result.Add(FilePath(path, paramName));
+            }
+            return result;
         }
 
         public static T NotNull<T>(T value, string paramName)
@@ -31,7 +58,7 @@ namespace GitWrapper.Internal
                 throw new ArgumentException(message ?? $"{paramName} cannot be empty.", paramName);
             }
 
-            return value!;
+            return Argument(value, paramName);
         }
     }
 }

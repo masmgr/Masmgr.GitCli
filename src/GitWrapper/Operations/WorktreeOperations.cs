@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Internal;
@@ -70,9 +69,7 @@ namespace GitWrapper.Operations
             CancellationToken cancellationToken = default)
         {
             Guard.Operand(committishOrBranchSpec, nameof(committishOrBranchSpec), "Committish cannot be empty.");
-            Guard.NotNull(paths, nameof(paths));
-
-            var pathList = paths.ToList();
+            var pathList = Guard.Paths(paths, nameof(paths));
             if (pathList.Count == 0)
             {
                 return Task.CompletedTask;
@@ -109,7 +106,7 @@ namespace GitWrapper.Operations
             if (!string.IsNullOrWhiteSpace(options.Message))
             {
                 args.Add("-m");
-                args.Add(options.Message!);
+                args.Add(Guard.Argument(options.Message, nameof(options.Message)));
             }
 
             args.Add(branchOrCommit);
@@ -201,7 +198,7 @@ namespace GitWrapper.Operations
             if (!string.IsNullOrWhiteSpace(options.Onto))
             {
                 args.Add("--onto");
-                args.Add(options.Onto!);
+                args.Add(Guard.Argument(options.Onto, nameof(options.Onto)));
             }
 
             args.Add(upstream);
@@ -219,7 +216,7 @@ namespace GitWrapper.Operations
             BlameOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            Guard.NotNullOrWhiteSpace(filePath, nameof(filePath), "File path cannot be empty.");
+            Guard.FilePath(filePath, nameof(filePath));
 
             options ??= new BlameOptions();
             var args = new List<string> { "blame", "--line-porcelain" };
