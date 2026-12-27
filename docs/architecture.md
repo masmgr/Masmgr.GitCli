@@ -22,8 +22,9 @@ flowchart TD
     Ops --> Context
     Ops --> Parsers[Parsers]
     Parsers --> Models[Models]
-    Context --> Gate[RepositoryGate]
-    Context --> Executor[IGitCommandExecutor]
+    Context --> State[RepositoryState]
+    State --> Gate[RepositoryGate]
+    State --> Executor[IGitCommandExecutor]
     Executor --> Default[CliWrapGitCommandExecutor]
     Executor --> Custom[Custom executor]
 ```
@@ -43,6 +44,7 @@ flowchart TD
 | Snapshot assembly | [RepositorySnapshotReader](../src/GitWrapper/Operations/RepositorySnapshotReader.cs) | Combine status and identity under a single read lease |
 | Command arguments, access mode and exit semantics | [Operations](../src/GitWrapper/Operations) | Interpret a silent exit 1 from a configuration lookup as an absent key |
 | Repository commands and lease lifetime | [GitRepositoryContext](../src/GitWrapper/Operations/GitRepositoryContext.cs) | Hold the read slot until the caller disposes the log enumerator |
+| Shared repository settings | [RepositoryState](../src/GitWrapper/Operations/RepositoryState.cs) | Capture the repository location, executor, credentials, read limits and gate when the context is created |
 | Cross-instance and cross-process coordination | [RepositoryGate](../src/GitWrapper/Internal/RepositoryGate.cs) | Wait for readers to finish before admitting an exclusive command |
 | Process setup, pipes, timeout, credentials and tracing | [Execution](../src/GitWrapper/Execution) | Scope temporary credentials to one process |
 | Diagnostic text | [GitDiagnostics](../src/GitWrapper/Internal/GitDiagnostics.cs) | Recognize Git messages in the C locale for operations and exception classification |
@@ -53,6 +55,11 @@ that owns it. The facade's class coupling exception is documented in
 [versioning](versioning.md#building-testing-and-coverage).
 
 ## Choosing an access mode
+
+A context and its nested leases share one `RepositoryState`. Changing the
+original `GitRepositoryOptions` does not reconfigure existing contexts.
+Each nested context tracks its own lease and checks its parents before use.
+Each buffered operation gets a fresh byte budget from the shared limits.
 
 Choose the access mode where the operation builds its arguments. The gate only
 coordinates readers and writers. It does not parse Git command lines.
@@ -230,7 +237,7 @@ already buffered data. Single-file reads on custom executors keep the
 
 Run the [solution checks](versioning.md#building-testing-and-coverage).
 [RepositoryContextTests](../tests/GitWrapper.Tests/Execution/RepositoryContextTests.cs)
-cover nested scopes and cancellation.
+cover nested scopes, configuration snapshots, byte budgets and cancellation.
 [ConcurrencyAndLockingTests](../tests/GitWrapper.Tests/Integration/ConcurrencyAndLockingTests.cs)
 exercise real readers and writers.
 [Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature

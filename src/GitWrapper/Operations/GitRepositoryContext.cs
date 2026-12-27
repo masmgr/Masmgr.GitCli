@@ -14,63 +14,28 @@ namespace GitWrapper.Operations
 {
     internal sealed class GitRepositoryContext
     {
-        private readonly RepositoryGate _gate;
-        private readonly RepositoryLocation? _location;
+        private readonly RepositoryState _state;
         private readonly Lease? _lease;
-        private readonly IGitCommandExecutor _executor;
-        private readonly long? _maxBlobSizeBytes;
-        private readonly long? _maxBatchSizeBytes;
 
-        internal BlobReadBudget CreateReadBudget(bool batch) =>
-            new BlobReadBudget(_maxBlobSizeBytes, batch ? _maxBatchSizeBytes : null);
+        public string WorkingDirectory => _state.WorkingDirectory;
 
-        public string WorkingDirectory { get; }
+        public GitCredentials? DefaultCredentials => _state.DefaultCredentials;
 
-        internal bool SupportsStreamingReads => _executor is IGitOutputReader;
+        internal bool SupportsStreamingReads => _state.Executor is IGitOutputReader;
 
-        public GitCredentials? DefaultCredentials { get; }
+        internal BlobReadBudget CreateReadBudget(bool batch) => _state.CreateReadBudget(batch);
 
         internal static GitRepositoryContext ForRepository(RepositoryLocation location, GitRepositoryOptions? options) =>
-            Create(location.WorkingDirectory, options, location);
+            new GitRepositoryContext(new RepositoryState(location.WorkingDirectory, options, location));
 
         internal static GitRepositoryContext ForDiscovery(string path, GitRepositoryOptions? options) =>
-            Create(RepositoryPaths.WorkingRoot(path), options, null);
+            new GitRepositoryContext(new RepositoryState(RepositoryPaths.WorkingRoot(path), options, location: null));
 
-        private static GitRepositoryContext Create(string root, GitRepositoryOptions? options, RepositoryLocation? location) =>
-            new GitRepositoryContext(root, GitExecutorFactory.Create(options), options?.DefaultCredentials,
-                options?.MaxConcurrentReads ?? GitRepositoryOptions.DefaultMaxConcurrentReads,
-                options?.MaxBlobSizeBytes, options?.MaxBatchSizeBytes, location);
-
-        public GitRepositoryContext(
-            string workingDirectory,
-            IGitCommandExecutor executor,
-            GitCredentials? defaultCredentials,
-            int maxConcurrentReads = GitRepositoryOptions.DefaultMaxConcurrentReads,
-            long? maxBlobSizeBytes = null,
-            long? maxBatchSizeBytes = null,
-            RepositoryLocation? location = null)
+        // Keep lock ownership explicit. Callbacks and unrelated child tasks must still coordinate.
+        private GitRepositoryContext(RepositoryState state, Lease? lease = null)
         {
-            WorkingDirectory = Guard.NotNull(workingDirectory, nameof(workingDirectory));
-            _executor = Guard.NotNull(executor, nameof(executor));
-            DefaultCredentials = defaultCredentials;
-            _maxBlobSizeBytes = maxBlobSizeBytes < 0 ? throw new ArgumentOutOfRangeException(nameof(maxBlobSizeBytes)) : maxBlobSizeBytes;
-            _maxBatchSizeBytes = maxBatchSizeBytes < 0 ? throw new ArgumentOutOfRangeException(nameof(maxBatchSizeBytes)) : maxBatchSizeBytes;
-            _location = location;
-            _gate = new RepositoryGate(RepositoryPaths.LockIdentity(workingDirectory, location?.GitDirectory), maxConcurrentReads);
-        }
-
-        // Only used inside a lease for a compound operation. Do not flow lock ownership
-        // through AsyncLocal: callbacks and unrelated child tasks must still coordinate.
-        private GitRepositoryContext(GitRepositoryContext parent, Lease lease)
-        {
-            WorkingDirectory = parent.WorkingDirectory;
-            _executor = parent._executor;
-            _gate = parent._gate;
-            _location = parent._location;
+            _state = state;
             _lease = lease;
-            DefaultCredentials = parent.DefaultCredentials;
-            _maxBlobSizeBytes = parent._maxBlobSizeBytes;
-            _maxBatchSizeBytes = parent._maxBatchSizeBytes;
         }
 
         internal sealed class Lease : IDisposable
@@ -87,7 +52,7 @@ namespace GitWrapper.Operations
                 _handle = handle;
                 _parent = parent._lease;
                 _access = access;
-                Context = new GitRepositoryContext(parent, this);
+                Context = new GitRepositoryContext(parent._state, this);
             }
 
             internal void EnsureAccess(RepositoryAccess requested)
@@ -134,13 +99,13 @@ namespace GitWrapper.Operations
                 _lease.EnsureAccess(access);
                 return null;
             }
-            var handle = await _gate.EnterAsync(access, token).ConfigureAwait(false);
+            var handle = await _state.Gate.EnterAsync(access, token).ConfigureAwait(false);
             try
             {
                 // Custom executors can represent repositories outside the local filesystem.
-                if (_executor is CliWrapGitCommandExecutor)
+                if (_state.Executor is CliWrapGitCommandExecutor)
                 {
-                    _location?.EnsureAvailable();
+                    _state.Location?.EnsureAvailable();
                 }
                 return handle;
             }
@@ -160,7 +125,7 @@ namespace GitWrapper.Operations
             bool throwOnNonZeroExitCode = true,
             IProgress<GitProgress>? progress = null) =>
             RepositoryCommand.Create(arguments, WorkingDirectory, standardInput, environmentVariables,
-                credentials, throwOnNonZeroExitCode, progress, location: _location);
+                credentials, throwOnNonZeroExitCode, progress, location: _state.Location);
 
         internal Task<GitCommandResult> QueryAsync(
             IReadOnlyList<string> arguments,
@@ -186,21 +151,21 @@ namespace GitWrapper.Operations
         internal async Task<GitCommandResult> ExecuteSetupAsync(GitCommandRequest request, RepositoryAccess access,
             CancellationToken cancellationToken)
         {
-            using var handle = await _gate.EnterAsync(access, cancellationToken).ConfigureAwait(false);
-            return await _executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+            using var handle = await _state.Gate.EnterAsync(access, cancellationToken).ConfigureAwait(false);
+            return await _state.Executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<GitCommandResult> ExecuteAsync(GitCommandRequest request, RepositoryAccess access,
             CancellationToken cancellationToken)
         {
             using var handle = await EnterAsync(access, cancellationToken).ConfigureAwait(false);
-            return await _executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+            return await _state.Executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
         internal async Task ReadOutputAsync(IReadOnlyList<string> arguments, string standardInput,
             Func<Stream, CancellationToken, Task> read, CancellationToken cancellationToken)
         {
-            if (_executor is IGitOutputReader reader)
+            if (_state.Executor is IGitOutputReader reader)
             {
                 var request = CreateRequest(arguments, standardInput);
                 using var handle = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
@@ -227,7 +192,7 @@ namespace GitWrapper.Operations
             var request = CreateRequest(arguments, standardInput, throwOnNonZeroExitCode: throwOnNonZeroExitCode);
 
             using var lease = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
-            return await _executor.ExecuteBinaryAsync(request, cancellationToken).ConfigureAwait(false);
+            return await _state.Executor.ExecuteBinaryAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
         internal async Task<GitCommandResult> ReadToStreamAsync(
@@ -239,7 +204,7 @@ namespace GitWrapper.Operations
             var request = CreateRequest(arguments, throwOnNonZeroExitCode: throwOnNonZeroExitCode);
 
             using var lease = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
-            return await _executor.ExecuteToStreamAsync(request, destination, cancellationToken).ConfigureAwait(false);
+            return await _state.Executor.ExecuteToStreamAsync(request, destination, cancellationToken).ConfigureAwait(false);
         }
 
         public static GitException CreateClassifiedException(GitCommandResult result, IReadOnlyList<string> arguments)

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using GitWrapper.Credentials;
 using GitWrapper.Execution;
 using GitWrapper.Operations;
+using GitWrapper.Options;
 using Xunit;
 
 namespace GitWrapper.Tests.Execution
@@ -48,8 +49,12 @@ namespace GitWrapper.Tests.Execution
         }
 
         // Argument tests start with an open context so discovery does not consume a recorded response.
-        public GitRepository CreateRepository(string path, GitCredentials? credentials = null) =>
-            new GitRepository(new GitRepositoryContext(path, this, credentials));
+        public GitRepository CreateRepository(string path, GitCredentials? credentials = null)
+        {
+            var location = RepositoryLocation.ForDestination(path, bare: false);
+            var options = new GitRepositoryOptions { CommandExecutor = this, DefaultCredentials = credentials };
+            return new GitRepository(GitRepositoryContext.ForRepository(location, options));
+        }
 
         public RecordingGitCommandExecutor(int exitCode = 0, string stdout = "", string stderr = "")
         {

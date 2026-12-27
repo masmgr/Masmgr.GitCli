@@ -1,8 +1,10 @@
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using GitWrapper.Execution;
+using GitWrapper.Credentials;
 using GitWrapper.Operations;
+using GitWrapper.Options;
 using GitWrapper.Tests.Integration;
 using Xunit;
 
@@ -14,7 +16,7 @@ namespace GitWrapper.Tests.Execution
         public async Task ReadLease_RejectsExclusiveCommandsAndNestedUpgrades()
         {
             using var temp = new TempDirectory();
-            var context = new GitRepositoryContext(temp.Path, new CliWrapGitCommandExecutor(), null);
+            var context = GitRepositoryContext.ForDiscovery(temp.Path, null);
             using var read = await context.AcquireReadAsync(default);
             var repo = new GitRepository(read.Context);
 
@@ -24,10 +26,52 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task NestedLease_UsesOriginalRepositorySettingsAfterOptionsChange()
+        {
+            using var temp = new TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var credentials = new UsernamePasswordCredentials("test", "unused");
+            var options = new GitRepositoryOptions { CommandExecutor = recorder, DefaultCredentials = credentials };
+            var context = GitRepositoryContext.ForRepository(RepositoryLocation.ForDestination(temp.Path, bare: false), options);
+            options.CommandExecutor = new RecordingGitCommandExecutor();
+            options.DefaultCredentials = null;
+
+            using var parent = await context.AcquireExclusiveAsync(default);
+            using var child = await parent.Context.AcquireReadAsync(default);
+            await new GitRepository(child.Context).Network.ListReferencesAsync("origin");
+
+            var request = Assert.Single(recorder.Requests);
+            Assert.Same(credentials, request.Credentials);
+            Assert.Equal(temp.Path, request.WorkingDirectory);
+            Assert.Equal(Path.Combine(temp.Path, ".git"), request.EnvironmentVariables!["GIT_DIR"]);
+            Assert.Equal(temp.Path, request.EnvironmentVariables["GIT_WORK_TREE"]);
+        }
+
+        [Fact]
+        public async Task ReadBudgets_KeepOriginalLimitsAndTrackConsumptionIndependently()
+        {
+            using var temp = new TempDirectory();
+            var options = new GitRepositoryOptions { MaxBlobSizeBytes = 2, MaxBatchSizeBytes = 3 };
+            var context = GitRepositoryContext.ForDiscovery(temp.Path, options);
+            options.MaxBlobSizeBytes = null;
+            options.MaxBatchSizeBytes = null;
+
+            using var read = await context.AcquireReadAsync(default);
+            var batch = read.Context.CreateReadBudget(batch: true);
+            batch.Reserve(2);
+            Assert.Throws<InvalidDataException>(() => batch.Reserve(2));
+            read.Context.CreateReadBudget(batch: true).Reserve(2);
+            var single = context.CreateReadBudget(batch: false);
+            Assert.Throws<InvalidDataException>(() => single.Reserve(3));
+            single.Reserve(2);
+            single.Reserve(2);
+        }
+
+        [Fact]
         public async Task NestedLease_RejectsCommandsAfterParentDisposal()
         {
             using var temp = new TempDirectory();
-            var context = new GitRepositoryContext(temp.Path, new CliWrapGitCommandExecutor(), null, maxConcurrentReads: 1);
+            var context = GitRepositoryContext.ForDiscovery(temp.Path, new GitRepositoryOptions { MaxConcurrentReads = 1 });
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             using var parent = await context.AcquireExclusiveAsync(deadline.Token);
             using var child = await parent.Context.AcquireReadAsync(deadline.Token);
@@ -44,7 +88,7 @@ namespace GitWrapper.Tests.Execution
         public async Task ExclusiveLease_BlocksVersionProbeUntilCancellation()
         {
             using var temp = new TempDirectory();
-            var context = new GitRepositoryContext(temp.Path, new CliWrapGitCommandExecutor(), null);
+            var context = GitRepositoryContext.ForDiscovery(temp.Path, null);
             using var lease = await context.AcquireExclusiveAsync(default);
             using var stop = new CancellationTokenSource();
 
