@@ -11,6 +11,8 @@ namespace GitWrapper.Operations
         internal static async Task<RepositorySnapshot> GetSnapshotAsync(
             GitRepositoryContext context, StatusOptions? options, CancellationToken cancellationToken)
         {
+            var statusQuery = new StatusQuery(options);
+
             // Keep one reader slot for the entire refresh, including bare and unborn HEAD.
             using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
             var locked = lease.Context;
@@ -23,11 +25,8 @@ namespace GitWrapper.Operations
             }
             else
             {
-                status = await new IndexOperations(locked).RetrieveStatusAsync(options, cancellationToken).ConfigureAwait(false);
-                var name = status.BranchName;
-                head = new Branch(name ?? "(no branch)", name == null ? "HEAD" : "refs/heads/" + name,
-                    status.HeadCommitId, false, true, status.UpstreamBranchName, status.AheadBy, status.BehindBy);
-                info = new RepositoryInformation(info.Path, info.WorkingDirectory, false, name == null, status.HeadCommitId == null);
+                status = await statusQuery.ReadAsync(lease, info.IsHeadDetached, cancellationToken).ConfigureAwait(false);
+                head = RepositoryInfoReader.CreateHead(status.BranchName, status.HeadCommitId, status);
             }
 
             var signature = await new ConfigOperations(locked).BuildSignatureAsync(DateTimeOffset.Now, cancellationToken).ConfigureAwait(false);

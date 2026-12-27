@@ -31,31 +31,9 @@ namespace GitWrapper.Operations
             StatusOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            options ??= new StatusOptions();
-            var args = new List<string> { "status", "--porcelain=v2", "--branch", "-z" };
-
-            if (options.IncludeUntracked || options.IncludeIgnored)
-            {
-                args.Add("--untracked-files=all");
-            }
-            else
-            {
-                args.Add("--untracked-files=no");
-            }
-
-            if (options.IncludeIgnored)
-            {
-                args.Add("--ignored=matching");
-            }
-
-            if (options.PathSpec != null && options.PathSpec.Count > 0)
-            {
-                args.Add("--");
-                args.AddRange(options.PathSpec);
-            }
-
-            var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return StatusPorcelainV2Parser.Parse(result.StandardOutput, options.IncludeUntracked);
+            var query = new StatusQuery(options);
+            using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            return await query.ReadAsync(lease, isHeadDetached: null, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="RetrieveStatusAsync"/>.</summary>

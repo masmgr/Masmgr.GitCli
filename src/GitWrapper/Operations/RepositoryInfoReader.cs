@@ -71,14 +71,17 @@ namespace GitWrapper.Operations
             {
                 var canonical = "refs/heads/" + name;
                 return await new BranchOperations(context).GetAsync(canonical, cancellationToken).ConfigureAwait(false)
-                    ?? new Branch(name, canonical, null, isRemote: false, isCurrentRepositoryHead: true);
+                    ?? CreateHead(name, null);
             }
 
             // Detached HEAD fallback
             var headCommit = await RevisionResolver.ResolveCommitAsync(context, "HEAD", cancellationToken).ConfigureAwait(false);
-            return headCommit != null
-                ? new Branch("(no branch)", "HEAD", headCommit, isRemote: false, isCurrentRepositoryHead: true)
-                : null;
+            return headCommit == null ? null : CreateHead(null, headCommit);
         }
+
+        internal static Branch CreateHead(string? name, ObjectId? tip, RepositoryStatus? status = null) =>
+            new Branch(name ?? "(no branch)", name == null ? "HEAD" : "refs/heads/" + name,
+                tip, isRemote: false, isCurrentRepositoryHead: true,
+                status?.UpstreamBranchName, status?.AheadBy, status?.BehindBy);
     }
 }

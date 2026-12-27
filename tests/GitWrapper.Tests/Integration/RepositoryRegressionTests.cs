@@ -220,5 +220,28 @@ namespace GitWrapper.Tests.Integration
             await Assert.ThrowsAnyAsync<GitException>(() => repo.RevertAsync("no-such-commit"));
             await repo.AbortMergeAsync();
         }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DetachedMarkerAsBranchName_AgreesAcrossHeadQueries(bool committed)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path, "(detached)");
+            if (committed)
+            {
+                await repo.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true });
+            }
+
+            var snapshot = await repo.GetSnapshotAsync();
+            Assert.False((await repo.GetInfoAsync()).IsHeadDetached);
+            Assert.False(snapshot.Info.IsHeadDetached);
+            Assert.Equal(!committed, snapshot.Info.IsHeadUnborn);
+            Assert.Equal("refs/heads/(detached)", snapshot.Head!.CanonicalName);
+            Assert.Equal((await repo.GetHeadAsync())!.CanonicalName, snapshot.Head.CanonicalName);
+            Assert.Equal("(detached)", snapshot.Status!.BranchName);
+            Assert.Equal("(detached)", (await repo.RetrieveStatusAsync()).BranchName);
+            Assert.Equal(snapshot.Status.HeadCommitId, snapshot.Head.TipId);
+        }
     }
 }

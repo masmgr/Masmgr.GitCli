@@ -85,6 +85,8 @@ namespace GitWrapper.Tests.Execution
             await Assert.ThrowsAsync<ArgumentException>(() => repo.UnstageAsync(paths));
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Objects.ReadFilesBatchAsync("HEAD", paths));
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.QueryByAsync(new LogOptions { PathSpec = paths }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.RetrieveStatusAsync(new StatusOptions { PathSpec = paths }));
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.GetSnapshotAsync(new StatusOptions { PathSpec = paths }));
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Maintenance.CleanAsync(new CleanOptions { PathSpec = paths }));
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Diff.CompareAsync(options: new DiffOptions { PathSpec = paths }));
             Assert.Empty(recorder.Requests);

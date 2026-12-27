@@ -19,18 +19,18 @@ namespace GitWrapper.Parsers
         private const int UnmergedHeaderSpaces = 10;
 
         /// <summary>Parses <c>git status --porcelain=v2 --branch -z</c> output into a <see cref="RepositoryStatus"/>.</summary>
-        public static RepositoryStatus Parse(string output) => Parse(output, true);
+        public static RepositoryStatus Parse(string output) => ParseRecords(output, true).ToStatus();
 
-        internal static RepositoryStatus Parse(string output, bool includeUntracked)
+        internal static ParsedStatus ParseRecords(string output, bool includeUntracked)
         {
+            var status = new ParsedStatus();
             if (string.IsNullOrEmpty(output))
             {
-                return new RepositoryStatus(Array.Empty<StatusEntry>());
+                return status;
             }
 
             var tokens = output.Split(ParserPrimitives.NullSeparator, StringSplitOptions.None);
-            var entries = new List<StatusEntry>();
-            var header = default(BranchHeader);
+            var entries = status.Entries;
 
             for (var i = 0; i < tokens.Length; i++)
             {
@@ -43,7 +43,7 @@ namespace GitWrapper.Parsers
                 switch (token[0])
                 {
                     case '#':
-                        ParseHeader(token, ref header);
+                        ParseHeader(token, status);
                         break;
 
                     case '1':
@@ -78,13 +78,7 @@ namespace GitWrapper.Parsers
                 }
             }
 
-            return new RepositoryStatus(
-                entries,
-                header.BranchName,
-                header.HeadCommitId,
-                header.UpstreamBranchName,
-                header.AheadBy,
-                header.BehindBy);
+            return status;
         }
 
         private static void AddPathEntry(List<StatusEntry> entries, string token, FileStatus status)
@@ -95,7 +89,7 @@ namespace GitWrapper.Parsers
             }
         }
 
-        private static void ParseHeader(string line, ref BranchHeader header)
+        private static void ParseHeader(string line, ParsedStatus header)
         {
             if (line.StartsWith("# branch.oid ", StringComparison.Ordinal))
             {
@@ -107,8 +101,7 @@ namespace GitWrapper.Parsers
             }
             else if (line.StartsWith("# branch.head ", StringComparison.Ordinal))
             {
-                var head = line.Substring("# branch.head ".Length).Trim();
-                header.BranchName = string.Equals(head, "(detached)", StringComparison.Ordinal) ? null : head;
+                header.BranchName = line.Substring("# branch.head ".Length).Trim();
             }
             else if (line.StartsWith("# branch.upstream ", StringComparison.Ordinal))
             {
@@ -194,13 +187,22 @@ namespace GitWrapper.Parsers
             _ => FileStatus.Unaltered
         };
 
-        private struct BranchHeader
+        // Porcelain uses the same text for a detached HEAD and a branch named "(detached)".
+        // Keep that text until the caller has a chance to supply the actual HEAD state.
+        internal sealed class ParsedStatus
         {
-            public string? BranchName;
-            public ObjectId? HeadCommitId;
-            public string? UpstreamBranchName;
-            public int? AheadBy;
-            public int? BehindBy;
+            internal List<StatusEntry> Entries { get; } = new List<StatusEntry>();
+            internal string? BranchName;
+            internal ObjectId? HeadCommitId;
+            internal string? UpstreamBranchName;
+            internal int? AheadBy;
+            internal int? BehindBy;
+
+            internal bool HasDetachedMarker => BranchName == "(detached)";
+
+            internal RepositoryStatus ToStatus(bool? isHeadDetached = null) =>
+                new RepositoryStatus(Entries, (isHeadDetached ?? HasDetachedMarker) ? null : BranchName,
+                    HeadCommitId, UpstreamBranchName, AheadBy, BehindBy);
         }
     }
 }

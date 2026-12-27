@@ -72,7 +72,15 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(linked.Path, opened.WorkingDirectory, ignoreCase: true);
             Assert.True(opened.GetInfo().IsHeadDetached);
             File.WriteAllText(Path.Combine(nested, "change"), "linked");
-            Assert.Single(opened.RetrieveStatus().Untracked);
+            var status = opened.RetrieveStatus();
+            Assert.Single(status.Untracked);
+            Assert.Null(status.BranchName);
+            var snapshot = await opened.GetSnapshotAsync();
+            Assert.True(snapshot.Info.IsHeadDetached);
+            Assert.False(snapshot.Info.IsHeadUnborn);
+            Assert.Null(snapshot.Status!.BranchName);
+            Assert.Equal("HEAD", snapshot.Head!.CanonicalName);
+            Assert.Equal(status.HeadCommitId, snapshot.Head.TipId);
             Assert.False(repo.RetrieveStatus().IsDirty);
         }
 

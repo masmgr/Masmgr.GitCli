@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
+using GitWrapper.Execution;
 using GitWrapper.Options;
 using Xunit;
 
@@ -85,6 +86,29 @@ namespace GitWrapper.Tests.Execution
             await repo.RetrieveStatusAsync(new StatusOptions { IncludeUntracked = false, IncludeIgnored = true });
             Assert.Contains("--untracked-files=all", recorder.Requests[1].Arguments);
             Assert.Contains("--ignored=matching", recorder.Requests[1].Arguments);
+        }
+
+        [Fact]
+        public async Task Snapshot_UsesKnownHeadStateForAmbiguousStatusHeader()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var id = new string('a', 40);
+            var status = $"# branch.oid {id}\0# branch.head (detached)\0";
+            foreach (var output in new[] { ".git\nfalse\nrefs/heads/(detached)\n", temp.Path, status, "" })
+            {
+                recorder.Responses.Enqueue(new GitCommandResult(0, output, "", TimeSpan.Zero));
+            }
+
+            var snapshot = await recorder.CreateRepository(temp.Path).GetSnapshotAsync();
+            Assert.False(snapshot.Info.IsHeadDetached);
+            Assert.Equal("(detached)", snapshot.Status!.BranchName);
+            Assert.Equal("refs/heads/(detached)", snapshot.Head!.CanonicalName);
+            Assert.Collection(recorder.Requests,
+                request => Assert.Equal("rev-parse", request.Arguments[0]),
+                request => Assert.Equal("rev-parse", request.Arguments[0]),
+                request => Assert.Equal("status", request.Arguments[0]),
+                request => Assert.Equal("config", request.Arguments[0]));
         }
 
         [Fact]

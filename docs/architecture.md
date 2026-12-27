@@ -34,6 +34,7 @@ flowchart TD
 | Initialization, cloning and context creation | [RepositoryFactory](../src/GitWrapper/Operations/RepositoryFactory.cs) | Lock the clone destination while running Git outside that directory |
 | Discovery and validation | [RepositoryDiscovery](../src/GitWrapper/Operations/RepositoryDiscovery.cs) | Distinguish an exact root from a file or directory inside a worktree |
 | Repository information and HEAD | [RepositoryInfoReader](../src/GitWrapper/Operations/RepositoryInfoReader.cs) | Distinguish a detached HEAD from an unborn branch |
+| Worktree status | [StatusQuery](../src/GitWrapper/Operations/StatusQuery.cs) | Validate pathspecs before taking the read lease and resolve ambiguous branch headers within it |
 | Snapshot assembly | [RepositorySnapshotReader](../src/GitWrapper/Operations/RepositorySnapshotReader.cs) | Combine status and identity under a single read lease |
 | Command arguments, access mode and exit semantics | [Operations](../src/GitWrapper/Operations) | Interpret a silent exit 1 from a configuration lookup as an absent key |
 | Repository commands and lease lifetime | [GitRepositoryContext](../src/GitWrapper/Operations/GitRepositoryContext.cs) | Hold the read slot until the caller disposes the log enumerator |
@@ -69,6 +70,12 @@ lease. A queued GitWrapper writer waits until the refresh finishes. A bare
 repository reads HEAD separately and skips status. Other Git clients and direct
 filesystem changes can still affect the result. See
 [repository concurrency](performance.md#repository-concurrency) for limits.
+
+The snapshot uses the detached and unborn flags from `RepositoryInfoReader`.
+Git also prints `# branch.head (detached)` for a real branch named `(detached)`.
+When a standalone status query sees this marker, it checks `symbolic-ref -q HEAD`
+under the same read lease. The snapshot already knows the HEAD state and skips
+this extra command.
 
 Merge, pull, rebase, cherry-pick and revert check the index with
 `git ls-files --unmerged -z` before running the command under an exclusive lease.

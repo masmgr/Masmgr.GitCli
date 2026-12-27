@@ -126,6 +126,10 @@ failures from other Git errors.
 `Worktrees.List()` reports a null `HeadId` before the first commit, including
 when Git prints an all-zero SHA-1 or SHA-256 ID.
 
+`GetSnapshot` and `RetrieveStatus` distinguish a branch named `(detached)` from
+a detached HEAD. The standalone porcelain parser has no repository context
+and continues to interpret that marker as a detached HEAD.
+
 ### Handling missing commits and failures
 
 `repo.Commits.Lookup(revision)` and `repo.Commits.ResolveId(revision)` return `null` for a missing commit, including an unborn HEAD.
