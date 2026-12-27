@@ -83,7 +83,9 @@ Discovery and validation propagate Git failures such as malformed configuration.
 Pass root-relative paths to file operations. This also affects relative arguments to `ExecuteRaw`.
 
 On Windows, opening the Git directory as `.git`, `.Git` or `.GIT` selects the same
-worktree and lock.
+worktree and lock. Git directory discovery rejects malformed path output,
+including extra lines or NUL characters. The reported worktree root must be
+fully qualified, so a Windows drive-relative path such as `C:folder` is invalid.
 
 For a bare repository, `WorkingDirectory` is the bare repository directory and worktree operations remain unavailable.
 This also applies when the bare directory is named `.git`. When opening a

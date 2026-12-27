@@ -28,14 +28,5 @@ namespace GitWrapper.Parsers
         private static bool IsHeadReference(string? head) =>
             head == "HEAD" || (head != null && head.StartsWith("refs/", StringComparison.Ordinal) &&
                 head.Length > "refs/".Length && head.IndexOf('\0') < 0);
-
-        internal static string? ParseWorkTree(string output)
-        {
-            using var lines = new StringReader(output);
-            var path = lines.ReadLine();
-            return !string.IsNullOrWhiteSpace(path) && path!.IndexOf('\0') < 0 && lines.ReadLine() == null
-                ? path
-                : null;
-        }
     }
 }

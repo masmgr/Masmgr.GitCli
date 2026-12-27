@@ -46,6 +46,25 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Theory]
+        [InlineData("")]
+        [InlineData(" \n")]
+        [InlineData(".git\nextra\n")]
+        [InlineData(".git\r\n\r\n")]
+        [InlineData(".git\0other\n")]
+        public async Task Discovery_RejectsMalformedDirectoryOutput(string output)
+        {
+            using var temp = new Integration.TempDirectory();
+            Directory.CreateDirectory(Path.Combine(temp.Path, ".git"));
+            var recorder = new RecordingGitCommandExecutor(stdout: output);
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => GitRepository.DiscoverAsync(temp.Path, options));
+            await Assert.ThrowsAsync<InvalidDataException>(() => GitRepository.IsInsideRepositoryAsync(temp.Path, options));
+            await Assert.ThrowsAsync<InvalidDataException>(() => GitRepository.IsValidAsync(temp.Path, options));
+            Assert.All(recorder.Requests, request => Assert.Equal(new[] { "rev-parse", "--git-dir" }, request.Arguments));
+        }
+
+        [Theory]
         [InlineData(".git\nunexpected\nHEAD\n")]
         [InlineData("\nfalse\nHEAD\n")]
         [InlineData(".git\nfalse\n")]
@@ -65,6 +84,8 @@ namespace GitWrapper.Tests.Execution
         [Theory]
         [InlineData("")]
         [InlineData("relative\n")]
+        [InlineData("C:folder\n")]
+        [InlineData("\\folder\n")]
         [InlineData("/worktree\nextra\n")]
         public async Task GetInfo_RejectsInvalidTopLevel(string topLevel)
         {

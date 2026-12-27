@@ -116,7 +116,9 @@ worktree in that case. A linked worktree's marker and the directory used
 for commands are tracked separately.
 
 Discovery and `GetInfo` share the parser for the Git directory and bare flag.
-On Windows, directory comparison, recognition of the `.git` marker
+Single-path queries accept exactly one nonblank line without NUL and preserve
+whitespace in the path. The worktree root from `--show-toplevel` must be fully
+qualified. On Windows, directory comparison, recognition of the `.git` marker
 and lock identity all ignore case.
 
 `RepositoryInfoParser` expects a full ref or `HEAD` on the third line.

@@ -20,7 +20,34 @@ namespace GitWrapper.Internal
             Guard.FilePath(path?.Replace('\\', '/').TrimStart('/'), paramName);
 
         internal static string ResolveRelativePath(string baseDir, string path) =>
-            Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(baseDir, path));
+            Path.IsPathRooted(path) ? ResolveAbsolutePath(path) : Path.GetFullPath(Path.Combine(baseDir, path));
+
+        internal static string ResolveAbsolutePath(string path)
+        {
+            if (!IsFullyQualified(path))
+            {
+                throw new InvalidDataException("Expected a fully qualified repository path.");
+            }
+            return Path.GetFullPath(path);
+        }
+
+        // Path.IsPathFullyQualified is unavailable on .NET Standard 2.0. On Windows
+        // both C:folder and \folder depend on the calling process's current directory.
+        private static bool IsFullyQualified(string path)
+        {
+            if (!IsWindows)
+            {
+                return Path.IsPathRooted(path);
+            }
+
+            return path.Length >= 3 &&
+                ((IsSeparator(path[0]) && IsSeparator(path[1])) ||
+                 (IsDriveLetter(path[0]) && path[1] == ':' && IsSeparator(path[2])));
+        }
+
+        private static bool IsSeparator(char value) => value is '/' or '\\';
+
+        private static bool IsDriveLetter(char value) => value is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
 
         internal static string? ReadGitFile(string root)
         {

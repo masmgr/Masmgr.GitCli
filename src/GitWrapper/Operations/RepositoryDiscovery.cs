@@ -63,13 +63,14 @@ namespace GitWrapper.Operations
             string fullPath, GitRepositoryOptions? repositoryOptions, CancellationToken cancellationToken)
         {
             var output = await QueryAsync(fullPath, repositoryOptions, RevParseGitDirArgs, cancellationToken).ConfigureAwait(false);
-            var gitDir = output?.TrimEnd(ParserPrimitives.LineSeparators);
-            if (gitDir == string.Empty)
+            if (output == null)
             {
-                throw new InvalidDataException("Git returned an empty repository path.");
+                return null;
             }
 
-            return gitDir == null ? null : RepositoryPaths.ResolveRelativePath(fullPath, gitDir);
+            var gitDir = RepositoryLocationParser.ParsePath(output)
+                ?? throw new InvalidDataException("Git returned an invalid repository path.");
+            return RepositoryPaths.ResolveRelativePath(fullPath, gitDir);
         }
 
         private static async Task<string?> QueryAsync(string fullPath, GitRepositoryOptions? repositoryOptions,

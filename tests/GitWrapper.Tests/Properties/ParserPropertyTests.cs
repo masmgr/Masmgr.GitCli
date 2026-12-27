@@ -51,7 +51,7 @@ namespace GitWrapper.Tests.Properties
             _ = RepositoryLocationParser.Parse(input);
             _ = RepositoryInfoParser.Parse(input, isHeadUnborn: false);
             _ = RepositoryInfoParser.Parse(input, isHeadUnborn: true);
-            _ = RepositoryInfoParser.ParseWorkTree(input);
+            _ = RepositoryLocationParser.ParsePath(input);
             _ = BlobHeaderParser.TryParse(input, null, out _);
             Assert.NotNull(CatFileBatchParser.Parse(Encoding.UTF8.GetBytes(input), new[] { "a.txt", "b.txt" }));
             Assert.NotNull(BlameParser.Parse(input));

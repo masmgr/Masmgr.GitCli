@@ -40,26 +40,22 @@ namespace GitWrapper.Operations
             var parsed = RepositoryInfoParser.Parse(infoRes.StandardOutput, isHeadUnborn)
                 ?? throw new InvalidDataException("Git returned invalid repository information.");
             var gitDir = RepositoryPaths.ResolveRelativePath(context.WorkingDirectory, parsed.GitDirectory);
-            string? workDir = null;
-            if (!parsed.IsBare)
+            var workDir = parsed.IsBare ? null : await ReadWorkTreeAsync(context, cancellationToken).ConfigureAwait(false);
+            return new RepositoryInformation(gitDir, workDir, parsed.IsBare, parsed.IsHeadDetached, isHeadUnborn);
+        }
+
+        private static async Task<string> ReadWorkTreeAsync(GitRepositoryContext context, CancellationToken token)
+        {
+            var result = await context.QueryAsync(RevParseTopLevelArgs, throwOnNonZeroExitCode: false,
+                cancellationToken: token).ConfigureAwait(false);
+            if (!result.IsSuccess)
             {
-                var topLevelRes = await context.QueryAsync(
-                    RevParseTopLevelArgs,
-                    throwOnNonZeroExitCode: false,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-                if (!topLevelRes.IsSuccess)
-                {
-                    throw GitRepositoryContext.CreateClassifiedException(topLevelRes, RevParseTopLevelArgs);
-                }
-                var topLevel = RepositoryInfoParser.ParseWorkTree(topLevelRes.StandardOutput);
-                if (topLevel == null || !Path.IsPathRooted(topLevel))
-                {
-                    throw new InvalidDataException("Git returned an invalid worktree root.");
-                }
-                workDir = Path.GetFullPath(topLevel);
+                throw GitRepositoryContext.CreateClassifiedException(result, RevParseTopLevelArgs);
             }
 
-            return new RepositoryInformation(gitDir, workDir, parsed.IsBare, parsed.IsHeadDetached, isHeadUnborn);
+            var topLevel = RepositoryLocationParser.ParsePath(result.StandardOutput)
+                ?? throw new InvalidDataException("Git returned an invalid worktree root.");
+            return RepositoryPaths.ResolveAbsolutePath(topLevel);
         }
 
         internal static async Task<Branch?> ReadHeadAsync(GitRepositoryContext.Lease lease, CancellationToken cancellationToken)

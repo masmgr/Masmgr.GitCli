@@ -54,7 +54,7 @@ namespace GitWrapper.Operations
         }
 
         private static string ResolveWorkTree(string directory, string path) =>
-            Path.IsPathRooted(path) ? Path.GetFullPath(path) :
+            Path.IsPathRooted(path) ? RepositoryPaths.ResolveAbsolutePath(path) :
             RepositoryPaths.ResolveRelativePath(directory, path.TrimEnd('/'));
 
         internal void EnsureAvailable()

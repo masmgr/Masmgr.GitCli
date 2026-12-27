@@ -29,6 +29,9 @@ namespace GitWrapper.Tests.Parsers
         [InlineData(".git\n")]
         [InlineData(".git\nunknown\n")]
         [InlineData(".git\nfalse\n../\nextra\n")]
+        [InlineData(".git\nfalse\n \n")]
+        [InlineData(".git\nfalse\n../\0\n")]
+        [InlineData(".git\0\nfalse\n\n")]
         public void RepositoryLocation_RejectsMalformedOutput(string output)
         {
             Assert.Null(RepositoryLocationParser.Parse(output));
@@ -63,12 +66,19 @@ namespace GitWrapper.Tests.Parsers
             Assert.Null(RepositoryInfoParser.Parse(output, unborn));
         }
 
-        [Fact]
-        public void RepositoryInfo_PreservesWhitespaceInWorktreeAndRejectsExtraLines()
+        [Theory]
+        [InlineData(".git", ".git")]
+        [InlineData("  .git \n", "  .git ")]
+        [InlineData("/root\u3000\r\n", "/root\u3000")]
+        [InlineData("", null)]
+        [InlineData("\n", null)]
+        [InlineData(" \n", null)]
+        [InlineData("dir\0other", null)]
+        [InlineData("/root\nextra\n", null)]
+        [InlineData("/root\n\n", null)]
+        public void RepositoryPath_RequiresOneNonblankLineAndPreservesWhitespace(string output, string? expected)
         {
-            Assert.Equal("/root\u3000", RepositoryInfoParser.ParseWorkTree("/root\u3000\r\n"));
-            Assert.Null(RepositoryInfoParser.ParseWorkTree("\n"));
-            Assert.Null(RepositoryInfoParser.ParseWorkTree("/root\nextra\n"));
+            Assert.Equal(expected, RepositoryLocationParser.ParsePath(output));
         }
 
         [Fact]
