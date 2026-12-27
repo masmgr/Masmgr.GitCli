@@ -45,6 +45,9 @@ var changes = await repo.Diff.CompareRawAsync(oldSha, newSha, cancellationToken:
 - Compound reads such as `GetSnapshotAsync`, `GetHeadAsync`, `ReadFilesBatchAsync`
   and the two queries in `Diff.CompareAsync` share one read slot per operation.
   A commit and its HEAD lookup share one exclusive lease.
+  Archive export also takes an exclusive lease, including when the output is
+  outside the worktree. It waits for active readers before creating directories.
+  Exports from unrelated repositories to the same file need separate coordination.
   Separate calls such as staging and committing are not a transaction.
   Pin full commit IDs when reading multiple related results.
 - Streams hold a read slot until enumeration ends or the enumerator is disposed.

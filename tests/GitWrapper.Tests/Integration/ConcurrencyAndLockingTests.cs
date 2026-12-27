@@ -17,6 +17,31 @@ namespace GitWrapper.Tests.Integration
     public class ConcurrencyAndLockingTests
     {
         [Fact]
+        public async Task Archive_WaitsForReadersBeforeCreatingTheOutputDirectory()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await repo.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
+            var writer = new GitRepository(temp.Path);
+            var directory = Path.Combine(temp.Path, "dist");
+            var output = Path.Combine(directory, "source.zip");
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            await using (var log = repo.Commits.StreamAsync(cancellationToken: deadline.Token).GetAsyncEnumerator())
+            {
+                Assert.True(await log.MoveNextAsync());
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+                var queued = writer.Objects.ExportArchiveAsync("HEAD", output, cancellationToken: stop.Token);
+                Assert.False(Directory.Exists(directory));
+                stop.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
+                Assert.False(Directory.Exists(directory));
+            }
+
+            await writer.Objects.ExportArchiveAsync("HEAD", output, cancellationToken: deadline.Token);
+            Assert.True(File.Exists(output));
+        }
+
+        [Fact]
         public async Task Snapshot_KeepsQueuedWriterOutsideTheEntireRefresh()
         {
             using var temp = new TempDirectory();

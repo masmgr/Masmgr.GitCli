@@ -10,14 +10,30 @@ namespace GitWrapper.Operations
 {
     internal static class ArchiveOperations
     {
-        internal static Task ExportAsync(GitRepositoryContext context, string revisionSpec, string outputFilePath,
+        internal static async Task ExportAsync(GitRepositoryContext context, string revisionSpec, string outputFilePath,
             ArchiveOptions? options, CancellationToken cancellationToken)
         {
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
             Guard.FilePath(outputFilePath, nameof(outputFilePath));
 
             var fullOutputPath = Path.GetFullPath(outputFilePath);
-            options ??= new ArchiveOptions();
+            var args = BuildArguments(revisionSpec, fullOutputPath, options ?? new ArchiveOptions());
+
+            // The output can be inside the worktree. Coordinate directory creation and
+            // the entire write with other repository operations, including readers.
+            using var lease = await context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var parentDir = Path.GetDirectoryName(fullOutputPath);
+            if (!string.IsNullOrEmpty(parentDir))
+            {
+                Directory.CreateDirectory(parentDir);
+            }
+
+            await lease.Context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        private static List<string> BuildArguments(string revisionSpec, string fullOutputPath, ArchiveOptions options)
+        {
             var formatStr = options.Format switch
             {
                 ArchiveFormat.Zip => "zip",
@@ -47,14 +63,7 @@ namespace GitWrapper.Operations
                 }
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            var parentDir = Path.GetDirectoryName(fullOutputPath);
-            if (!string.IsNullOrEmpty(parentDir))
-            {
-                Directory.CreateDirectory(parentDir);
-            }
-
-            return context.QueryAsync(args, cancellationToken: cancellationToken);
+            return args;
         }
     }
 }

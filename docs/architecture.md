@@ -108,7 +108,9 @@ provide all blob IDs, the fallback uses that same tree for path-based requests.
 `BlobBatchExecutor` sends paths or object IDs to `cat-file --batch`. All reads
 in a batch share one byte budget, including copies for distinct paths that
 refer to the same blob.
-`ArchiveOperations` builds the separate `git archive` request.
+
+`ArchiveOperations` validates the export options before acquiring an exclusive
+lease. It creates the output directory and runs `git archive` inside that lease.
 
 Operations use the context for all repository I/O. Only the execution layer
 uses CliWrap pipes. The built-in executor implements the internal
