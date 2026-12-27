@@ -42,6 +42,10 @@ namespace GitWrapper.Operations
             return new ResolvedHead(target);
         }
 
+        internal static async Task<ObjectId> RequireHeadTipAsync(GitRepositoryContext context, CancellationToken token) =>
+            await ResolveHeadTipAsync(context, token).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Cannot create a branch or tag before the first commit.");
+
         // show-ref --verify reads the exact HEAD ref without Git's revision name fallback.
         internal static async Task<ObjectId?> ResolveHeadTipAsync(GitRepositoryContext context, CancellationToken token)
         {

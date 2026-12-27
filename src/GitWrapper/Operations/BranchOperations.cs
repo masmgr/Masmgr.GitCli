@@ -72,6 +72,7 @@ namespace GitWrapper.Operations
         public Branch? Get(string branchName) => SyncRunner.Run(() => GetAsync(branchName));
 
         /// <summary>Creates a new local branch at the specified committish (or <c>HEAD</c>).</summary>
+        /// <exception cref="InvalidOperationException">No start point was given and HEAD is unborn.</exception>
         public async Task<Branch> AddAsync(
             string name,
             string? committish = null,
@@ -87,9 +88,17 @@ namespace GitWrapper.Operations
             }
 
             args.Add(name);
-            args.Add(Guard.OptionalOperand(committish, nameof(committish)) ?? "HEAD");
+            var start = Guard.OptionalOperand(committish, nameof(committish));
 
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            if (start == null)
+            {
+                var tip = await RevisionResolver.RequireHeadTipAsync(lease.Context, cancellationToken).ConfigureAwait(false);
+                var head = await RevisionResolver.ResolveSymbolicHeadAsync(lease.Context, cancellationToken).ConfigureAwait(false);
+                // Keep the full local ref so Git can honor branch.autoSetupMerge without ambiguous short names.
+                start = head.LocalBranchReference ?? tip.Sha;
+            }
+            args.Add(start);
             await lease.Context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             var created = await new BranchOperations(lease.Context).GetAsync("refs/heads/" + name, cancellationToken).ConfigureAwait(false);
             return created ?? throw new InvalidOperationException($"Branch '{name}' was created but could not be found.");

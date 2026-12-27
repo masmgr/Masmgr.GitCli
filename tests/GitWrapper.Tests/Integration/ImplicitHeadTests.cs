@@ -1,0 +1,63 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using GitWrapper.Options;
+using Xunit;
+
+namespace GitWrapper.Tests.Integration
+{
+    public class ImplicitHeadTests
+    {
+        [Theory]
+        [InlineData("refs/tags/HEAD")]
+        [InlineData("refs/heads/HEAD")]
+        public async Task UnbornHead_RejectsImplicitWrites(string alias)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            File.WriteAllText(Path.Combine(temp.Path, "file"), "seed");
+            await repo.StageAllAsync();
+            var seed = await repo.CommitAsync("seed");
+            await repo.ExecuteRawAsync(alias == "refs/tags/HEAD"
+                ? new[] { "update-ref", alias, seed.Sha }
+                : new[] { "symbolic-ref", alias, "refs/heads/main" });
+            await repo.ExecuteRawAsync(new[] { "symbolic-ref", "HEAD", "refs/heads/empty" });
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repo.Branches.AddAsync("topic"));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repo.Tags.AddAsync("light"));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repo.Tags.AddAnnotatedAsync("release", "message"));
+            Assert.Null(await repo.Branches.GetAsync("topic"));
+            Assert.Null(await repo.Tags.GetAsync("light"));
+            Assert.Null(await repo.Tags.GetAsync("release"));
+
+            // An explicit revision still uses Git's name lookup rules.
+            var target = new TagOptions { Target = "HEAD" };
+            Assert.Equal(seed.Id, (await repo.Branches.AddAsync("topic", "HEAD")).TipId);
+            Assert.Equal(seed.Id, (await repo.Tags.AddAsync("light", target)).TargetId);
+            Assert.Equal(seed.Id, (await repo.Tags.AddAnnotatedAsync("release", "message", options: target)).TargetId);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ImplicitWrites_UseTheExactTipAndPreserveBranchTracking(bool detached)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var empty = new CommitOptions { AllowEmptyCommit = true };
+            var other = await repo.CommitAsync("other", options: empty);
+            var current = await repo.CommitAsync("current", options: empty);
+            if (detached)
+            {
+                await repo.CheckoutAsync(current.Sha);
+            }
+            await repo.ExecuteRawAsync(new[] { "update-ref", "refs/tags/HEAD", other.Sha });
+            await repo.Config.SetAsync("branch.autoSetupMerge", "always");
+
+            Assert.Equal(current.Id, (await repo.Branches.AddAsync("topic")).TipId);
+            Assert.Equal(detached ? null : "refs/heads/main", await repo.Config.GetAsync("branch.topic.merge"));
+            Assert.Equal(current.Id, (await repo.Tags.AddAsync("light")).TargetId);
+            Assert.Equal(current.Id, (await repo.Tags.AddAnnotatedAsync("release", "message")).TargetId);
+        }
+    }
+}

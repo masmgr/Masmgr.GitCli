@@ -21,6 +21,12 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(stderr, error.StandardError);
             Assert.Single(recorder.TakeRequests());
             await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.MergeAsync("topic"));
+            Assert.Single(recorder.TakeRequests());
+            await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Branches.AddAsync("topic", allowOverwrite: true));
+            Assert.Single(recorder.TakeRequests());
+            await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Tags.AddAsync("light"));
+            Assert.Single(recorder.TakeRequests());
+            await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Tags.AddAnnotatedAsync("release", "message"));
             Assert.Single(recorder.Requests);
         }
 

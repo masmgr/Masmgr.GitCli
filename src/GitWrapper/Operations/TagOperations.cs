@@ -57,6 +57,7 @@ namespace GitWrapper.Operations
         public Tag? Get(string tagName) => SyncRunner.Run(() => GetAsync(tagName));
 
         /// <summary>Creates a lightweight tag pointing to the target commit (or <c>HEAD</c>).</summary>
+        /// <exception cref="InvalidOperationException">No target was given and HEAD is unborn.</exception>
         public async Task<Tag> AddAsync(
             string tagName,
             TagOptions? options = null,
@@ -64,22 +65,7 @@ namespace GitWrapper.Operations
         {
             Guard.Operand(tagName, nameof(tagName), "Tag name cannot be empty.");
 
-            options ??= new TagOptions();
-            var args = new List<string> { "tag" };
-            if (options.Force)
-            {
-                args.Add("-f");
-            }
-
-            args.Add(tagName);
-            if (options.Target != null)
-            {
-                args.Add(Guard.Operand(options.Target, nameof(options.Target)));
-            }
-
-            using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
-            await lease.Context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return await new TagOperations(lease.Context).FindTagOrThrowAsync(tagName, cancellationToken).ConfigureAwait(false);
+            return await AddCoreAsync(tagName, null, null, options, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="AddAsync"/>.</summary>
@@ -87,6 +73,7 @@ namespace GitWrapper.Operations
             SyncRunner.Run(() => AddAsync(tagName, options));
 
         /// <summary>Creates an annotated tag with a message and optional tagger signature.</summary>
+        /// <exception cref="InvalidOperationException">No target was given and HEAD is unborn.</exception>
         public async Task<Tag> AddAnnotatedAsync(
             string tagName,
             string message,
@@ -97,22 +84,30 @@ namespace GitWrapper.Operations
             Guard.Operand(tagName, nameof(tagName), "Tag name cannot be empty.");
             Guard.NotNull(message, nameof(message));
 
-            options ??= new TagOptions();
-            var args = new List<string> { "tag", "-a", "-F", "-" };
-            if (options.Force)
+            return await AddCoreAsync(tagName, message, tagger, options, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<Tag> AddCoreAsync(string tagName, string? message, Signature? tagger,
+            TagOptions? options, CancellationToken cancellationToken)
+        {
+            var target = Guard.OptionalOperand(options?.Target, nameof(TagOptions.Target));
+            var args = message == null
+                ? new List<string> { "tag" }
+                : new List<string> { "tag", "-a", "-F", "-" };
+            if (options?.Force == true)
             {
                 args.Add("-f");
             }
-
             args.Add(tagName);
-            if (options.Target != null)
-            {
-                args.Add(Guard.Operand(options.Target, nameof(options.Target)));
-            }
-
             var env = SignatureEnvironment.Create(null, tagger);
 
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
+            if (target == null)
+            {
+                var tip = await RevisionResolver.RequireHeadTipAsync(lease.Context, cancellationToken).ConfigureAwait(false);
+                target = tip.Sha;
+            }
+            args.Add(target);
             await lease.Context.RunExclusiveAsync(
                 args,
                 standardInput: message,

@@ -171,6 +171,11 @@ A missing HEAD counts as unborn only after confirming an absent local branch.
 Unstaging restores from the verified ID with a commit type check, or removes
 the selected index entries on an unborn branch.
 
+Branch and tag creation check an omitted target under the same exclusive
+lease as the write. A branch starts from the full local ref when available,
+so Git can apply `branch.autoSetupMerge`. Otherwise it starts from the tip ID.
+Tags use the tip ID. Explicit targets follow Git's revision rules.
+
 Once the repository is open, `GitRepositoryContext.CreateRequest` uses the same
 [RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs) for
 text, raw, binary and streaming commands. It pins the absolute `GIT_DIR` and,

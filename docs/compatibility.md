@@ -192,6 +192,11 @@ Before the first commit on the current branch, `GetHeadCommit` returns
 null and the snapshot has no tip ID. Both `Unstage` and `UnstageByPathSpec`
 remove the selected entries from the index and keep the working files.
 
+When the start point is omitted, `Branches.Add`, `Tags.Add` and
+`Tags.AddAnnotated` throw `InvalidOperationException` on an unborn branch,
+even if a different ref is named `HEAD`. No ref is created or overwritten.
+Pass a target explicitly to use Git's revision lookup rules.
+
 Explicit revision lookups such as `ResolveId("HEAD")` and `Lookup("HEAD")`
 follow Git's revision name resolution. They and standalone `RetrieveStatus()`
 can report a different ref's commit on an unborn branch.
