@@ -317,6 +317,10 @@ starts only after the final identity query.
 [BlobBufferLifetimeTests](../tests/GitWrapper.Tests/Execution/BlobBufferLifetimeTests.cs)
 check completion, cancellation and early disposal with buffered and streaming
 executors.
+
+[CommandValidation](../tests/GitWrapper.Tests/Execution/CommandValidation.cs)
+checks that rejected arguments never reach Git. Setup, revision, path,
+numeric option and network tests group the checks by input type.
 [Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature
 using `RecordingGitCommandExecutor.SingleRequest` to find a command by name.
 Use `TakeRequests()` to inspect one group of calls and start a fresh recording.

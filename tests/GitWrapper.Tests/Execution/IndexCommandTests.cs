@@ -73,6 +73,26 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task Stage_TreatsLeadingDashAsALiteralPath()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            await recorder.CreateRepository(temp.Path).StageAsync("-literal");
+
+            Assert.Equal(new[] { "--literal-pathspecs", "add", "--", "-literal" }, Assert.Single(recorder.Requests).Arguments);
+        }
+
+        [Fact]
+        public async Task StageByPathSpec_PreservesGlob()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            await recorder.CreateRepository(temp.Path).StageByPathSpecAsync("*.txt");
+
+            Assert.Equal(new[] { "add", "--", "*.txt" }, Assert.Single(recorder.Requests).Arguments);
+        }
+
+        [Fact]
         public async Task Unstage_ConfirmsUnbornBranchBeforeRemovingFromIndex()
         {
             using var temp = new Integration.TempDirectory();

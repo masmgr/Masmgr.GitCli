@@ -3,12 +3,13 @@ using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Options;
 using Xunit;
+using static GitWrapper.Tests.Execution.CommandValidation;
 
 namespace GitWrapper.Tests.Execution
 {
     public class PathValidationTests
     {
-        public static TheoryData<string?> InvalidPathEntries => new() { null, "", " ", "sample.txt\0other" };
+        public static TheoryData<string?> InvalidPathEntries => new() { null, "", " ", InvalidArgument };
         public static TheoryData<string> EmptyTreePaths => new() { "/", "\\\\", "/\\/\u3000" };
 
         [Theory]
@@ -128,18 +129,42 @@ namespace GitWrapper.Tests.Execution
             Assert.Empty(recorder.Requests);
         }
 
-        private static Task AssertInvalidPathEntryAsync(string parameter, string? invalid, Func<GitRepository, string[], Task> execute) =>
-            AssertInvalidPathAsync(parameter, repo => execute(repo, new[] { "valid", invalid! }));
+        [Fact]
+        public Task RetrieveStatus_RejectsEmptyPathFilter() =>
+            AssertRejectedAsync<ArgumentException>(
+                repo => repo.RetrieveStatusAsync(new StatusOptions { PathSpec = Array.Empty<string>() }));
 
-        private static async Task AssertInvalidPathAsync(string parameter, Func<GitRepository, Task> execute)
+        [Fact]
+        public Task GetSnapshot_RejectsEmptyPathFilterBeforeInspectingHead() =>
+            AssertRejectedAsync<ArgumentException>(
+                repo => repo.GetSnapshotAsync(new StatusOptions { PathSpec = Array.Empty<string>() }));
+
+        [Fact]
+        public Task QueryCommits_RejectsEmptyPathFilter() =>
+            AssertRejectedAsync<ArgumentException>(
+                repo => repo.Commits.QueryByAsync(new LogOptions { PathSpec = Array.Empty<string>() }));
+
+        [Fact]
+        public Task Compare_RejectsEmptyPathFilter() =>
+            AssertRejectedAsync<ArgumentException>(
+                repo => repo.Diff.CompareAsync(options: new DiffOptions { PathSpec = Array.Empty<string>() }));
+
+        [Fact]
+        public async Task Clean_EmptyPathFilterSkipsExecution()
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
-            var repo = recorder.CreateRepository(temp.Path);
+            var maintenance = recorder.CreateRepository(temp.Path).Maintenance;
 
-            await Assert.ThrowsAsync<ArgumentException>(parameter, () => execute(repo));
-
+            Assert.Empty(await maintenance.CleanAsync(new CleanOptions { PathSpec = Array.Empty<string>(), IncludeIgnored = true }));
+            Assert.Empty(maintenance.Clean(new CleanOptions { PathSpec = Array.Empty<string>(), DryRun = true }));
             Assert.Empty(recorder.Requests);
         }
+
+        private static Task AssertInvalidPathEntryAsync(string parameter, string? invalid, Func<GitRepository, string[], Task> execute) =>
+            AssertInvalidPathAsync(parameter, repo => execute(repo, new[] { "valid", invalid! }));
+
+        private static Task AssertInvalidPathAsync(string parameter, Func<GitRepository, Task> execute) =>
+            AssertRejectedAsync<ArgumentException>(execute, parameter);
     }
 }

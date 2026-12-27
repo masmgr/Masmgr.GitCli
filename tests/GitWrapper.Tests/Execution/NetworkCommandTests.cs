@@ -27,27 +27,6 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
-        public async Task PullCurrent_RejectsUnknownStrategyBeforeBranchLookup()
-        {
-            using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor();
-            var network = recorder.CreateRepository(temp.Path).Network;
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => network.PullCurrentBranchAsync(
-                options: new PullOptions { FastForwardStrategy = (FastForwardStrategy)42 }));
-            Assert.Empty(recorder.Requests);
-        }
-
-        [Fact]
-        public async Task PushCurrent_RejectsDeletionBeforeBranchLookup()
-        {
-            using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor();
-            var network = recorder.CreateRepository(temp.Path).Network;
-            await Assert.ThrowsAsync<ArgumentException>(() => network.PushCurrentBranchAsync(options: new PushOptions { Delete = true }));
-            Assert.Empty(recorder.Requests);
-        }
-
-        [Fact]
         public async Task PullCurrent_CapturesOptionsBeforeLookupAndScopesCredentialsToPull()
         {
             using var temp = new Integration.TempDirectory();
@@ -252,75 +231,6 @@ namespace GitWrapper.Tests.Execution
             repo.Network.FetchAll(options);
             Assert.False(options.AllRemotes);
             Assert.Equal(new[] { "fetch", "--prune", "--all" }, recorder.SingleRequest("fetch").Arguments);
-        }
-
-        [Fact]
-        public async Task PullAsync_RequiresARemoteForAnExplicitBranch()
-        {
-            using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor();
-            var network = recorder.CreateRepository(temp.Path).Network;
-            await Assert.ThrowsAsync<ArgumentException>(() => network.PullAsync(branchName: "topic"));
-            Assert.Empty(recorder.Requests);
-        }
-
-        [Fact]
-        public void Pull_RejectsBlankBranch() =>
-            AssertRejected<ArgumentException>(network => network.Pull("origin", " "));
-
-        [Fact]
-        public void Pull_RejectsRebaseWithFastForwardOnly() =>
-            AssertRejected<ArgumentException>(network => network.Pull(options: new PullOptions
-            {
-                Rebase = true,
-                FastForwardStrategy = FastForwardStrategy.FastForwardOnly
-            }));
-
-        [Fact]
-        public void Pull_RejectsUnknownFastForwardStrategy() =>
-            AssertRejected<ArgumentOutOfRangeException>(network =>
-                network.Pull(options: new PullOptions { FastForwardStrategy = (FastForwardStrategy)42 }));
-
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public void Fetch_RequiresASingleRemoteForRefspecs(bool allRemotes) =>
-            AssertRejected<ArgumentException>(network => network.Fetch(null,
-                new FetchOptions { AllRemotes = allRemotes, RefSpecs = new[] { "refs/heads/main" } }));
-
-        [Fact]
-        public void Fetch_RejectsNamedRemoteWithAllRemotes() =>
-            AssertRejected<ArgumentException>(network => network.Fetch("upstream", new FetchOptions { AllRemotes = true }));
-
-        [Fact]
-        public void Fetch_RejectsZeroDepth() =>
-            AssertRejected<ArgumentOutOfRangeException>(network => network.Fetch("origin", new FetchOptions { Depth = 0 }));
-
-        [Fact]
-        public void Push_RejectsConflictingForceOptions() =>
-            AssertRejected<ArgumentException>(network => network.Push(options: new PushOptions { Force = true, ForceWithLease = true }));
-
-        [Fact]
-        public void PushCurrent_RejectsSynchronousDeletionBeforeBranchLookup() =>
-            AssertRejected<ArgumentException>(network => network.PushCurrentBranch(options: new PushOptions { Delete = true }));
-
-        [Theory]
-        [InlineData(null, false, false)]
-        [InlineData("source:target", false, false)]
-        [InlineData("topic", true, false)]
-        [InlineData("topic", false, true)]
-        public void Push_RejectsInvalidDeletion(string? refSpec, bool pushTags, bool setUpstream) =>
-            AssertRejected<ArgumentException>(network => network.Push("origin", refSpec,
-                new PushOptions { Delete = true, PushTags = pushTags, SetUpstream = setUpstream }));
-
-        private static void AssertRejected<TException>(Action<NetworkOperations> execute) where TException : ArgumentException
-        {
-            using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor();
-            var network = recorder.CreateRepository(temp.Path).Network;
-
-            Assert.Throws<TException>(() => execute(network));
-            Assert.Empty(recorder.Requests);
         }
     }
 }
