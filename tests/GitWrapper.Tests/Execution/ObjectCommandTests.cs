@@ -47,6 +47,48 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task FileBatch_IndividualReadsOwnTheirBuffersEvenWhenTheExecutorReusesOne()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var shared = new byte[] { 1, 2 };
+            recorder.BinaryOutputs["cat-file"] = shared;
+            var repo = await GitRepository.InitAsync(temp.Path, repositoryOptions: new GitRepositoryOptions
+            {
+                CommandExecutor = recorder,
+                MaxBatchSizeBytes = 4
+            });
+            recorder.TakeRequests();
+            const string path = "dir/a\nb";
+            const string alias = "/dir\\a\nb";
+
+            var files = await repo.Objects.ReadFilesBatchAsync("HEAD", new[] { path, alias, path });
+
+            Assert.Equal(2, files.Count);
+            Assert.Equal(2, recorder.Requests.Count);
+            files[path]![0] = 99;
+            Assert.Equal(1, files[alias]![0]);
+            Assert.Equal(1, shared[0]);
+        }
+
+        [Fact]
+        public async Task FileBatch_IndividualReadsChargeEachDistinctKeyToTheBudget()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            recorder.BinaryOutputs["cat-file"] = new byte[] { 1, 2 };
+            var repo = await GitRepository.InitAsync(temp.Path, repositoryOptions: new GitRepositoryOptions
+            {
+                CommandExecutor = recorder,
+                MaxBatchSizeBytes = 3
+            });
+
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                repo.Objects.ReadFilesBatchAsync("HEAD", new[] { "dir/a\nb", "/dir\\a\nb" }));
+            Assert.Contains("MaxBatchSizeBytes", error.Message);
+        }
+
+        [Fact]
         public async Task MultiChunkFallback_UsesTheSameTreeForEveryPath()
         {
             using var temp = new Integration.TempDirectory();
