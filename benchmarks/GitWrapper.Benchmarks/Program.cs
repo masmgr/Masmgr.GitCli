@@ -23,14 +23,20 @@ namespace GitWrapper.Benchmarks
             // Framework Process.StandardInput inherits the console preamble even for raw pipes.
             Console.InputEncoding = new System.Text.UTF8Encoding(false);
 #endif
-            var files = args.Length > 0 ? int.Parse(args[0], CultureInfo.InvariantCulture) : 1000;
-            var history = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 1000;
             var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(path);
             try
             {
                 var repo = GitRepository.Init(path, new InitOptions { InitialBranchName = "main" },
                     new GitRepositoryOptions { CommandTracer = _ => Interlocked.Increment(ref _commands) });
+                if (args.Length > 0 && args[0] == "--memory")
+                {
+                    LargeFileBenchmark.Run(repo, path, args);
+                    return;
+                }
+
+                var files = args.Length > 0 ? int.Parse(args[0], CultureInfo.InvariantCulture) : 1000;
+                var history = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 1000;
                 await BatchFixture.ImportAsync(path, files, history).ConfigureAwait(false);
                 using var native = new Repository(path);
                 Console.WriteLine(FormattableString.Invariant($"files={files} commits={history} bits={IntPtr.Size * 8}"));

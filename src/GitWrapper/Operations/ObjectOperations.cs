@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
 using GitWrapper.Internal;
+using GitWrapper.Models;
 using GitWrapper.Options;
 using GitWrapper.Parsers;
 
@@ -39,15 +40,26 @@ namespace GitWrapper.Operations
             string filePath,
             CancellationToken cancellationToken = default)
         {
-            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
-            Guard.NotNullOrWhiteSpace(filePath, nameof(filePath), "File path cannot be empty.");
+            return await ReadBytesCoreAsync(revisionSpec, filePath, _context.CreateReadBudget(batch: false),
+                cancellationToken).ConfigureAwait(false);
+        }
 
-            var spec = BuildObjectSpec(revisionSpec, filePath);
+        private async Task<byte[]?> ReadBytesCoreAsync(string revisionSpec, string filePath,
+            BlobReadBudget budget, CancellationToken token)
+        {
+            var spec = ValidateFileSpec(revisionSpec, filePath);
+            if (_context.Executor is CliWrapGitCommandExecutor)
+            {
+                return await ReadSingleAsync(spec, (stream, ct) => BlobBatchReader.BufferAsync(stream, budget, ct),
+                    token).ConfigureAwait(false);
+            }
+
+            // Custom executors retain the binary request contract and own the original allocation.
             var args = new[] { "cat-file", "blob", spec };
             var result = await _context.RunBinaryAsync(
                 args,
                 throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                cancellationToken: token).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
@@ -59,7 +71,47 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
+            budget.Reserve(result.StandardOutput.LongLength);
             return result.StandardOutput;
+        }
+
+        private async Task<T?> ReadSingleAsync<T>(string spec, Func<Stream, CancellationToken, Task<T?>> read,
+            CancellationToken cancellationToken) where T : class
+        {
+            // A line break cannot be sent through the line-delimited batch protocol.
+            if (spec.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
+            {
+                var args = new[] { "rev-parse", "--verify", "--quiet", spec };
+                var resolved = await _context.RunAsync(args, throwOnNonZeroExitCode: false,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (resolved.ExitCode == 1 && string.IsNullOrEmpty(resolved.StandardError))
+                {
+                    return null;
+                }
+                if (!resolved.IsSuccess)
+                {
+                    throw GitRepositoryContext.CreateClassifiedException(resolved, args);
+                }
+                spec = new ObjectId(resolved.StandardOutput).Sha;
+            }
+
+            T? value = null;
+            await RunBatchAsync(spec + "\n", (output, token) =>
+                BlobBatchReader.ProcessPathsAsync(output, new[] { spec }, async (_, stream, ct) =>
+                {
+                    if (stream != null)
+                    {
+                        value = await read(stream, ct).ConfigureAwait(false);
+                    }
+                }, token), cancellationToken).ConfigureAwait(false);
+            return value;
+        }
+
+        private static string ValidateFileSpec(string revisionSpec, string filePath)
+        {
+            Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
+            Guard.NotNullOrWhiteSpace(filePath, nameof(filePath), "File path cannot be empty.");
+            return BuildObjectSpec(revisionSpec, filePath);
         }
 
         /// <summary>Synchronous wrapper for <see cref="ReadFileBytesAsync"/>.</summary>
@@ -117,15 +169,44 @@ namespace GitWrapper.Operations
             Encoding? encoding = null,
             CancellationToken cancellationToken = default)
         {
-            var bytes = await ReadFileBytesAsync(revisionSpec, filePath, cancellationToken).ConfigureAwait(false);
+            var budget = _context.CreateReadBudget(batch: false);
+            if (_context.Executor is CliWrapGitCommandExecutor)
+            {
+                var spec = ValidateFileSpec(revisionSpec, filePath);
+                return await ReadSingleAsync<string>(spec, async (stream, token) =>
+                {
+                    budget.Reserve(stream.Length);
+                    return await DecodeAsync(stream, encoding, token).ConfigureAwait(false);
+                }, cancellationToken).ConfigureAwait(false);
+            }
+
+            var bytes = await ReadBytesCoreAsync(revisionSpec, filePath, budget, cancellationToken).ConfigureAwait(false);
             if (bytes == null)
             {
                 return null;
             }
-
             using var stream = new MemoryStream(bytes, writable: false);
-            using var reader = new StreamReader(stream, encoding ?? DefaultUtf8, detectEncodingFromByteOrderMarks: true);
-            return reader.ReadToEnd();
+            return await DecodeAsync(stream, encoding, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task<string> DecodeAsync(Stream stream, Encoding? encoding, CancellationToken token)
+        {
+            const int decodeBufferSize = 32 * 1024;
+            using var reader = new StreamReader(stream, encoding ?? DefaultUtf8, detectEncodingFromByteOrderMarks: true,
+                bufferSize: decodeBufferSize, leaveOpen: true);
+#if NET10_0_OR_GREATER
+            return await reader.ReadToEndAsync(token).ConfigureAwait(false);
+#else
+            var text = new StringBuilder();
+            var chars = new char[decodeBufferSize];
+            int count;
+            while ((count = await reader.ReadAsync(chars, 0, chars.Length).ConfigureAwait(false)) != 0)
+            {
+                token.ThrowIfCancellationRequested();
+                text.Append(chars, 0, count);
+            }
+            return text.ToString();
+#endif
         }
 
         /// <summary>Synchronous wrapper for <see cref="ReadFileTextAsync"/>.</summary>
@@ -154,6 +235,7 @@ namespace GitWrapper.Operations
                 throw new ArgumentException("Batch revisions cannot contain line breaks.", nameof(revisionSpec));
             }
 
+            var budget = _context.CreateReadBudget(batch: true);
             var results = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
             var batch = new List<string>();
 
@@ -167,7 +249,7 @@ namespace GitWrapper.Operations
 
                 if (path.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
                 {
-                    results[path] = await ReadFileBytesAsync(revisionSpec, path, cancellationToken).ConfigureAwait(false);
+                    results[path] = await ReadBytesCoreAsync(revisionSpec, path, budget, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
@@ -183,7 +265,7 @@ namespace GitWrapper.Operations
             {
                 using var lease = await _context.LockAsync(false, cancellationToken).ConfigureAwait(false);
                 var locked = new ObjectOperations(lease.Context);
-                if (await locked.TryReadTreeAsync(revisionSpec, batch, results, cancellationToken).ConfigureAwait(false))
+                if (await locked.TryReadTreeAsync(revisionSpec, batch, results, budget, cancellationToken).ConfigureAwait(false))
                 {
                     return results;
                 }
@@ -200,14 +282,14 @@ namespace GitWrapper.Operations
             if (_context.Executor is CliWrapGitCommandExecutor)
             {
                 await RunBatchAsync(stdinBuilder.ToString(), (output, token) =>
-                    BlobBatchReader.ReadPathsAsync(output, batch, specs, results, token), cancellationToken).ConfigureAwait(false);
+                    BlobBatchReader.ReadPathsAsync(output, batch, specs, results, budget, token), cancellationToken).ConfigureAwait(false);
             }
             else
             {
                 // Custom executors already provide the entire response. Validate sizes before allocating.
                 var result = await _context.RunBinaryAsync(CatFileBatchArgs, stdinBuilder.ToString(),
                     cancellationToken: cancellationToken).ConfigureAwait(false);
-                CatFileBatchParser.ParseInto(result.StandardOutput, batch, results, specs);
+                CatFileBatchParser.ParseInto(result.StandardOutput, batch, results, specs, budget);
             }
             return results;
         }

@@ -17,6 +17,14 @@ namespace GitWrapper.Options
         /// </summary>
         public int MaxConcurrentReads { get; set; } = DefaultMaxConcurrentReads;
 
+        /// <summary>Maximum raw bytes per blob buffered by file, text, batch or blob enumeration APIs.
+        /// Null allows any size. Streaming copies and callbacks bypass this limit.</summary>
+        public long? MaxBlobSizeBytes { get; set; }
+
+        /// <summary>Maximum total payload bytes returned by a file or blob batch dictionary.
+        /// Null allows any total. Distinct file paths count separately even for identical blobs.</summary>
+        public long? MaxBatchSizeBytes { get; set; }
+
         /// <summary>
         /// Optional explicit path to the git executable. If null, git is resolved from PATH.
         /// </summary>

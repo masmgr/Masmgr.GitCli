@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
 
@@ -40,7 +41,7 @@ namespace GitWrapper.Operations
         }
 
         private async Task<bool> TryReadTreeAsync(string revision, List<string> paths,
-            Dictionary<string, byte[]?> results, CancellationToken token)
+            Dictionary<string, byte[]?> results, BlobReadBudget budget, CancellationToken token)
         {
             var queries = BuildTreeQueries(revision, paths);
             if (queries == null)
@@ -83,14 +84,19 @@ namespace GitWrapper.Operations
                 }
             }
 
-            var blobs = await ReadBlobsBatchAsync(ids, token).ConfigureAwait(false);
+            var blobs = await ReadBlobsCoreAsync(ids, budget, token).ConfigureAwait(false);
             var assigned = new HashSet<ObjectId>();
             for (int i = 0; i < paths.Count; i++)
             {
                 var id = ids[i];
                 var bytes = blobs[id];
                 // Callers can modify each returned array independently.
-                results[paths[i]] = bytes == null || assigned.Add(id) ? bytes : (byte[])bytes.Clone();
+                if (bytes != null && !assigned.Add(id))
+                {
+                    budget.Reserve(bytes.LongLength);
+                    bytes = (byte[])bytes.Clone();
+                }
+                results[paths[i]] = bytes;
             }
             return true;
         }

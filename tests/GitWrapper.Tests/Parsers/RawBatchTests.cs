@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Models;
 using GitWrapper.Parsers;
@@ -42,10 +43,71 @@ namespace GitWrapper.Tests.Parsers
             bytes.Position = 0;
             var results = new Dictionary<string, byte[]?>();
             Assert.True(await BlobBatchReader.ReadPathsAsync(bytes, new[] { "a", "b", "c" },
-                new[] { "HEAD:a", missing, "HEAD:c" }, results, default));
+                new[] { "HEAD:a", missing, "HEAD:c" }, results, new Internal.BlobReadBudget(null, null), default));
             Assert.Equal(data, results["a"]);
             Assert.Null(results["b"]);
             Assert.Empty(results["c"]!);
+        }
+
+        [Fact]
+        public async Task FragmentedPayload_PreservesBomAndBoundsAsyncReadRequests()
+        {
+            var data = new string('x', 150000) + "終";
+            var encoding = Encoding.UTF32;
+            var payload = encoding.GetBytes(data);
+            var bom = encoding.GetPreamble();
+            var header = Encoding.ASCII.GetBytes(new string('a', 40) + $" blob {payload.Length + bom.Length}\n");
+            using var input = new FragmentedInput(header.Length + 1);
+            input.Write(header, 0, header.Length);
+            input.Write(bom, 0, bom.Length);
+            input.Write(payload, 0, payload.Length);
+            input.WriteByte((byte)'\n');
+            input.Position = 0;
+            Assert.True(await BlobBatchReader.ProcessPathsAsync(input, new[] { "HEAD:file" }, async (_, stream, token) =>
+            {
+                using var reader = new StreamReader(stream!, Encoding.UTF8, true, 8192, true);
+#if NET10_0_OR_GREATER
+                Assert.Equal(data, await reader.ReadToEndAsync(token));
+#else
+                Assert.Equal(data, await reader.ReadToEndAsync());
+#endif
+            }, default));
+            input.Position = 0;
+            var results = new Dictionary<string, byte[]?>();
+            Assert.True(await BlobBatchReader.ReadPathsAsync(input, new[] { "file" }, new[] { "HEAD:file" },
+                results, new Internal.BlobReadBudget(null, null), default));
+            Assert.Equal(payload.Length + bom.Length, results["file"]!.Length);
+            Assert.InRange(input.LargestRequest, 1, 64 * 1024);
+        }
+
+        private sealed class FragmentedInput(int firstRead) : MemoryStream
+        {
+            internal int LargestRequest { get; private set; }
+
+            private int Limit(int count)
+            {
+                LargestRequest = Math.Max(LargestRequest, count);
+                return Math.Min(count, Position == 0 ? firstRead : 8192);
+            }
+
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+                base.ReadAsync(buffer, offset, Limit(count), cancellationToken);
+
+#if NET10_0_OR_GREATER
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+                base.ReadAsync(buffer.Slice(0, Limit(buffer.Length)), cancellationToken);
+#endif
+        }
+
+        [Fact]
+        public async Task PathBatch_RejectsOversizedHeaderBeforeReadingPayload()
+        {
+            var header = new string('c', 40) + " blob 1000000000\n";
+            using var input = new MemoryStream(Encoding.ASCII.GetBytes(header));
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ReadPathsAsync(input,
+                new[] { "a" }, new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
+                new Internal.BlobReadBudget(1024, null), default));
+            Assert.Contains("MaxBlobSizeBytes", error.Message);
         }
 
         [Fact]

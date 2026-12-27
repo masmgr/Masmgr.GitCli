@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Models;
@@ -12,6 +13,73 @@ namespace GitWrapper.Tests.Integration
 {
     public class BlobTests
     {
+        [Fact]
+        public async Task BufferedReads_EnforceByteLimitsAndReleaseLocksAfterFailure()
+        {
+            using var temp = new TempDirectory();
+            var source = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var data = new string('x', 256 * 1024) + "日本語";
+            File.WriteAllText(Path.Combine(temp.Path, "large"), data, Encoding.Unicode);
+            File.WriteAllBytes(Path.Combine(temp.Path, "empty"), Array.Empty<byte>());
+            File.WriteAllBytes(Path.Combine(temp.Path, "one"), new byte[] { 1 });
+            await source.StageAllAsync();
+            await source.CommitAsync("fixture", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+            var raw = File.ReadAllBytes(Path.Combine(temp.Path, "large"));
+            var id = new ObjectId(source.ExecuteRaw(new[] { "rev-parse", "HEAD:large" }).StandardOutput);
+            var small = new ObjectId(source.ExecuteRaw(new[] { "rev-parse", "HEAD:one" }).StandardOutput);
+            var limited = new GitRepository(temp.Path, new GitRepositoryOptions
+            {
+                MaxBlobSizeBytes = raw.Length - 1,
+                MaxConcurrentReads = 1,
+                DefaultTimeout = TimeSpan.FromSeconds(15)
+            }).Objects;
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            var ct = stop.Token;
+            await Assert.ThrowsAsync<InvalidDataException>(() => limited.ReadFileBytesAsync("HEAD", "large", ct));
+            await Assert.ThrowsAsync<InvalidDataException>(() => limited.ReadFileTextAsync("HEAD", "large", cancellationToken: ct));
+            await Assert.ThrowsAsync<InvalidDataException>(() => limited.ReadBlobsBatchAsync(new[] { id }, ct));
+            await Assert.ThrowsAsync<InvalidDataException>(async () =>
+            {
+                await foreach (var _ in limited.StreamBlobsAsync(new[] { id }, ct)) { }
+            });
+            Assert.True(await limited.CopyFileToStreamAsync("HEAD", "large", Stream.Null, ct));
+            await limited.ProcessBlobsAsync(new[] { id }, (_, stream, token) =>
+                stream!.CopyToAsync(Stream.Null, 8192, token), ct);
+
+            var exact = new GitRepository(temp.Path, new GitRepositoryOptions
+            {
+                MaxBlobSizeBytes = raw.Length,
+                MaxBatchSizeBytes = raw.Length
+            }).Objects;
+            Assert.Equal(raw, await exact.ReadFileBytesAsync("HEAD", "large", ct));
+            Assert.Equal(data, await exact.ReadFileTextAsync("HEAD", "large", cancellationToken: ct));
+            Assert.Equal(raw, (await exact.ReadBlobsBatchAsync(new[] { id, id }, ct))[id]);
+            var files = await exact.ReadFilesBatchAsync("HEAD", new[] { "large", "empty", "large", "missing" }, ct);
+            Assert.Null(files["missing"]);
+            Assert.Empty(files["empty"]!);
+            Assert.Equal(raw, files["large"]);
+            await Assert.ThrowsAsync<InvalidDataException>(() => exact.ReadBlobsBatchAsync(new[] { id, small }, ct));
+            await Assert.ThrowsAsync<InvalidDataException>(() => exact.ReadFilesBatchAsync("HEAD", new[] { "large", "one" }, ct));
+        }
+
+        [Fact]
+        public async Task ZeroLimits_AllowEmptyFilesAndRejectNegativeOptions()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            File.WriteAllBytes(Path.Combine(temp.Path, "empty"), Array.Empty<byte>());
+            await repo.StageAllAsync();
+            await repo.CommitAsync("empty", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+            var options = new GitRepositoryOptions { MaxBlobSizeBytes = 0, MaxBatchSizeBytes = 0 };
+            var limited = new GitRepository(temp.Path, options);
+            Assert.Equal(string.Empty, limited.Objects.ReadFileText("HEAD", "empty"));
+            Assert.Empty(limited.Objects.ReadFilesBatch("HEAD", new[] { "empty" })["empty"]!);
+            Assert.Throws<ArgumentOutOfRangeException>(() => new GitRepository(temp.Path,
+                new GitRepositoryOptions { MaxBlobSizeBytes = -1 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new GitRepository(temp.Path,
+                new GitRepositoryOptions { MaxBatchSizeBytes = -1 }));
+        }
+
         [Theory]
         [InlineData(300, 2)]
         [InlineData(2000, 4)]
@@ -38,6 +106,9 @@ namespace GitWrapper.Tests.Integration
                 Assert.Equal(path.TrimStart('/').Substring(3), System.Text.Encoding.ASCII.GetString(results[path]!));
             }
             Assert.NotSame(results[paths[0]], results["/" + paths[0]]);
+
+            var limited = new GitRepository(temp.Path, new GitRepositoryOptions { MaxBatchSizeBytes = count * 8L });
+            await Assert.ThrowsAsync<InvalidDataException>(() => limited.Objects.ReadFilesBatchAsync("HEAD", paths, deadline.Token));
 
             paths.Add("missing");
             var mixed = await repo.Objects.ReadFilesBatchAsync("HEAD", paths, deadline.Token);

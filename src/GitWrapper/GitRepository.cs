@@ -99,7 +99,9 @@ namespace GitWrapper
         }
 
         private static GitRepositoryContext CreateContext(string root, GitRepositoryOptions? options) =>
-            new GitRepositoryContext(root, CreateExecutor(options), options?.DefaultCredentials, options?.MaxConcurrentReads ?? GitRepositoryOptions.DefaultMaxConcurrentReads);
+            new GitRepositoryContext(root, CreateExecutor(options), options?.DefaultCredentials,
+                options?.MaxConcurrentReads ?? GitRepositoryOptions.DefaultMaxConcurrentReads,
+                options?.MaxBlobSizeBytes, options?.MaxBatchSizeBytes);
 
         internal GitRepository(GitRepositoryContext context)
         {

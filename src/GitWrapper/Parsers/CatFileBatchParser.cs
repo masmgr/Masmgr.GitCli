@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using GitWrapper.Internal;
 
 namespace GitWrapper.Parsers
 {
@@ -30,7 +31,7 @@ namespace GitWrapper.Parsers
         }
 
         internal static void ParseInto(byte[] rawOutput, IReadOnlyList<string> requestedKeys,
-            Dictionary<string, byte[]?> results, IReadOnlyList<string>? expectedSpecs)
+            Dictionary<string, byte[]?> results, IReadOnlyList<string>? expectedSpecs, BlobReadBudget? budget = null)
         {
             bool strict = expectedSpecs != null;
             var offset = 0;
@@ -53,6 +54,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
+                budget?.Reserve(size);
                 if (!TryReadPayload(rawOutput, ref offset, size, out var payload))
                 {
                     if (strict)

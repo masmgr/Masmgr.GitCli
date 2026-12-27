@@ -81,6 +81,42 @@ leaves all change types visible. For raw Git syntax such as lowercase exclusions
 use `new DiffOptions { DiffFilter = "d" }`. Combining a raw filter with nonzero flags
 throws `ArgumentException`.
 
+## Large files and memory limits
+
+For a single large file, pass an open file stream to `CopyFileToStreamAsync`.
+For many large blobs, use `ProcessBlobsAsync` as shown below. Both keep payload
+memory bounded when the destination also streams. `StreamBlobsAsync` buffers
+one entire blob per item. Keeping the returned arrays increases memory use.
+
+The default executor reads Git's declared blob size before allocating a result
+array. Async reads into that array request at most 64 KiB at a time. Text reads
+decode the stream directly and still allocate the full result string. To process
+text incrementally, use a BOM-aware `StreamReader` inside a blob callback.
+
+```csharp
+var options = new GitRepositoryOptions
+{
+    MaxBlobSizeBytes = 32L * 1024 * 1024,
+    MaxBatchSizeBytes = 128L * 1024 * 1024
+};
+var repo = new GitRepository(path, options);
+```
+
+Both limits default to `null` (unlimited). Zero permits empty payloads.
+Negative limits throw `ArgumentOutOfRangeException` during repository creation.
+Exceeding a limit throws `InvalidDataException` during the read.
+
+- `MaxBlobSizeBytes` applies to `ReadFileBytes`, `ReadFileText`, `StreamBlobs`
+  and both batch dictionaries, including their async versions.
+- `MaxBatchSizeBytes` counts the combined payloads in one `ReadFilesBatch` or
+  `ReadBlobsBatch` call. Duplicate keys count once. Different paths with the
+  same content have independent arrays and count separately.
+- Limits measure raw Git payload bytes before decoding. Strings, dictionary
+  entries, process memory and simultaneous calls can consume additional memory.
+  A custom executor may already have buffered the Git response before validation.
+- Streaming copies and `ProcessBlobs` callbacks bypass these limits. The caller
+  controls the amount of data retained in memory.
+
 ## Raw diffs and blob IDs
 
 For regular files, use a raw diff and a single batch process to read changed content.
@@ -150,3 +186,23 @@ Where Windows job accounting is available, CPU time and I/O byte deltas include
 child processes. I/O includes pipes and cached operations, so use disk tracing
 for physical disk traffic. Job peak committed memory is cumulative across the
 run. It cannot isolate an individual scenario's peak.
+
+### Large-file benchmark
+
+Run each scenario in a fresh process. The arguments after `--memory` select the
+read API, MiB per file and optional number of distinct files. The single-file
+modes are `bytes`, `text` and `copy`. The multi-file modes are `paths`, `ids`,
+`enum` and `callback`.
+
+```powershell
+dotnet run -c Release -f net10.0 --project benchmarks/GitWrapper.Benchmarks -- --memory bytes 128
+dotnet run -c Release -f net48 --project benchmarks/GitWrapper.Benchmarks -- --memory paths 32 4
+```
+
+Each invocation creates a temporary repository of compressible ASCII files
+using a fixed-size buffer. It checks the returned length and times one read.
+Repeat at least three times and compare medians on the same machine.
+`baseline_MiB` is the app working set just before the read. `peak_WS_MiB` is
+the lifetime peak working set of the app, including startup and fixture setup.
+The separate Windows job metrics can include Git child processes. The streaming
+modes discard the output, so these times exclude destination disk writes.

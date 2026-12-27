@@ -16,6 +16,12 @@ namespace GitWrapper.Operations
     internal sealed class GitRepositoryContext
     {
         private readonly RepositoryGate? _gate;
+        private readonly long? _maxBlobSizeBytes;
+        private readonly long? _maxBatchSizeBytes;
+
+        internal BlobReadBudget CreateReadBudget(bool batch) =>
+            new BlobReadBudget(_maxBlobSizeBytes, batch ? _maxBatchSizeBytes : null);
+
         public string WorkingDirectory { get; }
 
         public IGitCommandExecutor Executor { get; }
@@ -26,11 +32,15 @@ namespace GitWrapper.Operations
             string workingDirectory,
             IGitCommandExecutor executor,
             GitCredentials? defaultCredentials,
-            int maxConcurrentReads = GitRepositoryOptions.DefaultMaxConcurrentReads)
+            int maxConcurrentReads = GitRepositoryOptions.DefaultMaxConcurrentReads,
+            long? maxBlobSizeBytes = null,
+            long? maxBatchSizeBytes = null)
         {
             WorkingDirectory = Guard.NotNull(workingDirectory, nameof(workingDirectory));
             Executor = Guard.NotNull(executor, nameof(executor));
             DefaultCredentials = defaultCredentials;
+            _maxBlobSizeBytes = maxBlobSizeBytes < 0 ? throw new ArgumentOutOfRangeException(nameof(maxBlobSizeBytes)) : maxBlobSizeBytes;
+            _maxBatchSizeBytes = maxBatchSizeBytes < 0 ? throw new ArgumentOutOfRangeException(nameof(maxBatchSizeBytes)) : maxBatchSizeBytes;
             _gate = new RepositoryGate(workingDirectory, maxConcurrentReads);
         }
 
@@ -41,6 +51,8 @@ namespace GitWrapper.Operations
             WorkingDirectory = parent.WorkingDirectory;
             Executor = parent.Executor;
             DefaultCredentials = parent.DefaultCredentials;
+            _maxBlobSizeBytes = parent._maxBlobSizeBytes;
+            _maxBatchSizeBytes = parent._maxBatchSizeBytes;
         }
 
         internal sealed class Lease : IDisposable

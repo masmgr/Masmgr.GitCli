@@ -5,15 +5,19 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using GitWrapper.Internal;
 using GitWrapper.Models;
 
 namespace GitWrapper.Parsers
 {
     internal static class BlobBatchReader
     {
+        // Avoid submitting a multi-megabyte read to the process pipe for every short read.
+        private const int MaxReadSize = 64 * 1024;
         private const int InputBufferSize = 32 * 1024;
         private const int ScratchBufferSize = 8 * 1024;
         private const int MaxHeaderBytes = 96;
+        private const int MaxBomBytes = 4;
 
         internal static async Task<bool> ReadAsync(Stream output, List<ObjectId> ids,
             Func<ObjectId, Stream?, CancellationToken, Task> process, CancellationToken token)
@@ -69,8 +73,40 @@ namespace GitWrapper.Parsers
             stream.ReadAsync(buffer, offset, count, token);
 #endif
 
-        internal static async Task<bool> ReadPathsAsync(Stream output, IReadOnlyList<string> paths,
-            IReadOnlyList<string> specs, Dictionary<string, byte[]?> results, CancellationToken token)
+        internal static async Task<byte[]?> BufferAsync(Stream? stream, BlobReadBudget budget, CancellationToken token)
+        {
+            if (stream == null)
+            {
+                return null;
+            }
+            budget.Reserve(stream.Length);
+            if (stream.Length > int.MaxValue)
+            {
+                throw new InvalidDataException("Blob exceeds array size. Use ProcessBlobsAsync to stream its content.");
+            }
+            var bytes = new byte[(int)stream.Length];
+            int offset = 0;
+            while (offset < bytes.Length)
+            {
+                int read = await ReadBytesAsync(stream, bytes, offset, bytes.Length - offset, token).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    throw new InvalidDataException("Truncated blob payload.");
+                }
+                offset += read;
+            }
+            return bytes;
+        }
+
+        internal static Task<bool> ReadPathsAsync(Stream output, IReadOnlyList<string> paths,
+            IReadOnlyList<string> specs, Dictionary<string, byte[]?> results, BlobReadBudget budget, CancellationToken token) =>
+            ProcessPathsAsync(output, specs, async (index, stream, ct) =>
+            {
+                results[paths[index]] = await BufferAsync(stream, budget, ct).ConfigureAwait(false);
+            }, token);
+
+        internal static async Task<bool> ProcessPathsAsync(Stream output, IReadOnlyList<string> specs,
+            Func<int, Stream?, CancellationToken, Task> consume, CancellationToken token)
         {
             // A missing or ambiguous response echoes the entire UTF-8 request.
             int limit = MaxHeaderBytes;
@@ -80,7 +116,7 @@ namespace GitWrapper.Parsers
             }
             var input = new BatchInput(output, Math.Max(InputBufferSize, limit));
             var separator = new byte[1];
-            for (int i = 0; i < paths.Count; i++)
+            for (int i = 0; i < specs.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var header = await input.ReadHeaderAsync(limit, token).ConfigureAwait(false);
@@ -90,26 +126,20 @@ namespace GitWrapper.Parsers
                 }
                 if (!CatFileBatchParser.TryParseHeader(header, specs[i], out int size))
                 {
-                    results[paths[i]] = null;
+                    await consume(i, null, token).ConfigureAwait(false);
                     continue;
                 }
 
-                var payload = new byte[size];
-                int offset = 0;
-                while (offset < size)
+                using var blob = new BlobStream(input, size);
+                await consume(i, blob, token).ConfigureAwait(false);
+                if (blob.Position != size)
                 {
-                    int read = await input.ReadAsync(payload, offset, size - offset, token).ConfigureAwait(false);
-                    if (read == 0)
-                    {
-                        throw new InvalidDataException("Truncated blob payload.");
-                    }
-                    offset += read;
+                    throw new InvalidDataException("Incomplete blob read.");
                 }
                 if (await input.ReadAsync(separator, 0, 1, token).ConfigureAwait(false) != 1 || separator[0] != '\n')
                 {
                     throw new InvalidDataException("Missing blob terminator.");
                 }
-                results[paths[i]] = payload;
             }
             if (await input.ReadAsync(separator, 0, 1, token).ConfigureAwait(false) != 0)
             {
@@ -124,6 +154,34 @@ namespace GitWrapper.Parsers
             private readonly byte[] _buffer = new byte[capacity];
             private int _start;
             private int _end;
+
+            internal int Available => _end - _start;
+
+            internal async Task EnsurePrefixAsync(int count, CancellationToken token)
+            {
+                while (Available < count)
+                {
+                    if (!await RefillAsync(token).ConfigureAwait(false))
+                    {
+                        throw new InvalidDataException("Truncated blob payload.");
+                    }
+                }
+            }
+
+            private async ValueTask<bool> RefillAsync(CancellationToken token)
+            {
+                int available = Available;
+                if (available > 0)
+                {
+                    Buffer.BlockCopy(_buffer, _start, _buffer, 0, available);
+                }
+                _start = 0;
+                _end = available;
+                int read = await ReadBytesAsync(source, _buffer, available,
+                    Math.Min(MaxReadSize, _buffer.Length - available), token).ConfigureAwait(false);
+                _end += read;
+                return read != 0;
+            }
 
             internal async ValueTask<string?> ReadHeaderAsync(int limit, CancellationToken token)
             {
@@ -144,18 +202,10 @@ namespace GitWrapper.Parsers
                     }
 
                     scanned = available;
-                    if (available > 0)
-                    {
-                        Buffer.BlockCopy(_buffer, _start, _buffer, 0, available);
-                    }
-                    _start = 0;
-                    _end = available;
-                    int read = await ReadBytesAsync(source, _buffer, available, _buffer.Length - available, token).ConfigureAwait(false);
-                    if (read == 0)
+                    if (!await RefillAsync(token).ConfigureAwait(false))
                     {
                         return null;
                     }
-                    _end += read;
                 }
             }
 
@@ -179,9 +229,9 @@ namespace GitWrapper.Parsers
                     return new ValueTask<int>(Read(buffer, offset, count));
                 }
 #if NET10_0_OR_GREATER
-                return source.ReadAsync(buffer.AsMemory(offset, count), token);
+                return source.ReadAsync(buffer.AsMemory(offset, Math.Min(count, MaxReadSize)), token);
 #else
-                return new ValueTask<int>(source.ReadAsync(buffer, offset, count, token));
+                return new ValueTask<int>(source.ReadAsync(buffer, offset, Math.Min(count, MaxReadSize), token));
 #endif
             }
 
@@ -191,7 +241,7 @@ namespace GitWrapper.Parsers
                 token.ThrowIfCancellationRequested();
                 if (_start == _end)
                 {
-                    return source.ReadAsync(buffer, token);
+                    return source.ReadAsync(buffer.Slice(0, Math.Min(buffer.Length, MaxReadSize)), token);
                 }
                 int copied = Math.Min(buffer.Length, _end - _start);
                 _buffer.AsMemory(_start, copied).CopyTo(buffer);
@@ -241,6 +291,11 @@ namespace GitWrapper.Parsers
                 {
                     return 0;
                 }
+                // Keep the initial BOM together even when the pipe splits it across reads.
+                if (Position == 0 && input.Available < MaxBomBytes)
+                {
+                    await input.EnsurePrefixAsync((int)Math.Min(_remaining, Math.Min(MaxBomBytes, buffer.Length)), cancellationToken).ConfigureAwait(false);
+                }
                 return Advance(await input.ReadAsync(buffer.Slice(0, (int)Math.Min(buffer.Length, _remaining)), cancellationToken).ConfigureAwait(false));
             }
 #endif
@@ -261,6 +316,10 @@ namespace GitWrapper.Parsers
                 if (_remaining == 0 || count == 0)
                 {
                     return 0;
+                }
+                if (Position == 0 && input.Available < MaxBomBytes)
+                {
+                    await input.EnsurePrefixAsync((int)Math.Min(_remaining, Math.Min(MaxBomBytes, count)), cancellationToken).ConfigureAwait(false);
                 }
                 return Advance(await input.ReadAsync(buffer, offset, (int)Math.Min(count, _remaining), cancellationToken).ConfigureAwait(false));
             }

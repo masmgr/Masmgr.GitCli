@@ -19,10 +19,16 @@ namespace GitWrapper.Operations
         public async Task<IReadOnlyDictionary<ObjectId, byte[]?>> ReadBlobsBatchAsync(
             IEnumerable<ObjectId> objectIds, CancellationToken cancellationToken = default)
         {
+            return await ReadBlobsCoreAsync(objectIds, _context.CreateReadBudget(batch: true), cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<IReadOnlyDictionary<ObjectId, byte[]?>> ReadBlobsCoreAsync(
+            IEnumerable<ObjectId> objectIds, BlobReadBudget budget, CancellationToken cancellationToken)
+        {
             var results = new Dictionary<ObjectId, byte[]?>();
             await ProcessBlobsAsync(objectIds, async (id, stream, token) =>
             {
-                results.Add(id, await BufferAsync(stream, token).ConfigureAwait(false));
+                results.Add(id, await BlobBatchReader.BufferAsync(stream, budget, token).ConfigureAwait(false));
             }, cancellationToken).ConfigureAwait(false);
             return results;
         }
@@ -30,21 +36,6 @@ namespace GitWrapper.Operations
         /// <summary>Synchronous wrapper for <see cref="ReadBlobsBatchAsync"/>.</summary>
         public IReadOnlyDictionary<ObjectId, byte[]?> ReadBlobsBatch(IEnumerable<ObjectId> objectIds) =>
             SyncRunner.Run(() => ReadBlobsBatchAsync(objectIds));
-
-        private static async Task<byte[]?> BufferAsync(Stream? stream, CancellationToken token)
-        {
-            if (stream == null)
-            {
-                return null;
-            }
-            var bytes = new byte[checked((int)stream.Length)];
-            int offset = 0;
-            while (offset < bytes.Length)
-            {
-                offset += await BlobBatchReader.ReadBytesAsync(stream, bytes, offset, bytes.Length - offset, token).ConfigureAwait(false);
-            }
-            return bytes;
-        }
 
         /// <summary>Processes distinct IDs in input order. Streams expire when the callback returns.
         /// Missing blobs have a null stream. Command timeout includes callback time.</summary>
@@ -148,7 +139,7 @@ namespace GitWrapper.Operations
             // requests the next item or disposes the enumerator.
             var producer = ProcessBlobsAsync(objectIds, async (id, stream, token) =>
             {
-                var bytes = await BufferAsync(stream, token).ConfigureAwait(false);
+                var bytes = await BlobBatchReader.BufferAsync(stream, _context.CreateReadBudget(batch: false), token).ConfigureAwait(false);
                 var gate = resume;
                 using var registration = token.Register(() => gate.TrySetCanceled());
                 next.SetResult(new KeyValuePair<ObjectId, byte[]?>(id, bytes));
