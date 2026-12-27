@@ -46,19 +46,10 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task BufferedReads_EnforceByteLimitsAndReleaseLocksAfterFailure()
+        public async Task OversizedBlob_FailedBufferedReadsReleaseTheSingleReadSlotForStreaming()
         {
             using var temp = new TempDirectory();
-            var source = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            var data = new string('x', 256 * 1024) + "日本語";
-            File.WriteAllText(Path.Combine(temp.Path, "large"), data, Encoding.Unicode);
-            File.WriteAllBytes(Path.Combine(temp.Path, "empty"), Array.Empty<byte>());
-            File.WriteAllBytes(Path.Combine(temp.Path, "one"), new byte[] { 1 });
-            await source.StageAllAsync();
-            await source.CommitAsync("fixture", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
-            var raw = File.ReadAllBytes(Path.Combine(temp.Path, "large"));
-            var id = new ObjectId(source.ExecuteRaw(new[] { "rev-parse", "HEAD:large" }).StandardOutput);
-            var small = new ObjectId(source.ExecuteRaw(new[] { "rev-parse", "HEAD:one" }).StandardOutput);
+            var (raw, _, id) = await CreateBlobLimitFixtureAsync(temp.Path);
             var limited = new GitRepository(temp.Path, new GitRepositoryOptions
             {
                 MaxBlobSizeBytes = raw.Length - 1,
@@ -67,6 +58,7 @@ namespace GitWrapper.Tests.Integration
             }).Objects;
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(45));
             var ct = stop.Token;
+
             await Assert.ThrowsAsync<InvalidDataException>(() => limited.ReadFileBytesAsync("HEAD", "large", ct));
             await Assert.ThrowsAsync<InvalidDataException>(() => limited.ReadFileTextAsync("HEAD", "large", cancellationToken: ct));
             await Assert.ThrowsAsync<InvalidDataException>(() => limited.ReadBlobsBatchAsync(new[] { id }, ct));
@@ -74,24 +66,67 @@ namespace GitWrapper.Tests.Integration
             {
                 await foreach (var _ in limited.StreamBlobsAsync(new[] { id }, ct)) { }
             });
+
             Assert.True(await limited.CopyFileToStreamAsync("HEAD", "large", Stream.Null, ct));
             await limited.ProcessBlobsAsync(new[] { id }, (_, stream, token) =>
                 stream!.CopyToAsync(Stream.Null, 8192, token), ct);
+        }
 
-            var exact = new GitRepository(temp.Path, new GitRepositoryOptions
-            {
-                MaxBlobSizeBytes = raw.Length,
-                MaxBatchSizeBytes = raw.Length
-            }).Objects;
-            Assert.Equal(raw, await exact.ReadFileBytesAsync("HEAD", "large", ct));
-            Assert.Equal(data, await exact.ReadFileTextAsync("HEAD", "large", cancellationToken: ct));
-            Assert.Equal(raw, (await exact.ReadBlobsBatchAsync(new[] { id, id }, ct))[id]);
-            var files = await exact.ReadFilesBatchAsync("HEAD", new[] { "large", "empty", "large", "missing" }, ct);
+        [Fact]
+        public async Task DirectReads_AcceptExactByteLimitBeforeDecodingUnicode()
+        {
+            using var temp = new TempDirectory();
+            var (raw, text, _) = await CreateBlobLimitFixtureAsync(temp.Path);
+            var exact = OpenAtByteLimit(temp.Path, raw.Length).Objects;
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+
+            Assert.Equal(raw, await exact.ReadFileBytesAsync("HEAD", "large", stop.Token));
+            Assert.Equal(text, await exact.ReadFileTextAsync("HEAD", "large", cancellationToken: stop.Token));
+        }
+
+        [Fact]
+        public async Task BatchReads_DuplicatesEmptyAndMissingFilesFitWithinExactBudget()
+        {
+            using var temp = new TempDirectory();
+            var (raw, _, id) = await CreateBlobLimitFixtureAsync(temp.Path);
+            var exact = OpenAtByteLimit(temp.Path, raw.Length).Objects;
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+
+            Assert.Equal(raw, (await exact.ReadBlobsBatchAsync(new[] { id, id }, stop.Token))[id]);
+            var files = await exact.ReadFilesBatchAsync("HEAD", new[] { "large", "empty", "large", "missing" }, stop.Token);
             Assert.Null(files["missing"]);
             Assert.Empty(files["empty"]!);
             Assert.Equal(raw, files["large"]);
-            await Assert.ThrowsAsync<InvalidDataException>(() => exact.ReadBlobsBatchAsync(new[] { id, small }, ct));
-            await Assert.ThrowsAsync<InvalidDataException>(() => exact.ReadFilesBatchAsync("HEAD", new[] { "large", "one" }, ct));
+        }
+
+        [Fact]
+        public async Task BatchReads_RejectCombinedSizeOneByteOverBudget()
+        {
+            using var temp = new TempDirectory();
+            var (raw, _, id) = await CreateBlobLimitFixtureAsync(temp.Path);
+            var repo = OpenAtByteLimit(temp.Path, raw.Length);
+            var small = new ObjectId((await repo.ExecuteRawAsync(new[] { "rev-parse", "HEAD:one" })).StandardOutput);
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Objects.ReadBlobsBatchAsync(new[] { id, small }, stop.Token));
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Objects.ReadFilesBatchAsync("HEAD", new[] { "large", "one" }, stop.Token));
+        }
+
+        private static GitRepository OpenAtByteLimit(string path, int bytes) =>
+            new GitRepository(path, new GitRepositoryOptions { MaxBlobSizeBytes = bytes, MaxBatchSizeBytes = bytes });
+
+        private static async Task<(byte[] Raw, string Text, ObjectId Id)> CreateBlobLimitFixtureAsync(string path)
+        {
+            var source = await TempDirectory.CreateInitializedRepoAsync(path);
+            var text = new string('x', 256 * 1024) + "日本語";
+            File.WriteAllText(Path.Combine(path, "large"), text, Encoding.Unicode);
+            File.WriteAllBytes(Path.Combine(path, "empty"), Array.Empty<byte>());
+            File.WriteAllBytes(Path.Combine(path, "one"), new byte[] { 1 });
+            await source.StageAllAsync();
+            await source.CommitAsync("fixture", TempDirectory.DefaultSignature, TempDirectory.DefaultSignature);
+            var raw = File.ReadAllBytes(Path.Combine(path, "large"));
+            var id = new ObjectId((await source.ExecuteRawAsync(new[] { "rev-parse", "HEAD:large" })).StandardOutput);
+            return (raw, text, id);
         }
 
         [Fact]
