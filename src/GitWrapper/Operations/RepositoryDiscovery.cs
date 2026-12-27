@@ -24,12 +24,10 @@ namespace GitWrapper.Operations
                 throw new DirectoryNotFoundException($"Repository directory does not exist: '{fullPath}'.");
             }
 
-            if (!SyncRunner.Run(() => IsValidAsync(fullPath, options)))
-            {
-                throw new RepositoryNotFoundException($"No Git repository at '{fullPath}'. Use OpenFrom to search parent directories.");
-            }
+            var gitDir = SyncRunner.Run(() => FindExactGitDirectoryAsync(fullPath, options, default))
+                ?? throw new RepositoryNotFoundException($"No Git repository at '{fullPath}'. Use OpenFrom to search parent directories.");
 
-            return RepositoryFactory.CreateContext(RepositoryPaths.WorkingRoot(fullPath), options);
+            return RepositoryFactory.CreateContext(RepositoryPaths.WorkingRoot(fullPath, gitDir), options, gitDir);
         }
 
         internal static async Task<string?> DiscoverAsync(
@@ -62,7 +60,7 @@ namespace GitWrapper.Operations
             string fullPath, GitRepositoryOptions? repositoryOptions, CancellationToken cancellationToken)
         {
             var context = RepositoryFactory.CreateContext(RepositoryPaths.WorkingRoot(fullPath), repositoryOptions);
-            var result = await context.ExecuteAsync(
+            var result = await context.ExecuteSetupAsync(
                 RepositoryCommand.Create(RevParseGitDirArgs, fullPath, throwOnNonZeroExitCode: false),
                 RepositoryAccess.Read,
                 cancellationToken).ConfigureAwait(false);
@@ -105,7 +103,7 @@ namespace GitWrapper.Operations
             }
 
             var root = RepositoryPaths.WorkingRoot(directory, gitDir);
-            return RepositoryFactory.CreateContext(root, repositoryOptions);
+            return RepositoryFactory.CreateContext(root, repositoryOptions, gitDir);
         }
 
         internal static async Task<bool> IsValidAsync(
@@ -118,16 +116,22 @@ namespace GitWrapper.Operations
                 return false;
             }
 
-            var fullPath = Path.GetFullPath(path);
+            return await FindExactGitDirectoryAsync(Path.GetFullPath(path), repositoryOptions, cancellationToken)
+                .ConfigureAwait(false) != null;
+        }
+
+        private static async Task<string?> FindExactGitDirectoryAsync(
+            string fullPath, GitRepositoryOptions? repositoryOptions, CancellationToken cancellationToken)
+        {
             var marker = Path.Combine(fullPath, ".git");
             if (!Directory.Exists(marker) && !File.Exists(marker) && !File.Exists(Path.Combine(fullPath, "HEAD")))
             {
-                return false;
+                return null;
             }
 
             var gitDir = await FindGitDirectoryAsync(fullPath, repositoryOptions, cancellationToken).ConfigureAwait(false);
             return gitDir != null && (File.Exists(marker) || RepositoryPaths.SameDirectory(gitDir, marker) ||
-                RepositoryPaths.SameDirectory(gitDir, fullPath));
+                RepositoryPaths.SameDirectory(gitDir, fullPath)) ? gitDir : null;
         }
     }
 }

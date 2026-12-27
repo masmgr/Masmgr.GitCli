@@ -15,23 +15,34 @@ namespace GitWrapper.Internal
         internal static string ResolveRelativePath(string baseDir, string path) =>
             Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(baseDir, path));
 
+        internal static string? ReadGitFile(string root)
+        {
+            var marker = Path.Combine(root, ".git");
+            if (!File.Exists(marker))
+            {
+                return null;
+            }
+
+            const string prefix = "gitdir: ";
+            var reference = File.ReadAllText(marker).TrimEnd(ParserPrimitives.LineSeparators);
+            return reference.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? ResolveRelativePath(root, reference.Substring(prefix.Length))
+                : null;
+        }
+
         // Main worktrees, their .git directories and linked worktrees share refs and objects.
-        internal static string LockIdentity(string root)
+        internal static string LockIdentity(string root, string? gitDirectory)
         {
             var full = Path.GetFullPath(root);
-            var marker = Path.Combine(full, ".git");
-            if (File.Exists(marker))
+            // Use the same administrative directory as the pinned command.
+            // Only discovery still needs to infer a location from the filesystem.
+            var gitDir = gitDirectory ?? ReadGitFile(full);
+            if (gitDir != null)
             {
-                const string prefix = "gitdir: ";
-                var reference = File.ReadAllText(marker).TrimEnd(ParserPrimitives.LineSeparators);
-                if (reference.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    var gitDir = Path.GetFullPath(Path.Combine(full, reference.Substring(prefix.Length)));
-                    var common = Path.Combine(gitDir, "commondir");
-                    full = File.Exists(common)
-                        ? Path.GetFullPath(Path.Combine(gitDir, File.ReadAllText(common).TrimEnd(ParserPrimitives.LineSeparators)))
-                        : gitDir;
-                }
+                var common = Path.Combine(gitDir, "commondir");
+                full = File.Exists(common)
+                    ? ResolveRelativePath(gitDir, File.ReadAllText(common).TrimEnd(ParserPrimitives.LineSeparators))
+                    : gitDir;
             }
             var dir = new DirectoryInfo(full);
             var key = dir.Name == ".git" && dir.Parent != null ? dir.Parent.FullName : full;

@@ -31,12 +31,21 @@ namespace GitWrapper.Operations
             IReadOnlyDictionary<string, string?>? environmentVariables = null,
             GitCredentials? credentials = null,
             bool throwOnNonZeroExitCode = true,
-            IProgress<GitProgress>? progress = null)
+            IProgress<GitProgress>? progress = null,
+            RepositoryLocation? location = null)
         {
             var environment = EnvironmentDefaults;
-            if (environmentVariables != null)
+            if (location != null || environmentVariables != null)
             {
                 environment = new Dictionary<string, string?>(EnvironmentDefaults, StringComparer.Ordinal);
+            }
+            if (location != null)
+            {
+                environment["GIT_DIR"] = location.GitDirectory;
+                environment["GIT_WORK_TREE"] = location.WorkTree;
+            }
+            if (environmentVariables != null)
+            {
                 foreach (var pair in environmentVariables)
                 {
                     environment.Add(pair.Key, pair.Value);

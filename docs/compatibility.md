@@ -122,7 +122,11 @@ prefixes, merge and stash messages, and pruning expiration values.
 | `FetchOptions.RefSpecs` | Use Git's defaults | Throw `ArgumentException` |
 
 Repository operations clear inherited repository locations in the child
-environment. To target a separate index or Git directory explicitly, pass a
+environment. An open instance sets `GIT_DIR` and, where applicable,
+`GIT_WORK_TREE` to its original paths. With the built-in executor a missing
+repository or a redirected linked worktree raises `RepositoryNotFoundException`.
+Call `OpenFrom` again to intentionally search for an enclosing repository.
+To target a separate index or Git directory explicitly, pass a
 standalone `GitCommandRequest` to an executor. Custom executors should follow
 the [child process environment contract](architecture.md#child-process-environment).
 

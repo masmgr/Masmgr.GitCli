@@ -13,10 +13,16 @@ namespace GitWrapper.Operations
     // Creates the context for a repository, including the lock identity and executor settings.
     internal static class RepositoryFactory
     {
-        internal static GitRepositoryContext CreateContext(string root, GitRepositoryOptions? options) =>
+        internal static GitRepositoryContext CreateContext(string root, GitRepositoryOptions? options, string? gitDirectory = null) =>
             new GitRepositoryContext(root, GitExecutorFactory.Create(options), options?.DefaultCredentials,
                 options?.MaxConcurrentReads ?? GitRepositoryOptions.DefaultMaxConcurrentReads,
-                options?.MaxBlobSizeBytes, options?.MaxBatchSizeBytes);
+                options?.MaxBlobSizeBytes, options?.MaxBatchSizeBytes, gitDirectory);
+
+        private static GitRepositoryContext CreateDestination(string root, GitRepositoryOptions? options, bool bare)
+        {
+            var gitDir = bare ? root : RepositoryPaths.ReadGitFile(root) ?? Path.Combine(root, ".git");
+            return CreateContext(root, options, gitDir);
+        }
 
         internal static async Task<GitRepositoryContext> InitAsync(
             string path,
@@ -42,11 +48,11 @@ namespace GitWrapper.Operations
 
             args.Add(fullPath);
 
-            var context = CreateContext(fullPath, repositoryOptions);
+            var context = CreateDestination(fullPath, repositoryOptions, initOptions.IsBare);
             var request = RepositoryCommand.Create(args);
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(fullPath);
-            await context.ExecuteAsync(request, RepositoryAccess.Exclusive, cancellationToken).ConfigureAwait(false);
+            await context.ExecuteSetupAsync(request, RepositoryAccess.Exclusive, cancellationToken).ConfigureAwait(false);
 
             return context;
         }
@@ -101,10 +107,10 @@ namespace GitWrapper.Operations
             args.Add(sourceUrl);
             args.Add(fullPath);
 
-            var context = CreateContext(fullPath, repositoryOptions);
+            var context = CreateDestination(fullPath, repositoryOptions, cloneOptions.IsBare);
             var credentials = cloneOptions.Credentials ?? context.DefaultCredentials;
 
-            await context.ExecuteAsync(
+            await context.ExecuteSetupAsync(
                 RepositoryCommand.Create(args, credentials: credentials, progress: cloneOptions.Progress),
                 RepositoryAccess.Exclusive,
                 cancellationToken).ConfigureAwait(false);

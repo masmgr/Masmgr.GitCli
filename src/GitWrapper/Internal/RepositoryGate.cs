@@ -31,14 +31,14 @@ namespace GitWrapper.Internal
         private static readonly Dictionary<string, (SemaphoreSlim Gate, int Users)> Admissions =
             new Dictionary<string, (SemaphoreSlim, int)>(StringComparer.Ordinal);
 
-        internal RepositoryGate(string root, int maxConcurrentReads)
+        internal RepositoryGate(string lockIdentity, int maxConcurrentReads)
         {
             if (maxConcurrentReads <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(maxConcurrentReads), maxConcurrentReads, "The read limit must be positive.");
             }
             _readers = maxConcurrentReads;
-            var key = Encoding.UTF8.GetBytes(RepositoryPaths.LockIdentity(root));
+            var key = Encoding.UTF8.GetBytes(lockIdentity);
 #if NET10_0_OR_GREATER
             var name = Convert.ToHexString(SHA256.HashData(key));
 #else

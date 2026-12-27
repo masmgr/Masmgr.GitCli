@@ -62,8 +62,9 @@ coordinates readers and writers. It does not parse Git command lines.
   before the first command. Pass `lease.Context` to every nested operation.
   Dispose the lease when the last dependent command finishes. A read lease
   rejects exclusive commands and a disposed lease rejects further use.
-- The factory and discovery code can supply a full `GitCommandRequest` with an explicit access mode
-  when the process directory differs from the repository being coordinated.
+- The factory and discovery code use `ExecuteSetupAsync` with an explicit access
+  mode. Discovery may search ancestors, while init and clone coordinate the
+  destination before its Git directory exists.
   The standalone `GitEnvironment` probe has no repository to lock.
 
 For example, `GetSnapshotAsync` on a committed worktree reads metadata, the
@@ -85,12 +86,18 @@ line ending, while `status --porcelain=v2 -z` terminates each header with NUL.
 
 ## Child process environment
 
-[RepositoryCommand](../src/GitWrapper/Operations/RepositoryCommand.cs) builds
-requests for discovery, initialization, cloning and every repository output mode,
-including raw commands. The request clears inherited repository locations such as
-`GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and object directory
-overrides. This keeps Git hooks from redirecting a command to a repository outside
-the current lease. The parent process environment stays unchanged.
+[RepositoryCommand](../src/GitWrapper/Operations/RepositoryCommand.cs) clears
+inherited repository locations, including `GIT_DIR`, `GIT_WORK_TREE`,
+`GIT_COMMON_DIR`, `GIT_INDEX_FILE` and object directory overrides. Discovery,
+init and clone start with those locations unset.
+
+Once the repository is open, [RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs)
+supplies its absolute `GIT_DIR` and, for a worktree, `GIT_WORK_TREE` on every
+request, including raw, binary and streaming commands. The gate derives its
+lock identity from the same Git directory. With the built-in executor the
+outer lease checks for HEAD and verifies the target of a linked worktree's
+`.git` file. If a nested repository disappears, Git cannot silently stage
+files in its parent. The parent process environment stays unchanged.
 
 Custom executors must remove each variable whose requested value is null from
 the child environment. A standalone `GitCommandRequest` keeps its caller's

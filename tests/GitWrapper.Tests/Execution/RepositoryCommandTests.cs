@@ -31,13 +31,28 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
-        public async Task RepositoryRequests_RemoveInheritedRepositoryLocationsAcrossOutputModes()
+        public async Task RepositoryRequests_PinOnlyOpenedRepositoriesAcrossOutputModes()
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
             var options = new GitRepositoryOptions { CommandExecutor = recorder };
             var repo = await GitRepository.InitAsync(temp.Path, repositoryOptions: options);
-            await GitRepository.CloneAsync("source", temp.Path, repositoryOptions: options);
+            var bare = await GitRepository.CloneAsync("source", temp.Path, new CloneOptions { IsBare = true }, options);
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, ".git\n", "", TimeSpan.Zero);
+            await GitRepository.DiscoverAsync(temp.Path, options);
+            Assert.All(recorder.Requests, request =>
+            {
+                Assert.Null(request.EnvironmentVariables!["GIT_DIR"]);
+                Assert.Null(request.EnvironmentVariables["GIT_WORK_TREE"]);
+            });
+            recorder.Requests.Clear();
+            await bare.ExecuteRawAsync(new[] { "rev-parse", "--git-dir" });
+            Assert.All(recorder.Requests, request =>
+            {
+                Assert.Equal(temp.Path, request.EnvironmentVariables!["GIT_DIR"]);
+                Assert.Null(request.EnvironmentVariables["GIT_WORK_TREE"]);
+            });
+            recorder.Requests.Clear();
             await repo.RetrieveStatusAsync();
             await repo.ExecuteRawAsync(new[] { "status" });
             await repo.Objects.ReadFileBytesAsync("HEAD", "file");
@@ -46,9 +61,9 @@ namespace GitWrapper.Tests.Execution
             Assert.All(recorder.Requests, request =>
             {
                 var env = request.EnvironmentVariables!;
-                Assert.Null(env["GIT_DIR"]);
+                Assert.Equal(Path.Combine(temp.Path, ".git"), env["GIT_DIR"]);
                 Assert.Null(env["GIT_COMMON_DIR"]);
-                Assert.Null(env["GIT_WORK_TREE"]);
+                Assert.Equal(temp.Path, env["GIT_WORK_TREE"]);
                 Assert.Null(env["GIT_INDEX_FILE"]);
                 Assert.Null(env["GIT_OBJECT_DIRECTORY"]);
                 Assert.Null(env["GIT_ALTERNATE_OBJECT_DIRECTORIES"]);
