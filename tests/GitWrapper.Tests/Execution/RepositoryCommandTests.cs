@@ -44,6 +44,37 @@ namespace GitWrapper.Tests.Execution
             Assert.Null(await GitRepository.DiscoverAsync(temp.Path, options));
         }
 
+        [Theory]
+        [InlineData(".git\nunexpected\nHEAD\n")]
+        [InlineData("\nfalse\nHEAD\n")]
+        [InlineData(".git\nfalse\n")]
+        [InlineData(".git\nfalse\nHEAD\nextra\n")]
+        public async Task GetInfo_RejectsMalformedMetadataBeforeLookingUpWorktree(string output)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: output);
+            var repo = recorder.CreateRepository(temp.Path);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.GetInfoAsync());
+
+            Assert.Equal(new[] { "rev-parse", "--git-dir", "--is-bare-repository", "--symbolic-full-name", "--verify", "--quiet", "HEAD" },
+                Assert.Single(recorder.Requests).Arguments);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("relative\n")]
+        [InlineData("/worktree\nextra\n")]
+        public async Task GetInfo_RejectsInvalidTopLevel(string topLevel)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: ".git\nfalse\nHEAD\n");
+            recorder.Respond = request => request.Arguments[1] == "--show-toplevel"
+                ? new GitCommandResult(0, topLevel, "", TimeSpan.Zero)
+                : null;
+            await Assert.ThrowsAsync<InvalidDataException>(() => recorder.CreateRepository(temp.Path).GetInfoAsync());
+        }
+
         [Fact]
         public async Task Discovery_PropagatesAnInvalidExplicitGitDirectory()
         {

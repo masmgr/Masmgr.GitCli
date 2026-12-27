@@ -34,6 +34,43 @@ namespace GitWrapper.Tests.Parsers
             Assert.Null(RepositoryLocationParser.Parse(output));
         }
 
+        [Theory]
+        [InlineData(".git\nfalse\nrefs/heads/main\n", false, false, false)]
+        [InlineData(".git\r\nfalse\r\nHEAD\r\n", false, false, true)]
+        [InlineData(".git\ntrue\nrefs/heads/main", false, true, false)]
+        [InlineData(".git\ntrue\n", true, true, false)]
+        [InlineData(".git\nfalse\n", true, false, false)]
+        public void RepositoryInfo_ParsesHeadState(string output, bool unborn, bool bare, bool detached)
+        {
+            var info = RepositoryInfoParser.Parse(output, unborn);
+            Assert.True(info.HasValue);
+            Assert.Equal(".git", info.Value.GitDirectory);
+            Assert.Equal(bare, info.Value.IsBare);
+            Assert.Equal(detached, info.Value.IsHeadDetached);
+        }
+
+        [Theory]
+        [InlineData("", true)]
+        [InlineData(".git\nfalse\n", false)]
+        [InlineData("\nfalse\nHEAD\n", false)]
+        [InlineData(".git\nunknown\nHEAD\n", false)]
+        [InlineData(".git\nfalse\n\n", false)]
+        [InlineData(".git\nfalse\nnot-a-ref\n", false)]
+        [InlineData(".git\nfalse\nHEAD\n", true)]
+        [InlineData(".git\nfalse\nHEAD\nextra\n", false)]
+        public void RepositoryInfo_RejectsInvalidOrUnexpectedFields(string output, bool unborn)
+        {
+            Assert.Null(RepositoryInfoParser.Parse(output, unborn));
+        }
+
+        [Fact]
+        public void RepositoryInfo_PreservesWhitespaceInWorktreeAndRejectsExtraLines()
+        {
+            Assert.Equal("/root\u3000", RepositoryInfoParser.ParseWorkTree("/root\u3000\r\n"));
+            Assert.Null(RepositoryInfoParser.ParseWorkTree("\n"));
+            Assert.Null(RepositoryInfoParser.ParseWorkTree("/root\nextra\n"));
+        }
+
         [Fact]
         public void Clean_OnlyRemovesTheActionPrefixAndLineEnding()
         {

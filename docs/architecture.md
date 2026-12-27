@@ -108,6 +108,11 @@ line. Only a non-bare repository uses the corresponding main or linked
 worktree in that case. A linked worktree's marker and the directory used
 for commands are tracked separately.
 
+Discovery and `GetInfo` share the parser for the Git directory and bare flag.
+`RepositoryInfoParser` expects a full ref or `HEAD` on the third line.
+Only a confirmed unborn branch can omit it. Invalid metadata raises
+`InvalidDataException` before a snapshot can use it.
+
 Once the repository is open, `GitRepositoryContext.CreateRequest` uses the same
 [RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs) for
 text, raw, binary and streaming commands. It pins the absolute `GIT_DIR` and,

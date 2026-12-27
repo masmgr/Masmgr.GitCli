@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,15 +36,12 @@ namespace GitWrapper.Operations
                 throw GitRepositoryContext.CreateClassifiedException(infoRes, HeadInfoArgs);
             }
 
-            var infoLines = infoRes.StandardOutput.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
-            var gitDirRaw = infoLines.Length > 0 ? infoLines[0] : ".git";
-            var gitDir = RepositoryPaths.ResolveRelativePath(context.WorkingDirectory, gitDirRaw);
-
-            var isBare = infoLines.Length > 1 &&
-                         string.Equals(infoLines[1].Trim(), "true", StringComparison.OrdinalIgnoreCase);
-
+            var isHeadUnborn = !infoRes.IsSuccess;
+            var parsed = RepositoryInfoParser.Parse(infoRes.StandardOutput, isHeadUnborn)
+                ?? throw new InvalidDataException("Git returned invalid repository information.");
+            var gitDir = RepositoryPaths.ResolveRelativePath(context.WorkingDirectory, parsed.GitDirectory);
             string? workDir = null;
-            if (!isBare)
+            if (!parsed.IsBare)
             {
                 var topLevelRes = await context.QueryAsync(
                     RevParseTopLevelArgs,
@@ -55,12 +51,15 @@ namespace GitWrapper.Operations
                 {
                     throw GitRepositoryContext.CreateClassifiedException(topLevelRes, RevParseTopLevelArgs);
                 }
-                workDir = Path.GetFullPath(topLevelRes.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators));
+                var topLevel = RepositoryInfoParser.ParseWorkTree(topLevelRes.StandardOutput);
+                if (topLevel == null || !Path.IsPathRooted(topLevel))
+                {
+                    throw new InvalidDataException("Git returned an invalid worktree root.");
+                }
+                workDir = Path.GetFullPath(topLevel);
             }
 
-            var isHeadUnborn = !infoRes.IsSuccess;
-            var isHeadDetached = !isHeadUnborn && infoLines.Length > 2 && infoLines[2] == "HEAD";
-            return new RepositoryInformation(gitDir, workDir, isBare, isHeadDetached, isHeadUnborn);
+            return new RepositoryInformation(gitDir, workDir, parsed.IsBare, parsed.IsHeadDetached, isHeadUnborn);
         }
 
         internal static async Task<Branch?> ReadHeadAsync(GitRepositoryContext.Lease lease, CancellationToken cancellationToken)
