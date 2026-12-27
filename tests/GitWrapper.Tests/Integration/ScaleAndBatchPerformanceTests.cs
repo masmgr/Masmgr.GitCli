@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using GitWrapper.Internal;
 using GitWrapper.Options;
 using Xunit;
 using Xunit.Abstractions;
@@ -19,6 +20,35 @@ namespace GitWrapper.Tests.Integration
         public ScaleAndBatchPerformanceTests(ITestOutputHelper output)
         {
             _output = output;
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(12)]
+        public async Task UntrackedFiles_MeasureSpellingChecksAtDifferentDepths(int depth)
+        {
+            using var temp = new TempDirectory();
+            var commands = 0;
+            var repo = await GitRepository.InitAsync(temp.Path, repositoryOptions:
+                new GitRepositoryOptions { CommandTracer = _ => commands++ });
+            var directory = string.Join("/", Enumerable.Repeat("dir", depth));
+            Directory.CreateDirectory(Path.Combine(temp.Path, directory));
+            var paths = Enumerable.Range(0, 128).Select(i => $"{directory}/file{i:D3}.txt").ToArray();
+            foreach (var path in paths)
+            {
+                File.WriteAllText(Path.Combine(temp.Path, path), "new");
+            }
+
+            // Isolate the filesystem cost from Git startup. Timing is diagnostic only.
+            var timer = Stopwatch.StartNew();
+            var matches = paths.Count(path => RepositoryPaths.HasExactSpelling(temp.Path, path));
+            timer.Stop();
+            _output.WriteLine($"Exact spelling for {matches} untracked files at depth {depth} took {timer.Elapsed}.");
+            Assert.Equal(paths.Length, matches);
+
+            commands = 0;
+            Assert.Equal(Models.FileStatus.NewInWorkdir, await repo.GetFileStatusAsync(paths[0]));
+            Assert.Equal(1, commands);
         }
 
         [Fact]

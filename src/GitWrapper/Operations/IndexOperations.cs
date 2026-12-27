@@ -42,7 +42,7 @@ namespace GitWrapper.Operations
         {
             Guard.FilePath(path, nameof(path));
             using var lease = await _context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
-            return await StatusQuery.ReadFileAsync(lease, path, cancellationToken).ConfigureAwait(false);
+            return await FileStatusQuery.ReadAsync(lease, path, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Gets the status of a literal file path, matching case even on Windows.</summary>

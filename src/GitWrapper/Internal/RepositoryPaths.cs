@@ -62,6 +62,9 @@ namespace GitWrapper.Internal
             return fullPath.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar, '/').TrimEnd('/');
         }
 
+        internal static bool IsFileAlias(string root, string path, string relativePath) =>
+            File.Exists(Path.Combine(root, path)) && !HasExactSpelling(root, relativePath);
+
         // An insensitive filesystem can resolve a differently spelled parent, and Git can
         // echo that parent in an untracked path. Check names on disk one component at a time.
         internal static bool HasExactSpelling(string root, string relativePath)

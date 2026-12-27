@@ -25,6 +25,13 @@ For a [command tracing example](quick-start.md#opening-a-project-and-refreshing-
 measure after opening the repository. Record command counts and elapsed times on
 representative repositories. Keep trace output private as it can include local paths.
 
+Single-file status can check each path component on disk to distinguish
+case aliases. For many files, use one `RetrieveStatusAsync` call when you
+only need the changes. The scale test
+`UntrackedFiles_MeasureSpellingChecksAtDifferentDepths` times the filesystem
+checks for 128 files separately from Git startup. Run it with detailed
+console logging to compare results on the target filesystem.
+
 ## Repository concurrency
 
 `GitRepository` automatically coordinates synchronous and asynchronous commands.

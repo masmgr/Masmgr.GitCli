@@ -37,6 +37,7 @@ flowchart TD
 | Discovery and validation | [RepositoryDiscovery](../src/GitWrapper/Operations/RepositoryDiscovery.cs) | Distinguish an exact root from a file or directory inside a worktree |
 | Repository information and HEAD | [RepositoryInfoReader](../src/GitWrapper/Operations/RepositoryInfoReader.cs) | Distinguish a detached HEAD from an unborn branch |
 | Worktree status | [StatusQuery](../src/GitWrapper/Operations/StatusQuery.cs) | Validate pathspecs before taking the read lease and resolve ambiguous branch headers within it |
+| Single-file status | [FileStatusQuery](../src/GitWrapper/Operations/FileStatusQuery.cs) | Match one literal path against worktree and index entries under one read lease |
 | Checkout and reset | [CheckoutOperations](../src/GitWrapper/Operations/CheckoutOperations.cs) | Separate revisions from literal file paths |
 | History edits | [HistoryEditOperations](../src/GitWrapper/Operations/HistoryEditOperations.cs) | Prepare merge, cherry-pick, revert and rebase commands and handle continue and abort requests |
 | Line history | [BlameOperations](../src/GitWrapper/Operations/BlameOperations.cs) | Validate the requested line range and read `blame --line-porcelain` output |
@@ -106,14 +107,17 @@ and skips status. Other Git clients and direct filesystem changes can still
 affect the result. See
 [repository concurrency](performance.md#repository-concurrency) for limits.
 
-For a single file, `StatusQuery` checks the directory on disk, runs
+For a single file, `FileStatusQuery` checks the directory on disk, runs
 `status` and, if needed, checks `ls-files` under one read lease. Both commands
 can match descendants of a directory that no longer exists. Only exact file
 matches contribute flags. Git names and descendant prefixes use ordinal
 comparison on every platform. On a case-insensitive filesystem, Git can echo
-the requested parent spelling for an untracked or ignored file. `StatusQuery`
-checks each component on disk for those records and existing directories.
-Index entries retain their own spelling even if the worktree changes.
+the requested parent spelling for an untracked or ignored file.
+`RepositoryPaths` checks path components on disk for those records and existing
+directories. `FileStatusQuery.MatchEntries` combines flags using only the
+reported entries, the expected name and the result of the spelling check.
+A worktree alias can hide an untracked or ignored entry. The index retains
+its own spelling even if the worktree changes.
 If only descendants match, the path identifies a directory. An unrelated
 path raises `InvalidDataException`.
 
