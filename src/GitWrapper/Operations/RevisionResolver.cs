@@ -83,7 +83,7 @@ namespace GitWrapper.Operations
             throw GitRepositoryContext.CreateClassifiedException(result, args);
         }
 
-        internal static async Task<bool> IsUnbornHeadAsync(GitRepositoryContext context, CancellationToken token)
+        private static async Task<bool> IsUnbornHeadAsync(GitRepositoryContext context, CancellationToken token)
         {
             var head = await ResolveHeadStateAsync(context, null, token).ConfigureAwait(false);
             return head.State == HeadState.Unborn;

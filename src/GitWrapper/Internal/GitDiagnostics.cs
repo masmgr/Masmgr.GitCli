@@ -19,14 +19,6 @@ namespace GitWrapper.Internal
         internal static bool IsAmbiguousHead(string stderr) =>
             stderr.TrimEnd(ParserPrimitives.LineSeparators) == "error: refname 'HEAD' is ambiguous";
 
-        internal static bool IsUnbornBranch(string stderr)
-        {
-            var message = stderr.TrimEnd(ParserPrimitives.LineSeparators);
-            return message.IndexOfAny(ParserPrimitives.LineSeparators) < 0 &&
-                message.StartsWith("fatal: your current branch '", StringComparison.Ordinal) &&
-                message.EndsWith("' does not have any commits yet", StringComparison.Ordinal);
-        }
-
         internal static bool IsMissingObject(string stderr) =>
             stderr.StartsWith("fatal: invalid object name '", StringComparison.OrdinalIgnoreCase) ||
             stderr.StartsWith("fatal: Not a valid object name ", StringComparison.OrdinalIgnoreCase) ||

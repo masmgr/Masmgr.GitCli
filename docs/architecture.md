@@ -229,11 +229,11 @@ the diff error.
 
 ## Incremental history
 
-`CommitLogReader` applies the same failure checks to full, summary and streamed
-queries. Only a query using the implicit HEAD can turn a failed `git log` into
-empty history. Git must have produced no output and reported the initial branch
-diagnostic. `RevisionResolver` then checks that HEAD points to an absent local
-branch under the same read lease. A successful log needs no extra commands.
+`CommitLogReader` resolves the default HEAD before starting a full, summary,
+file or streamed history query. It returns empty history for an unborn branch
+without running `git log`. Otherwise it passes the verified ID with `^{commit}`
+to Git under the same read lease. Explicit revisions and ranges go directly
+to `git log`. Every log failure propagates to the caller.
 
 Single-commit queries also retain a read lease across the HEAD checks.
 `LookupAsync` keeps that lease through the final log request for the resolved ID.

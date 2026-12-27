@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
+using GitWrapper.Execution;
 using GitWrapper.Models;
 using Xunit;
 
@@ -67,6 +68,7 @@ namespace GitWrapper.Tests.Execution
         public async Task Credentials_AreLimitedToRemoteCommands()
         {
             var recorder = new RecordingGitCommandExecutor();
+            recorder.CommandResults["show-ref"] = new GitCommandResult(0, new string('a', 40), "", TimeSpan.Zero);
             var creds = new UsernamePasswordCredentials("alice", "secret");
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path, creds);

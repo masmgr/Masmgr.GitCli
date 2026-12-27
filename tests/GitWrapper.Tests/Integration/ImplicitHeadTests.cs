@@ -11,7 +11,7 @@ namespace GitWrapper.Tests.Integration
         [Theory]
         [InlineData("refs/tags/HEAD")]
         [InlineData("refs/heads/HEAD")]
-        public async Task UnbornHead_RejectsImplicitWrites(string alias)
+        public async Task UnbornHead_RejectsImplicitWritesAndHasNoHistory(string alias)
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
@@ -30,11 +30,20 @@ namespace GitWrapper.Tests.Integration
             Assert.Null(await repo.Tags.GetAsync("light"));
             Assert.Null(await repo.Tags.GetAsync("release"));
 
+            Assert.Empty(await repo.Commits.QueryByAsync());
+            Assert.Empty(repo.Commits.QuerySummaries());
+            Assert.Empty(repo.Commits.GetRecent(5));
+            Assert.Empty(await repo.Commits.GetFileHistoryAsync("file"));
+            await using var stream = repo.Commits.StreamAsync().GetAsyncEnumerator();
+            Assert.False(await stream.MoveNextAsync());
+
             // An explicit revision still uses Git's name lookup rules.
             var target = new TagOptions { Target = "HEAD" };
             Assert.Equal(seed.Id, (await repo.Branches.AddAsync("topic", "HEAD")).TipId);
             Assert.Equal(seed.Id, (await repo.Tags.AddAsync("light", target)).TargetId);
             Assert.Equal(seed.Id, (await repo.Tags.AddAnnotatedAsync("release", "message", options: target)).TargetId);
+            var history = await repo.Commits.QueryByAsync(new LogOptions { IncludeReachableFrom = "HEAD" });
+            Assert.Equal(seed.Id, Assert.Single(history).Id);
         }
 
         [Theory]
@@ -58,6 +67,7 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(detached ? null : "refs/heads/main", await repo.Config.GetAsync("branch.topic.merge"));
             Assert.Equal(current.Id, (await repo.Tags.AddAsync("light")).TargetId);
             Assert.Equal(current.Id, (await repo.Tags.AddAnnotatedAsync("release", "message")).TargetId);
+            Assert.Equal(current.Id, Assert.Single(await repo.Commits.GetRecentAsync(1)).Id);
         }
     }
 }

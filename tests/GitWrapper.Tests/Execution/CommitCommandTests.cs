@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
 using GitWrapper.Options;
@@ -9,31 +10,64 @@ namespace GitWrapper.Tests.Execution
 {
     public class CommitCommandTests
     {
-        [Fact]
-        public async Task ImplicitLogFailure_RequiresAnAbsentLocalBranch()
+        private static readonly string Tip = new string('a', 40);
+
+        private static RecordingGitCommandExecutor WithHead(int exitCode = 0, string stdout = "", string stderr = "")
+        {
+            var recorder = new RecordingGitCommandExecutor(exitCode, stdout, stderr);
+            recorder.CommandResults["show-ref"] = new GitCommandResult(0, Tip + "\n", "", TimeSpan.Zero);
+            return recorder;
+        }
+
+        private static GitCommandRequest TakeImplicitLog(RecordingGitCommandExecutor recorder)
+        {
+            var requests = recorder.TakeRequests();
+            Assert.Collection(requests,
+                r => Assert.Equal(new[] { "show-ref", "--verify", "--hash", "HEAD" }, r.Arguments),
+                r => Assert.Equal("log", r.CommandName()));
+            Assert.Contains(Tip + "^{commit}", requests[1].Arguments);
+            return requests[1];
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task MissingHead_RequiresAnAbsentLocalBranchBeforeReturningEmptyHistory(bool unborn)
         {
             using var temp = new Integration.TempDirectory();
-            const string message = "fatal: your current branch 'main\u3000' does not have any commits yet\n";
+            const string message = "fatal: 'HEAD' - not a valid ref\n";
             var recorder = new RecordingGitCommandExecutor();
-            recorder.CommandResults["log"] = new GitCommandResult(128, "", message, TimeSpan.Zero);
+            recorder.Respond = request => request.Arguments.Contains("--hash")
+                ? new GitCommandResult(128, "", message, TimeSpan.Zero) : null;
             recorder.CommandResults["symbolic-ref"] = new GitCommandResult(0, "refs/heads/main\u3000\r\n", "", TimeSpan.Zero);
+            recorder.CommandResults["show-ref"] = new GitCommandResult(unborn ? 1 : 0, "", "", TimeSpan.Zero);
             var repo = recorder.CreateRepository(temp.Path);
-            var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Commits.QueryByAsync());
-            Assert.Equal(message, error.StandardError);
-            var check = recorder.SingleRequest("show-ref");
-            Assert.Equal(new[] { "show-ref", "--verify", "--quiet", "refs/heads/main\u3000" }, check.Arguments);
+            if (unborn)
+            {
+                Assert.Empty(await repo.Commits.QueryByAsync());
+            }
+            else
+            {
+                var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Commits.QueryByAsync());
+                Assert.Equal(message, error.StandardError);
+            }
+            Assert.Collection(recorder.Requests,
+                r => Assert.Equal(new[] { "show-ref", "--verify", "--hash", "HEAD" }, r.Arguments),
+                r => Assert.Equal(new[] { "symbolic-ref", "-q", "HEAD" }, r.Arguments),
+                r => Assert.Equal(new[] { "show-ref", "--verify", "--quiet", "refs/heads/main\u3000" }, r.Arguments));
         }
 
         [Theory]
         [InlineData(1, "fatal: your current branch 'main' does not have any commits yet")]
+        [InlineData(128, "fatal: your current branch 'main' does not have any commits yet")]
         [InlineData(128, "fatal: your current branch 'main' does not have any commits yet\nfatal: corrupted object")]
-        public async Task ImplicitLogFailure_RequiresAnIsolatedFatalDiagnostic(int exitCode, string message)
+        public async Task ImplicitLogFailure_PropagatesAfterResolvingHead(int exitCode, string message)
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor(exitCode, stderr: message);
+            var recorder = WithHead(exitCode, stderr: message);
             var repo = recorder.CreateRepository(temp.Path);
             await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Commits.QueryByAsync());
-            Assert.Equal("log", Assert.Single(recorder.Requests).CommandName());
+            TakeImplicitLog(recorder);
         }
 
         [Fact]
@@ -94,26 +128,26 @@ namespace GitWrapper.Tests.Execution
         public async Task Summaries_RequestOnlySummaryFields()
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor();
+            var recorder = WithHead();
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Commits.QuerySummariesAsync(new LogOptions { MaxCount = 2 });
-            Assert.Equal(new[] { "log", "--format=%H%x00%s%x00%an%x00%aI", "-z", "--max-count=2", "--" }, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(new[] { "log", "--format=%H%x00%s%x00%an%x00%aI", "-z", "--max-count=2", Tip + "^{commit}", "--" }, TakeImplicitLog(recorder).Arguments);
         }
 
         [Fact]
         public async Task History_UsesBoundedQueriesAndLiteralPaths()
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor();
+            var recorder = WithHead();
             var repo = recorder.CreateRepository(temp.Path);
 
             repo.Commits.GetRecent(3);
-            Assert.Contains("--max-count=3", Assert.Single(recorder.TakeRequests()).Arguments);
+            Assert.Contains("--max-count=3", TakeImplicitLog(recorder).Arguments);
 
             await repo.Commits.GetFileHistoryAsync("a[1]");
-            var history = Assert.Single(recorder.TakeRequests());
-            Assert.Equal(new[] { "--literal-pathspecs", "log", "--format=" + GitWrapper.Parsers.LogParser.WireFormat, "-z", "--", "a[1]" },
+            var history = TakeImplicitLog(recorder);
+            Assert.Equal(new[] { "--literal-pathspecs", "log", "--format=" + GitWrapper.Parsers.LogParser.WireFormat, "-z", Tip + "^{commit}", "--", "a[1]" },
                 history.Arguments);
 
             repo.Commits.GetRange("v1", "v2");
@@ -132,12 +166,12 @@ namespace GitWrapper.Tests.Execution
             var id = new string('a', 40);
             const string timestamp = "2026-01-01T10:20:30+00:00";
             var wire = string.Join("\0", id, "", "A", "a@b", timestamp, "C", "c@d", timestamp, "題", "題\r\n\n本文\r", "");
-            var recorder = new RecordingGitCommandExecutor();
+            var recorder = WithHead();
             recorder.CommandResults["log"] = new GitCommandResult(0, wire + wire, "", TimeSpan.Zero);
             var repo = recorder.CreateRepository(temp.Path);
 
             var buffered = await repo.Commits.QueryByAsync();
-            var bufferedArgs = Assert.Single(recorder.TakeRequests()).Arguments;
+            var bufferedArgs = TakeImplicitLog(recorder).Arguments;
             var index = 0;
             await foreach (var commit in repo.Commits.StreamAsync())
             {
@@ -146,7 +180,7 @@ namespace GitWrapper.Tests.Execution
             }
 
             Assert.Equal(2, index);
-            Assert.Equal(bufferedArgs, Assert.Single(recorder.Requests).Arguments);
+            Assert.Equal(bufferedArgs, TakeImplicitLog(recorder).Arguments);
         }
 
         [Theory]
@@ -155,7 +189,7 @@ namespace GitWrapper.Tests.Execution
         public async Task StreamAsync_RejectsTruncatedFieldsAndRecords(string output)
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor(stdout: output);
+            var recorder = WithHead(stdout: output);
             var repo = recorder.CreateRepository(temp.Path);
             await using var commits = repo.Commits.StreamAsync().GetAsyncEnumerator();
 
@@ -168,13 +202,13 @@ namespace GitWrapper.Tests.Execution
         public async Task StreamAsync_ReportsGitFailureBeforeIncompleteOutput(string message)
         {
             using var temp = new Integration.TempDirectory();
-            var recorder = new RecordingGitCommandExecutor(128, stdout: "partial", stderr: message);
+            var recorder = WithHead(128, stdout: "partial", stderr: message);
             var repo = recorder.CreateRepository(temp.Path);
             await using var commits = repo.Commits.StreamAsync().GetAsyncEnumerator();
 
             var error = await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => commits.MoveNextAsync().AsTask());
             Assert.Equal(message, error.StandardError);
-            Assert.Equal("log", Assert.Single(recorder.Requests).CommandName());
+            TakeImplicitLog(recorder);
         }
 
         [Theory]
@@ -187,7 +221,7 @@ namespace GitWrapper.Tests.Execution
             var id = new string('a', 40);
             const string date = "2026-01-01T10:20:30+00:00";
             var wire = string.Join("\0", id, "", "A", "a@b", date, "C", "c@d", date, "title", suffix);
-            var recorder = new RecordingGitCommandExecutor(stdout: wire);
+            var recorder = WithHead(stdout: wire);
             recorder.CommandResults["rev-parse"] = new GitCommandResult(0, id, "", TimeSpan.Zero);
             var repo = recorder.CreateRepository(temp.Path);
 
@@ -204,7 +238,7 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var wire = new string('a', 40) + "\0title\0author\0date";
-            var repo = new RecordingGitCommandExecutor(stdout: wire).CreateRepository(temp.Path);
+            var repo = WithHead(stdout: wire).CreateRepository(temp.Path);
             await Assert.ThrowsAsync<InvalidDataException>(() => repo.Commits.QuerySummariesAsync());
         }
     }

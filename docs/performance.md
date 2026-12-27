@@ -14,6 +14,11 @@ To reduce total work, start with the amount of data the caller needs.
 | Read many files | `ReadFilesBatchAsync` | One batch process, plus literal tree lookups for large path lists. Multiple lookups share a pinned tree ID. Split large sets to bound the total bytes retained. |
 | Copy one large file | `CopyFileToStreamAsync` | Streams bytes to the destination. Check its Boolean result. |
 
+With a committed HEAD, a default history query runs two commands,
+`show-ref` and `log`. This includes file history, summaries and streams.
+An explicit revision or range uses one `log` command. An unborn branch takes
+three checks (`show-ref`, `symbolic-ref`, `show-ref`) and skips the log.
+
 For a [command tracing example](quick-start.md#opening-a-project-and-refreshing-a-view),
 measure after opening the repository. Record command counts and elapsed times on
 representative repositories. Keep trace output private as it can include local paths.

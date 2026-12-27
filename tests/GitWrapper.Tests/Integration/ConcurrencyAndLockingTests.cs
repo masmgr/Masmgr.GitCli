@@ -85,6 +85,37 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(committed.Id, (await repo.Commits.LookupAsync("HEAD", token))!.Id);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ImplicitHistory_KeepsTheReadLeaseFromHeadThroughLog(bool stream)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var initial = await repo.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true });
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var token = deadline.Token;
+
+            var order = await ReadWithQueuedWriteAsync(temp.Path, request => request.IsCommand("show-ref", "--hash"),
+                async reader =>
+                {
+                    if (stream)
+                    {
+                        await using var history = reader.Commits.StreamAsync(cancellationToken: token).GetAsyncEnumerator();
+                        Assert.True(await history.MoveNextAsync());
+                        Assert.Equal(initial.Id, history.Current.Id);
+                        Assert.False(await history.MoveNextAsync());
+                    }
+                    else
+                    {
+                        var history = await reader.Commits.QueryByAsync(cancellationToken: token);
+                        Assert.Equal(initial.Id, Assert.Single(history).Id);
+                    }
+                }, writer => writer.CommitAsync("next", options: new CommitOptions { AllowEmptyCommit = true }, cancellationToken: token));
+
+            Assert.Equal(new[] { "show-ref", "log", "write" }, order);
+        }
+
         [Fact]
         public async Task HeadCommit_KeepsQueuedWriterOutsideBothShowRefQueries()
         {

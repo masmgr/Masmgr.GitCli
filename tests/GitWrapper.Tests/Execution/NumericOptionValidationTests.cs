@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using GitWrapper.Execution;
 using GitWrapper.Options;
 using Xunit;
 using static GitWrapper.Tests.Execution.CommandValidation;
@@ -60,6 +61,7 @@ namespace GitWrapper.Tests.Execution
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
+            recorder.CommandResults["show-ref"] = new GitCommandResult(0, new string('a', 40), "", TimeSpan.Zero);
             await recorder.CreateRepository(temp.Path).Commits.QueryByAsync(new LogOptions { MaxCount = 0, Skip = 0 });
 
             var log = recorder.SingleRequest("log").Arguments;

@@ -111,7 +111,8 @@ namespace GitWrapper.Tests.Execution
         [Fact]
         public void Commits_UseTheWireFormatAndRejectInvalidIds()
         {
-            AssertCommand(() => _repo.Commits.QueryBy(), "log", "--format=" + LogParser.WireFormat, "-z", "--");
+            AssertSequence(() => _repo.Commits.QueryBy(), ResolveHead,
+                new[] { "log", "--format=" + LogParser.WireFormat, "-z", Id + "^{commit}", "--" });
             _recorder.CommandResults["rev-parse"] = new GitCommandResult(0, "invalid", "", TimeSpan.Zero);
             var revision = new[] { "rev-parse", "--verify", "--quiet", "HEAD^{commit}" };
             AssertCommand(() => Assert.Throws<InvalidDataException>(() => _repo.Commits.Lookup("HEAD")), revision);
