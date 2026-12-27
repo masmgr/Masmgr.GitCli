@@ -28,6 +28,8 @@ namespace GitWrapper.Execution
         /// <param name="request">The command invocation parameters.</param>
         /// <param name="cancellationToken">A token to cancel the operation.</param>
         /// <returns>The raw binary command result.</returns>
+        /// <remarks>Keep the output stable until the consuming repository operation finishes reading it.
+        /// Supply independent buffers for overlapping reads, including calls from other repositories.</remarks>
         Task<GitBinaryCommandResult> ExecuteBinaryAsync(
             GitCommandRequest request,
             CancellationToken cancellationToken = default);

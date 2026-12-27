@@ -259,7 +259,15 @@ uses CliWrap pipes. The built-in executor implements the internal
 `IGitOutputReader` capability to consume a live stdout stream. Its callback must
 finish before the stream is released. Custom executors use their existing
 `ExecuteBinaryAsync` implementation and the context wraps the bytes in a
-read-only memory stream. The executor owns that initial allocation.
+read-only memory stream. Both modes keep the read slot through consumption,
+including callbacks, suspended enumeration, copying and text decoding.
+Failure, cancellation and early disposal also release the slot.
+
+An executor may reuse its array for a later command once the previous read
+has finished consuming it. For a single reusable buffer, dedicate the executor
+to one repository with `MaxConcurrentReads = 1` and serialize any direct calls.
+Overlapping operations need separate buffers or immutable data. Returning
+from `ExecuteBinaryAsync` alone does not signal the end of consumption.
 
 Both paths use `BlobBatchReader` for batch response validation, including object
 types, payload lengths, missing paths and memory budgets. `BlobHeaderParser`

@@ -30,17 +30,16 @@ namespace GitWrapper.Operations
             }
 
             // Only arrays returned to callers need a copy. Streaming reads already allocate their own.
-            var bytes = await ReadExecutorBufferAsync(spec, budget, token).ConfigureAwait(false);
+            using var lease = await context.AcquireReadAsync(token).ConfigureAwait(false);
+            var bytes = await ReadExecutorBufferAsync(lease, spec, budget, token).ConfigureAwait(false);
             return bytes == null ? null : (byte[])bytes.Clone();
         }
 
-        private async Task<byte[]?> ReadExecutorBufferAsync(string spec, BlobReadBudget budget, CancellationToken token)
+        private static async Task<byte[]?> ReadExecutorBufferAsync(
+            GitRepositoryContext.Lease lease, string spec, BlobReadBudget budget, CancellationToken token)
         {
             var args = new[] { "cat-file", "blob", spec };
-            var result = await context.ReadBinaryAsync(
-                args,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: token).ConfigureAwait(false);
+            var result = await lease.ReadBinaryAsync(args, token).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
@@ -140,7 +139,8 @@ namespace GitWrapper.Operations
                 }, cancellationToken).ConfigureAwait(false);
             }
 
-            var bytes = await ReadExecutorBufferAsync(spec, budget, cancellationToken).ConfigureAwait(false);
+            using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
+            var bytes = await ReadExecutorBufferAsync(lease, spec, budget, cancellationToken).ConfigureAwait(false);
             if (bytes == null)
             {
                 return null;

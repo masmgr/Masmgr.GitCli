@@ -21,7 +21,7 @@ namespace GitWrapper.Operations
             SyncRunner.Run(() => ReadBlobsBatchAsync(objectIds));
 
         /// <summary>Processes distinct IDs in input order. Streams expire when the callback returns.
-        /// Missing blobs have a null stream. Command timeout includes callback time.</summary>
+        /// Missing blobs have a null stream. The built-in executor's timeout includes callback time.</summary>
         public Task ProcessBlobsAsync(IEnumerable<ObjectId> objectIds,
             Func<ObjectId, Stream?, CancellationToken, Task> process, CancellationToken cancellationToken = default) =>
             BlobBatchExecutor.ProcessAsync(_context, objectIds, process, cancellationToken);
@@ -55,7 +55,7 @@ namespace GitWrapper.Operations
         }
 
         /// <summary>Yields one buffered blob per distinct ID in order. Missing values are null.
-        /// The command timeout includes time spent between iterations.</summary>
+        /// The built-in executor's timeout includes time spent between iterations.</summary>
         public IAsyncEnumerable<KeyValuePair<ObjectId, byte[]?>> StreamBlobsAsync(
             IEnumerable<ObjectId> objectIds, CancellationToken cancellationToken = default) =>
             BlobStreamAdapter.StreamAsync(_context, objectIds, cancellationToken);

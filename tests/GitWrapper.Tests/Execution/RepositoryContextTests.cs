@@ -98,11 +98,13 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(version, await new MaintenanceOperations(context).GetGitVersionAsync(deadline.Token));
         }
 
-        [Fact]
-        public async Task StreamingRead_ReleasesWaitingWriterWhenCallbackFails()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task OutputRead_ReleasesWaitingWriterWhenCallbackFails(bool streaming)
         {
             using var temp = new TempDirectory();
-            var recorder = new RecordingGitCommandExecutor.Streaming();
+            var recorder = streaming ? new RecordingGitCommandExecutor.Streaming() : new RecordingGitCommandExecutor();
             var options = new GitRepositoryOptions { CommandExecutor = recorder, MaxConcurrentReads = 1 };
             var location = RepositoryLocation.ForDestination(temp.Path, bare: false);
             var context = GitRepositoryContext.ForRepository(location, new RepositorySettings(options));
@@ -123,7 +125,7 @@ namespace GitWrapper.Tests.Execution
             Assert.NotNull(write);
             await write;
             Assert.Collection(recorder.Requests,
-                read => Assert.Same(recorder.LastOutputRead, read),
+                read => Assert.Equal("cat-file", read.CommandName()),
                 update => Assert.Equal("config", update.CommandName()));
         }
 

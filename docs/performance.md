@@ -162,8 +162,10 @@ pass blob IDs to the read APIs. A present non-blob or mismatched ID fails the ba
 Each distinct ID is requested once, in first-seen order. Missing objects yield
 null and empty blobs yield zero bytes. The synchronous versions omit `Async`.
 The default executor streams directly from Git. Custom executors fall back to
-`ExecuteBinaryAsync` and buffer stdout. Timeouts include callback and iteration
-time. Observe the callback token and await all reads before returning. An
+`ExecuteBinaryAsync` and buffer stdout. Both paths hold a read slot while the
+consumer processes the output. The built-in executor's timeout includes callback
+and iteration time. Custom executors control their own command timeouts.
+Observe the callback token and await all reads before returning. An
 exception stops processing, and earlier callbacks may already have run.
 Prefer a 64-bit host for large batches. On .NET Framework console hosts with
 a UTF-8 BOM on redirected stdin, set `Console.InputEncoding = new System.Text.UTF8Encoding(false)`

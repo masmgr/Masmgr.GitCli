@@ -75,6 +75,16 @@ namespace GitWrapper.Operations
                 _parent?.EnsureAccess(requested);
             }
 
+            // A binary result may borrow the executor's array. The caller must consume it
+            // before releasing this lease.
+            internal Task<GitBinaryCommandResult> ReadBinaryAsync(IReadOnlyList<string> arguments, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                EnsureAccess(RepositoryAccess.Read);
+                var request = Context.CreateRequest(arguments, throwOnNonZeroExitCode: false);
+                return Context.Executor.ExecuteBinaryAsync(request, token);
+            }
+
             public void Dispose()
             {
                 _disposed = true;
@@ -168,34 +178,22 @@ namespace GitWrapper.Operations
         internal async Task ReadOutputAsync(IReadOnlyList<string> arguments, string standardInput,
             Func<Stream, CancellationToken, Task> read, CancellationToken cancellationToken)
         {
+            var request = CreateRequest(arguments, standardInput);
+            using var handle = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
             if (Executor is IGitOutputReader reader)
             {
-                var request = CreateRequest(arguments, standardInput);
-                using var handle = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
                 await reader.ReadOutputAsync(request, read, cancellationToken).ConfigureAwait(false);
                 return;
             }
 
-            // Custom executors complete the command before their buffered output is consumed.
-            var result = await ReadBinaryAsync(arguments, standardInput, cancellationToken: cancellationToken).ConfigureAwait(false);
+            // Hold the same slot while consuming buffered output, including suspended callbacks.
+            var result = await Executor.ExecuteBinaryAsync(request, cancellationToken).ConfigureAwait(false);
             if (!result.IsSuccess)
             {
                 throw CreateClassifiedException(result, arguments);
             }
             using var buffer = new MemoryStream(result.StandardOutput, writable: false);
             await read(buffer, cancellationToken).ConfigureAwait(false);
-        }
-
-        internal async Task<GitBinaryCommandResult> ReadBinaryAsync(
-            IReadOnlyList<string> arguments,
-            string? standardInput = null,
-            bool throwOnNonZeroExitCode = true,
-            CancellationToken cancellationToken = default)
-        {
-            var request = CreateRequest(arguments, standardInput, throwOnNonZeroExitCode: throwOnNonZeroExitCode);
-
-            using var lease = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
-            return await Executor.ExecuteBinaryAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
         internal async Task<GitCommandResult> ReadToStreamAsync(
