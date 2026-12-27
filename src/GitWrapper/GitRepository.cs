@@ -15,6 +15,8 @@ namespace GitWrapper
     /// Entry point for interacting with a Git repository via the Git CLI (powered by CliWrap).
     /// Designed as an async-first (with sync wrappers) replacement for LibGit2Sharp.Repository.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1506",
+        Justification = "The public repository facade exposes all operation groups, options and result types for API compatibility.")]
     public sealed class GitRepository : IGitRepository, IRepositorySnapshotProvider
     {
         private readonly GitRepositoryContext _context;

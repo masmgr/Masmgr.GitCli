@@ -20,6 +20,11 @@ Local package versions are for testing. A successful pack does not publish a rel
 
 ## Building, Testing, and Coverage
 
+The build loads [CodeMetricsConfig.txt](../CodeMetricsConfig.txt) for all projects.
+It limits cyclomatic complexity to 15 and class coupling to 40, and requires a
+maintainability index of at least 20. The public `GitRepository` facade has a
+type-specific CA1506 exception to preserve its existing API across operation groups.
+
 ```powershell
 # Build (enforces analyzers, code style, complexity metrics, and XML documentation)
 dotnet build GitWrapper.sln -c Release

@@ -54,7 +54,7 @@ tests/GitWrapper.Tests/
   - `<AnalysisLevel>latest-recommended</AnalysisLevel>`
   - `<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>`
   - `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
-- `.editorconfig` enforces complexity and maintainability gates (`CA1501`, `CA1502`, `CA1505`, `CA1506`). Keep methods small and focused.
+- `.editorconfig` sets the severity of `CA1501`, `CA1502`, `CA1505`, and `CA1506`. `Directory.Build.props` loads the thresholds from `CodeMetricsConfig.txt`. Keep methods small and focused.
 - `CS1591` is enabled on `src/GitWrapper`: **all public types, methods, properties, and enum members must have concise English XML documentation comments** (`/// <summary>...` or `/// <inheritdoc />`).
 - `Microsoft.CodeAnalysis.PublicApiAnalyzers` tracks the public API surface in `src/GitWrapper/PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`. Update `PublicAPI.Unshipped.txt` whenever adding or modifying public APIs.
 - All documentation (`README.md`, `AGENTS.md`, XML comments) must be written in English.
