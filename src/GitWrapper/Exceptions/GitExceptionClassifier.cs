@@ -37,48 +37,66 @@ namespace GitWrapper.Exceptions
 
             var summary = BuildSummaryMessage(exitCode, standardError, standardOutput, commandDisplay);
 
-            if (ContainsOrdinalIgnoreCase(combined, "not a git repository"))
+            if (IsRepositoryMissing(combined))
             {
                 return new RepositoryNotFoundException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (ContainsOrdinalIgnoreCase(combined, "index.lock") ||
-                ContainsOrdinalIgnoreCase(combined, "Unable to create") && ContainsOrdinalIgnoreCase(combined, ".lock"))
+            if (IsLockFailure(combined))
             {
                 return new LockedFileException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (ContainsOrdinalIgnoreCase(combined, "Authentication failed") ||
-                ContainsOrdinalIgnoreCase(combined, "could not read Username") ||
-                ContainsOrdinalIgnoreCase(combined, "could not read Password") ||
-                ContainsOrdinalIgnoreCase(combined, "Permission denied (publickey") ||
-                ContainsOrdinalIgnoreCase(combined, "terminal prompts disabled"))
+            if (IsAuthenticationFailure(combined))
             {
                 return new GitAuthenticationException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (ContainsOrdinalIgnoreCase(combined, "non-fast-forward") ||
-                ContainsOrdinalIgnoreCase(combined, "Not possible to fast-forward") ||
-                ContainsOrdinalIgnoreCase(combined, "[rejected]") && ContainsOrdinalIgnoreCase(combined, "fetch first"))
+            if (IsNonFastForward(combined))
             {
                 return new NonFastForwardException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (ContainsOrdinalIgnoreCase(combined, "nothing to commit") ||
-                ContainsOrdinalIgnoreCase(combined, "no changes added to commit") ||
-                ContainsOrdinalIgnoreCase(combined, "nothing added to commit"))
+            if (IsEmptyCommit(combined))
             {
                 return new EmptyCommitException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (ContainsOrdinalIgnoreCase(combined, "CONFLICT (") ||
-                ContainsOrdinalIgnoreCase(combined, "Automatic merge failed"))
+            if (IsMergeConflict(combined))
             {
                 return new MergeConflictException(summary, null, exitCode, standardOutput, standardError, commandDisplay);
             }
 
             return new GitException(summary, exitCode, standardOutput, standardError, commandDisplay);
         }
+
+        private static bool IsRepositoryMissing(string output) =>
+            ContainsOrdinalIgnoreCase(output, "not a git repository");
+
+        private static bool IsLockFailure(string output) =>
+            ContainsOrdinalIgnoreCase(output, "index.lock") ||
+            ContainsOrdinalIgnoreCase(output, "Unable to create") && ContainsOrdinalIgnoreCase(output, ".lock");
+
+        private static bool IsAuthenticationFailure(string output) =>
+            ContainsOrdinalIgnoreCase(output, "Authentication failed") ||
+            ContainsOrdinalIgnoreCase(output, "could not read Username") ||
+            ContainsOrdinalIgnoreCase(output, "could not read Password") ||
+            ContainsOrdinalIgnoreCase(output, "Permission denied (publickey") ||
+            ContainsOrdinalIgnoreCase(output, "terminal prompts disabled");
+
+        private static bool IsNonFastForward(string output) =>
+            ContainsOrdinalIgnoreCase(output, "non-fast-forward") ||
+            ContainsOrdinalIgnoreCase(output, "Not possible to fast-forward") ||
+            ContainsOrdinalIgnoreCase(output, "[rejected]") && ContainsOrdinalIgnoreCase(output, "fetch first");
+
+        private static bool IsEmptyCommit(string output) =>
+            ContainsOrdinalIgnoreCase(output, "nothing to commit") ||
+            ContainsOrdinalIgnoreCase(output, "no changes added to commit") ||
+            ContainsOrdinalIgnoreCase(output, "nothing added to commit");
+
+        private static bool IsMergeConflict(string output) =>
+            ContainsOrdinalIgnoreCase(output, "CONFLICT (") ||
+            ContainsOrdinalIgnoreCase(output, "Automatic merge failed");
 
         private static string BuildSummaryMessage(
             int exitCode,

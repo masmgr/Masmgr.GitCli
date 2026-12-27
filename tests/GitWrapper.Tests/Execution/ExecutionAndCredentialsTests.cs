@@ -99,6 +99,8 @@ namespace GitWrapper.Tests.Execution
         [InlineData("no changes added to commit (use \"git add\" and/or \"git commit -a\")", typeof(EmptyCommitException))]
         [InlineData("CONFLICT (content): Merge conflict in file.txt\nAutomatic merge failed; fix conflicts", typeof(MergeConflictException))]
         [InlineData("some unexpected git error", typeof(GitException))]
+        [InlineData("fatal: not a git repository\nUnable to create index.lock", typeof(RepositoryNotFoundException))]
+        [InlineData("Authentication failed\n[rejected] fetch first", typeof(GitAuthenticationException))]
         public void GitExceptionClassifier_ClassifiesKnownErrors(string stderr, Type expectedExceptionType)
         {
             var ex = GitExceptionClassifier.Classify(128, string.Empty, stderr, "git test");
