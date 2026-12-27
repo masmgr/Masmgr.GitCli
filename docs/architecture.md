@@ -212,7 +212,9 @@ finish before the stream is released. Custom executors use their existing
 read-only memory stream. The executor owns that initial allocation.
 
 Both paths use `BlobBatchReader` for batch response validation, including object
-types, payload lengths, missing paths and memory budgets. `BatchInput` owns the
+types, payload lengths, missing paths and memory budgets. `BlobHeaderParser`
+checks full IDs, the blob type and a decimal 64-bit length. Buffering checks
+the byte budget and array size before allocating the payload. `BatchInput` owns the
 shared buffer and checks the final LF and end of output. `BlobStream` limits
 each consumer to one payload. The public
 `CatFileBatchParser.Parse` retains its tolerant behavior for callers parsing

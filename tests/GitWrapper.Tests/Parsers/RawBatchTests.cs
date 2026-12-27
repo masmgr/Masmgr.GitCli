@@ -123,6 +123,44 @@ namespace GitWrapper.Tests.Parsers
 #endif
         }
 
+        [Theory]
+        [InlineData(40, 0L)]
+        [InlineData(64, 2147483648L)]
+        [InlineData(64, long.MaxValue)]
+        public void BlobHeader_PreservesLongLengthAndChecksRequestedId(int width, long size)
+        {
+            var id = new ObjectId(new string('b', width));
+            var other = new ObjectId(new string('a', width));
+            var header = $"{id.Sha} blob {size}";
+
+            Assert.True(BlobHeaderParser.TryParse(header, id, out var byId));
+            Assert.True(BlobHeaderParser.TryParse(header, null, out var byPath));
+            Assert.Equal(size, byId);
+            Assert.Equal(size, byPath);
+            Assert.False(BlobHeaderParser.TryParse(header, other, out _));
+        }
+
+        [Fact]
+        public void PublicBatchParser_StillAcceptsNonBlobPayloads()
+        {
+            var header = new string('a', 40) + " tree 1\nx\n";
+            var result = CatFileBatchParser.Parse(Encoding.ASCII.GetBytes(header), new[] { "tree" });
+            Assert.Equal(new byte[] { (byte)'x' }, result["tree"]);
+        }
+
+        [Theory]
+        [InlineData(1024L, "MaxBlobSizeBytes")]
+        [InlineData(null, "array size")]
+        public async Task PathBatch_ChecksLargeSizesBeforeReadingPayload(long? limit, string expected)
+        {
+            var header = new string('c', 64) + " blob 2147483648\n";
+            using var input = new MemoryStream(Encoding.ASCII.GetBytes(header));
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ReadPathsAsync(input,
+                Paths("a"), new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),
+                new Internal.BlobReadBudget(limit, null), default));
+            Assert.Contains(expected, error.Message);
+        }
+
         [Fact]
         public async Task PathBatch_RejectsOversizedHeaderBeforeReadingPayload()
         {
@@ -167,6 +205,11 @@ namespace GitWrapper.Tests.Parsers
         [InlineData(" blob 1\naX")]
         [InlineData(" blob 1\na\nextra")]
         [InlineData(" tree 0\n\n")]
+        [InlineData(" blob extra 1\nx\n")]
+        [InlineData(" blob +1\nx\n")]
+        [InlineData(" blob  1\nx\n")]
+        [InlineData(" blob 1 \nx\n")]
+        [InlineData(" blob 9223372036854775808\n")]
         [InlineData("0 missing\n")]
         public async Task InvalidBatch_Throws(string suffix)
         {

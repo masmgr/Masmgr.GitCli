@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text;
 
 namespace GitWrapper.Parsers
@@ -53,29 +52,6 @@ namespace GitWrapper.Parsers
             }
 
             return results;
-        }
-
-        internal static bool TryParseHeader(string header, string expectedSpec, out int size)
-        {
-            if (!TryParseObjectSize(header, out size))
-            {
-                if (header != expectedSpec + " missing" && header != expectedSpec + " ambiguous")
-                {
-                    throw new InvalidDataException("Malformed git cat-file header.");
-                }
-                return false;
-            }
-            if (!IsBlobHeader(header))
-            {
-                throw new InvalidDataException("Expected a blob in git cat-file output.");
-            }
-            return true;
-        }
-
-        private static bool IsBlobHeader(string header)
-        {
-            int delimiter = header.IndexOf(" blob ", StringComparison.Ordinal);
-            return delimiter > 0 && Models.ObjectId.TryParse(header.Substring(0, delimiter), out _);
         }
 
         private static bool TryReadHeaderLine(byte[] buffer, ref int offset, out string headerLine)

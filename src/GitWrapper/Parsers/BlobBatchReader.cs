@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -36,9 +35,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var prefix = id.Sha + " blob ";
-                if (!header.StartsWith(prefix, StringComparison.Ordinal) ||
-                    !long.TryParse(header.Substring(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var size))
+                if (!BlobHeaderParser.TryParse(header, id, out var size))
                 {
                     throw new InvalidDataException("Expected a matching blob ID, type and size.");
                 }
@@ -106,8 +103,12 @@ namespace GitWrapper.Parsers
                 {
                     return false;
                 }
-                if (!CatFileBatchParser.TryParseHeader(header, specs[i], out int size))
+                if (!BlobHeaderParser.TryParse(header, expectedId: null, out var size))
                 {
+                    if (header != specs[i] + " missing" && header != specs[i] + " ambiguous")
+                    {
+                        throw new InvalidDataException("Expected a blob or a matching missing or ambiguous response.");
+                    }
                     await consume(i, null, token).ConfigureAwait(false);
                     continue;
                 }
