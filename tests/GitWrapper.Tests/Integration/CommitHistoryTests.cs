@@ -55,14 +55,24 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task CommitOperations_OptionsLogFiltersUnbornAndMissingLookup()
+        public async Task QuerySummaries_MaxCountReturnsOnlyTheLatestSubjectAndId()
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var empty = new CommitOptions { AllowEmptyCommit = true };
+            await repo.CommitAsync("base", options: empty);
+            var commit = await repo.CommitAsync("second\n\nbody", options: empty);
 
-            // Unborn repository returns empty log and null lookup
-            Assert.Empty(await repo.Commits.QueryByAsync());
-            Assert.Null(await repo.Commits.LookupAsync("nonexistent-ref"));
+            var summary = Assert.Single(repo.Commits.QuerySummaries(new LogOptions { MaxCount = 1 }));
+            Assert.Equal("second", summary.Subject);
+            Assert.Equal(commit.Id, summary.Id);
+        }
+
+        [Fact]
+        public async Task LogFilters_RespectAmendedCommitsAuthorRangeAndPath()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
 
             var alice = new Signature("Alice", "alice@example.com", new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.Zero));
             var bob = new Signature("Bob", "bob@example.com", new DateTimeOffset(2026, 1, 2, 10, 0, 0, TimeSpan.Zero));

@@ -9,6 +9,23 @@ namespace GitWrapper.Tests.Integration
     public class MaintenanceIntegrationTests
     {
         [Fact]
+        public async Task Maintenance_WritesMultiPackIndexAfterRepack()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await repo.CommitAsync("first", options: new CommitOptions { AllowEmptyCommit = true });
+
+            if (repo.Maintenance.GetGitVersion() >= new Version(2, 30))
+            {
+                repo.Maintenance.RunAuto();
+            }
+            repo.Maintenance.Repack();
+            repo.Maintenance.WriteMultiPackIndex();
+            Assert.True(repo.Maintenance.CountObjects().PackCount > 0);
+            Assert.True(File.Exists(Path.Combine(temp.Path, ".git", "objects", "pack", "multi-pack-index")));
+        }
+
+        [Fact]
         public async Task Maintenance_CountObjectsGcRepackPruneFsckAndCommitGraph()
         {
             using var temp = new TempDirectory();
