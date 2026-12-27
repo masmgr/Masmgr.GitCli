@@ -349,12 +349,13 @@ Run the [solution checks](versioning.md#building-testing-and-coverage).
 [RepositoryContextTests](../tests/GitWrapper.Tests/Execution/RepositoryContextTests.cs)
 cover nested scopes, configuration snapshots, byte budgets and cancellation.
 [ConcurrencyAndLockingTests](../tests/GitWrapper.Tests/Integration/ConcurrencyAndLockingTests.cs)
-exercise real readers and writers. `ObservedGitCommandExecutor` records when
-Git commands start and finish inside a lease. The ordering tests queue a
-writer after a specific request, using its arguments to distinguish repeated
-commands. Snapshot tests queue the writer as soon as the metadata query
-finishes on attached, unborn and detached HEAD. They check that the writer
-starts only after the final identity query.
+cover reader limits, cancellation and lock recovery.
+[ParallelRepositoryTests](../tests/GitWrapper.Tests/Integration/ParallelRepositoryTests.cs)
+check parallel reads and commits across repository instances.
+[QueuedWriterTests](../tests/GitWrapper.Tests/Integration/QueuedWriterTests.cs)
+use `ObservedGitCommandExecutor` to queue a writer after a specific command
+inside a lease. For example, a writer queued during a snapshot must wait
+until the final identity query finishes.
 
 The queued writer tests use separate deadlines for repository preparation,
 asynchronous opens and the measured operation. `ConcurrencyTestTrace` records

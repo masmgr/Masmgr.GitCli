@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using CliWrap;
 using CliWrap.Buffered;
@@ -78,6 +80,44 @@ namespace GitWrapper.Tests.Execution
                 .ExecuteBufferedAsync();
 
             Assert.Equal(specialPassword, passRes.StandardOutput.TrimEnd('\r', '\n'));
+        }
+
+        [Fact]
+        [Trait("Category", "Concurrency")]
+        public async Task GitAskPassScope_ConcurrentCreationExecutionAndDisposal_HasNoCollisions()
+        {
+            var scriptPaths = new string[10];
+
+            var tasks = Enumerable.Range(0, 10).Select(async i =>
+            {
+                var expectedUser = $"user_{i}";
+                var expectedPass = $"pass!_{i}&secret";
+                var env = new Dictionary<string, string?>();
+
+                using (var scope = GitAskPassScope.Create(expectedUser, expectedPass, env))
+                {
+                    scriptPaths[i] = scope.ScriptPath;
+
+                    var userOut = await Cli.Wrap(scope.ScriptPath)
+                        .WithArguments(args => args.Add("Username for 'https://example.com':"))
+                        .WithEnvironmentVariables(env)
+                        .ExecuteBufferedAsync();
+
+                    var passOut = await Cli.Wrap(scope.ScriptPath)
+                        .WithArguments(args => args.Add("Password for 'https://example.com':"))
+                        .WithEnvironmentVariables(env)
+                        .ExecuteBufferedAsync();
+
+                    Assert.Equal(expectedUser, userOut.StandardOutput.TrimEnd('\r', '\n'));
+                    Assert.Equal(expectedPass, passOut.StandardOutput.TrimEnd('\r', '\n'));
+                }
+            });
+
+            await Task.WhenAll(tasks);
+
+            // All generated paths must be distinct and cleaned up after disposal
+            Assert.Equal(10, scriptPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.All(scriptPaths, p => Assert.False(File.Exists(p)));
         }
 
         [Fact]

@@ -31,6 +31,10 @@ namespace GitWrapper.Tests.Integration
             }
         }
 
+        internal Task<GitRepository> InitializeAsync(string path) =>
+            RunAsync("initialize test repository", token =>
+                TempDirectory.CreateInitializedRepoAsync(path, cancellationToken: token));
+
         internal Task<GitRepository> OpenAsync(string path, GitRepositoryOptions? options = null, string role = "repository") =>
             RunAsync($"open {role}", token => GitRepository.OpenFromAsync(path, options, token));
 
