@@ -53,6 +53,8 @@ namespace GitWrapper.Tests.Properties
             var expected = new Models.ObjectId(ParserTestIds.Sha1A);
             AssertValidOrMalformed(() => Assert.Equal(expected, LogParser.ParseSingle(input, expected).Id));
             AssertValidOrMalformed(() => Assert.NotNull(RepositoryInfoParser.ParseDereferencedHead(input)));
+            _ = RevisionRangeParser.IsExpansion("a..b", input);
+            _ = RevisionRangeParser.IsExpansion("a...b", input);
             AssertLogFraming(input, 10, LogParser.ParseWire);
             AssertLogFraming(input, 4, LogParser.ParseSummaries);
             Assert.NotNull(TreeParser.ParseBlobs(input));

@@ -156,7 +156,8 @@ directory identity. These rules apply only to repository locations.
 For a worktree, the metadata query requests `--show-toplevel` with the Git
 directory, bare flag and HEAD reference. A bare repository omits the worktree
 field. `RepositoryInfoParser` expects a full ref or `HEAD` in the final field.
-Only a quiet miss or Git's specific ambiguous HEAD diagnostic can omit it.
+A missing HEAD line requires either exit 1 without stderr or Git's specific
+ambiguous HEAD diagnostic. The metadata preceding that line must still be valid.
 Malformed metadata raises `InvalidDataException`.
 
 `RevisionResolver` compares the reported name with `symbolic-ref -q HEAD`.
@@ -207,6 +208,19 @@ what the message means for that command. For example, discovery returns
 `null` when Git reports that no parent directory contains a repository.
 An invalid explicit Git directory also matches the broader repository error
 in `GitExceptionClassifier`, so discovery propagates that failure.
+
+For single-value lookups such as `config --get`, `symbolic-ref -q` and
+`rev-parse --verify --quiet`, `GitCommandResult.IsQuietMiss` requires exit 1
+with empty stdout and stderr. Even a newline is output. Unexpected failures
+go through `GitRepositoryContext.CreateClassifiedException`.
+
+The compound repository information query can write metadata before HEAD
+resolution fails. `RepositoryInfoReader` validates the metadata and confirms
+the unborn branch before accepting exit 1 without stderr. For a revision
+range, `rev-parse --verify` can emit the included and excluded IDs before
+returning 1. `RevisionRangeParser` validates the whole expansion before
+a single-commit lookup returns null. Commands such as `diff --quiet` and
+`merge-base --is-ancestor` interpret exit 1 according to their own contracts.
 
 ## Network and history operations
 

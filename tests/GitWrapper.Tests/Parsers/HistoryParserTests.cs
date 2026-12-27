@@ -9,6 +9,19 @@ namespace GitWrapper.Tests.Parsers
 {
     public class HistoryParserTests
     {
+        [Theory]
+        [InlineData("a..b", Sha1A + "\n^" + Sha1B + "\n", true)]
+        [InlineData("a..b", Sha1A + "\n" + Sha1B + "\n", false)]
+        [InlineData("a..b", Sha1A + "\n^" + Sha1B + "\nextra\n", false)]
+        [InlineData("a...b", Sha1A + "\r\n" + Sha1B + "\r\n", true)]
+        [InlineData("a...b", Sha1A + "\n" + Sha1B + "\n^" + Sha1C + "\n^" + Sha1A + "\n", true)]
+        [InlineData("a...b", Sha1A + "\n^" + Sha1B + "\n", false)]
+        [InlineData("a...b", Sha1A + "\n" + Sha1B + "\n^invalid\n", false)]
+        [InlineData("a..b", Sha1A + "\n^" + Sha1B + "0123456789abcdef01234567\n", false)]
+        [InlineData("main", Sha1A + "\n^" + Sha1B + "\n", false)]
+        public void RevisionRange_RequiresTheExpectedIdsAndExclusions(string revision, string output, bool valid) =>
+            Assert.Equal(valid, RevisionRangeParser.IsExpansion(revision, output));
+
         [Fact]
         public void SingleCommit_RequiresOneCompleteRecordWithTheExpectedId()
         {

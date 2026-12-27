@@ -132,7 +132,7 @@ namespace GitWrapper.Tests.Integration
                 Assert.Null(await repo.LookupCommitAsync(revision));
             }
 
-            foreach (var revision in new[] { "HEAD~1", "start", first.Id.ShortSha })
+            foreach (var revision in new[] { "HEAD~1", "start", first.Id.ShortSha, "HEAD^{/o..}" })
             {
                 Assert.Equal(first.Id, repo.Commits.ResolveId(revision));
                 Assert.Equal(first.Id, repo.LookupCommit(revision)!.Id);

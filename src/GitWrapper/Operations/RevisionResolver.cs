@@ -29,7 +29,7 @@ namespace GitWrapper.Operations
 
         private static ResolvedHead ReadSymbolicHead(GitCommandResult result)
         {
-            if (result.IsQuietMiss && result.StandardOutput.Length == 0)
+            if (result.IsQuietMiss)
             {
                 return new ResolvedHead(null);
             }
@@ -62,8 +62,9 @@ namespace GitWrapper.Operations
             }
 
             var missing = result.IsQuietMiss ||
-                (result.ExitCode == GitException.FatalExitCode && GitDiagnostics.IsMissingHeadRef(result.StandardError));
-            if (missing && result.StandardOutput.Length == 0 && await IsUnbornHeadAsync(context, token).ConfigureAwait(false))
+                (result.ExitCode == GitException.FatalExitCode && result.StandardOutput.Length == 0 &&
+                    GitDiagnostics.IsMissingHeadRef(result.StandardError));
+            if (missing && await IsUnbornHeadAsync(context, token).ConfigureAwait(false))
             {
                 return null;
             }
@@ -79,6 +80,12 @@ namespace GitWrapper.Operations
             if (result.IsSuccess)
             {
                 return ParserPrimitives.ParseObjectId(result.StandardOutput);
+            }
+
+            // Even with --verify, Git can emit a complete range expansion before rejecting it.
+            if (result.ExitedOneWithoutStderr && RevisionRangeParser.IsExpansion(revision, result.StandardOutput))
+            {
+                return null;
             }
 
             if (result.IsQuietMiss && (revision != "HEAD" || await IsUnbornHeadAsync(context, token).ConfigureAwait(false)))
@@ -110,7 +117,7 @@ namespace GitWrapper.Operations
             var args = new[] { "show-ref", "--verify", "--quiet", target };
             var reference = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
                 cancellationToken: token).ConfigureAwait(false);
-            if (reference.IsQuietMiss && reference.StandardOutput.Length == 0)
+            if (reference.IsQuietMiss)
             {
                 return new ResolvedHead(target, unborn: true);
             }

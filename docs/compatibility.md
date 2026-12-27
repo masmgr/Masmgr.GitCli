@@ -255,6 +255,13 @@ is omitted, even if another ref is named `HEAD`. Explicit revisions and
 ranges retain Git's lookup rules. Git errors propagate as `GitException`,
 including errors after partial output.
 
+Custom executors should return exit code 1 with both output streams empty
+to signal an absent configuration value, symbolic ref or revision in a quiet
+lookup. Providing partial output with that exit code raises a `GitException`.
+A compound repository information query can still return the repository
+metadata when HEAD is unborn. Single-commit queries accept a complete Git
+range expansion for a range argument and return `null`.
+
 `Config.Get` returns `null` for an absent key and an empty string for an empty
 value. An invalid key reported by Git now raises a `GitException`. Callers that
 previously treated invalid keys as absent should validate the key or handle

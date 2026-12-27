@@ -35,20 +35,23 @@ namespace GitWrapper.Operations
             var args = context.HasWorkTree ? WorkTreeInfoArgs : BareInfoArgs;
             var result = await context.QueryAsync(args, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!result.IsSuccess && !result.IsQuietMiss)
+            // This compound rev-parse writes repository metadata before it tries to resolve HEAD.
+            // Accept exit 1 only with a valid metadata prefix and a confirmed unborn branch below.
+            var missingHead = result.ExitedOneWithoutStderr;
+            if (!result.IsSuccess && !missingHead)
             {
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
             // Git can exit successfully without a symbolic name when another ref is named HEAD.
-            var headOmitted = !result.IsSuccess || GitDiagnostics.IsAmbiguousHead(result.StandardError);
+            var headOmitted = missingHead || GitDiagnostics.IsAmbiguousHead(result.StandardError);
             var parsed = RepositoryInfoParser.Parse(result.StandardOutput, headOmitted)
                 ?? throw new InvalidDataException("Git returned invalid repository information.");
             var gitDir = RepositoryPaths.ResolveRelativePath(context.WorkingDirectory, parsed.GitDirectory);
             var workDir = parsed.WorkTree == null ? null : RepositoryPaths.ResolveAbsolutePath(parsed.WorkTree);
 
             var head = await RevisionResolver.ResolveHeadStateAsync(context, parsed.HeadReference, cancellationToken).ConfigureAwait(false);
-            if (!result.IsSuccess && head.State != HeadState.Unborn)
+            if (missingHead && head.State != HeadState.Unborn)
             {
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
