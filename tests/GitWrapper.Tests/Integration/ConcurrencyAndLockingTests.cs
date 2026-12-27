@@ -30,7 +30,7 @@ namespace GitWrapper.Tests.Integration
             var revision = await CreateLineBreakTreeAsync(temp.Path, token);
 
             const string path = "line\nbreak";
-            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: "rev-parse", async reader =>
+            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: request => request.IsCommand("rev-parse", "--verify"), async reader =>
             {
                 if (readText)
                 {
@@ -68,7 +68,7 @@ namespace GitWrapper.Tests.Integration
             var token = deadline.Token;
             Models.Commit? committed = null;
 
-            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: "rev-parse", async reader =>
+            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: request => request.IsCommand("rev-parse", "--verify"), async reader =>
             {
                 var before = readDetails
                     ? (await reader.Commits.LookupAsync("HEAD", token))?.Id
@@ -83,6 +83,22 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(new[] { "rev-parse", "symbolic-ref", "show-ref", "write" }, order);
             Assert.NotNull(committed);
             Assert.Equal(committed.Id, (await repo.Commits.LookupAsync("HEAD", token))!.Id);
+        }
+
+        [Fact]
+        public async Task HeadCommit_KeepsQueuedWriterOutsideBothShowRefQueries()
+        {
+            using var temp = new TempDirectory();
+            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var token = deadline.Token;
+
+            // The first show-ref reads HEAD. A second one tests the unborn branch with --quiet.
+            var order = await ReadWithQueuedWriteAsync(temp.Path, request => request.IsCommand("show-ref", "--hash"),
+                async reader => Assert.Null(await reader.GetHeadCommitAsync(token)),
+                writer => writer.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true }, cancellationToken: token));
+
+            Assert.Equal(new[] { "show-ref", "symbolic-ref", "show-ref", "write" }, order);
         }
 
         [Fact]
@@ -121,7 +137,7 @@ namespace GitWrapper.Tests.Integration
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var token = deadline.Token;
 
-            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: "status", async reader =>
+            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: request => request.CommandName() == "status", async reader =>
             {
                 Assert.Equal(Models.FileStatus.Unaltered, await reader.GetFileStatusAsync("a[1].txt", token));
             }, writer => writer.Config.SetAsync("test.key", "value", cancellationToken: token));
@@ -129,25 +145,50 @@ namespace GitWrapper.Tests.Integration
             Assert.Equal(new[] { "status", "ls-files", "write" }, order);
         }
 
-        [Fact]
-        public async Task Snapshot_KeepsQueuedWriterOutsideTheEntireRefresh()
+        public enum SnapshotHead { Attached, Unborn, Detached }
+
+        [Theory]
+        [InlineData(SnapshotHead.Attached, false)]
+        [InlineData(SnapshotHead.Unborn, false)]
+        [InlineData(SnapshotHead.Detached, false)]
+        [InlineData(SnapshotHead.Unborn, true)]
+        public async Task Snapshot_KeepsQueuedWriterOutsideTheEntireRefresh(SnapshotHead head, bool queueAfterStatus)
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            Models.Commit? commit = null;
+            if (head != SnapshotHead.Unborn)
+            {
+                commit = await repo.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
+                if (head == SnapshotHead.Detached)
+                {
+                    await repo.CheckoutAsync(commit.Sha);
+                }
+            }
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var token = deadline.Token;
 
-            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: "status", async reader =>
+            bool QueueAfter(GitCommandRequest request) => queueAfterStatus
+                ? request.CommandName() == "status"
+                : request.IsCommand("rev-parse", "--show-toplevel");
+
+            var order = await ReadWithQueuedWriteAsync(temp.Path, QueueAfter, async reader =>
             {
                 var snapshot = await reader.GetSnapshotAsync(cancellationToken: token);
+                Assert.Equal(head == SnapshotHead.Unborn, snapshot.Info.IsHeadUnborn);
+                Assert.Equal(head == SnapshotHead.Detached, snapshot.Info.IsHeadDetached);
+                Assert.Equal(commit?.Id, snapshot.Head!.TipId);
                 Assert.Equal("Test User", snapshot.DefaultSignature!.Name);
             }, writer => writer.Config.SetAsync("user.name", "After refresh", cancellationToken: token));
 
-            Assert.Equal(new[] { "rev-parse", "symbolic-ref", "show-ref", "status", "config", "write" }, order);
+            var expected = head == SnapshotHead.Unborn
+                ? new[] { "rev-parse", "symbolic-ref", "show-ref", "status", "config", "write" }
+                : new[] { "rev-parse", "symbolic-ref", "status", "config", "write" };
+            Assert.Equal(expected, order);
             Assert.Equal("After refresh", await repo.Config.GetAsync("user.name", cancellationToken: token));
         }
 
-        private static async Task<string[]> ReadWithQueuedWriteAsync(string path, string queueAfter,
+        private static async Task<string[]> ReadWithQueuedWriteAsync(string path, Func<GitCommandRequest, bool> queueAfter,
             Func<GitRepository, Task> read, Func<GitRepository, Task> write)
         {
             var reads = new ObservedGitCommandExecutor();
@@ -158,10 +199,10 @@ namespace GitWrapper.Tests.Integration
             Task? pending = null;
 
             // Record every read after discovery, including commands before the writer is queued.
-            reads.Completed = command =>
+            reads.Completed = request =>
             {
-                order.Enqueue(command);
-                if (pending == null && command == queueAfter)
+                order.Enqueue(request.CommandName());
+                if (pending == null && queueAfter(request))
                 {
                     pending = write(writer);
                 }

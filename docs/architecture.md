@@ -310,7 +310,13 @@ cover nested scopes, configuration snapshots, byte budgets and cancellation.
 [ConcurrencyAndLockingTests](../tests/GitWrapper.Tests/Integration/ConcurrencyAndLockingTests.cs)
 exercise real readers and writers. `ObservedGitCommandExecutor` records when
 Git commands start and finish inside a lease. The ordering tests queue a
-writer after a specific read and check the command arguments directly.
+writer after a specific request, using its arguments to distinguish repeated
+commands. Snapshot tests queue the writer as soon as the metadata query
+finishes on attached, unborn and detached HEAD. They check that the writer
+starts only after the final identity query.
+[BlobBufferLifetimeTests](../tests/GitWrapper.Tests/Execution/BlobBufferLifetimeTests.cs)
+check completion, cancellation and early disposal with buffered and streaming
+executors.
 [Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature
 using `RecordingGitCommandExecutor.SingleRequest` to find a command by name.
 Use `TakeRequests()` to inspect one group of calls and start a fresh recording.

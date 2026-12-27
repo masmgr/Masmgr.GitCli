@@ -13,8 +13,8 @@ namespace GitWrapper.Tests.Integration
     {
         private readonly CliWrapGitCommandExecutor _git = new();
 
-        internal Action<string>? Starting { get; set; }
-        internal Action<string>? Completed { get; set; }
+        internal Action<GitCommandRequest>? Starting { get; set; }
+        internal Action<GitCommandRequest>? Completed { get; set; }
 
         public Task<GitCommandResult> ExecuteAsync(GitCommandRequest request, CancellationToken cancellationToken = default) =>
             ObserveAsync(request, () => _git.ExecuteAsync(request, cancellationToken));
@@ -28,29 +28,29 @@ namespace GitWrapper.Tests.Integration
 
         private async Task<T> ObserveAsync<T>(GitCommandRequest request, Func<Task<T>> execute)
         {
-            Starting?.Invoke(request.CommandName());
+            Starting?.Invoke(request);
             var result = await execute();
-            Completed?.Invoke(request.CommandName());
+            Completed?.Invoke(request);
             return result;
         }
 
         public async Task ReadOutputAsync(GitCommandRequest request, Func<Stream, CancellationToken, Task> read,
             CancellationToken cancellationToken)
         {
-            Starting?.Invoke(request.CommandName());
+            Starting?.Invoke(request);
             await ((IGitOutputReader)_git).ReadOutputAsync(request, read, cancellationToken);
-            Completed?.Invoke(request.CommandName());
+            Completed?.Invoke(request);
         }
 
         public async IAsyncEnumerable<string> StreamLinesAsync(GitCommandRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            Starting?.Invoke(request.CommandName());
+            Starting?.Invoke(request);
             await foreach (var line in _git.StreamLinesAsync(request, cancellationToken))
             {
                 yield return line;
             }
-            Completed?.Invoke(request.CommandName());
+            Completed?.Invoke(request);
         }
     }
 }

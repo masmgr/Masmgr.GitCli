@@ -72,6 +72,31 @@ namespace GitWrapper.Tests.Execution
             await nextRead;
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task StreamBlobs_EarlyDisposalReleasesAWaitingWriter(bool streaming)
+        {
+            using var temp = new TempDirectory();
+            var first = new ObjectId(new string('a', 40));
+            var last = new ObjectId(new string('b', 40));
+            var recorder = streaming ? new RecordingGitCommandExecutor.Streaming() : new RecordingGitCommandExecutor();
+            recorder.BinaryOutputs["cat-file"] = Encoding.ASCII.GetBytes($"{first.Sha} blob 1\na\n{last.Sha} blob 1\nb\n");
+            var repo = OpenSingleReader(temp.Path, recorder);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+            Task write;
+            await using (var items = repo.Objects.StreamBlobsAsync(new[] { first, last }, deadline.Token).GetAsyncEnumerator())
+            {
+                Assert.True(await items.MoveNextAsync());
+                write = repo.Config.SetAsync("test.key", "value", cancellationToken: deadline.Token);
+                Assert.False(write.IsCompleted);
+                Assert.Equal("cat-file", Assert.Single(recorder.Requests).CommandName());
+            }
+            await write;
+            Assert.Single(recorder.Requests, request => request.CommandName() == "config");
+        }
+
         [Fact]
         public async Task ReadFileText_HoldsTheReadSlotThroughDecoding()
         {
