@@ -371,8 +371,10 @@ executors.
 [CommandValidation](../tests/GitWrapper.Tests/Execution/CommandValidation.cs)
 checks that rejected arguments never reach Git. Setup, revision, path,
 numeric option and network tests group the checks by input type.
-[Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature
-using `RecordingGitCommandExecutor.SingleRequest` to find a command by name.
+[Execution tests](../tests/GitWrapper.Tests/Execution) check arguments by feature.
+Repository setup, command environments, metadata and Git installation probes
+have separate fixtures.
+Use `RecordingGitCommandExecutor.SingleRequest` to find a command by name.
 Use `TakeRequests()` to inspect one group of calls and start a fresh recording.
 All output modes consult `Respond`, then `CommandResults`, then the default
 result. When the callback returns no result, `BinaryOutputs` can supply raw
