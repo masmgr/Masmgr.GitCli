@@ -153,19 +153,13 @@ namespace GitWrapper.Operations
         // Git's lookup diagnostics and keep all other failures visible to the caller.
         private static void EnsureMissingOrThrow(GitException error)
         {
-            var message = error.StandardError.TrimEnd(ParserPrimitives.LineSeparators);
             if (error.ExitCode == GitException.FatalExitCode)
             {
-                if (message.StartsWith("fatal: invalid object name '", StringComparison.OrdinalIgnoreCase) ||
-                    message.StartsWith("fatal: Not a valid object name ", StringComparison.OrdinalIgnoreCase) ||
-                    (message.StartsWith("fatal: path '", StringComparison.Ordinal) &&
-                     (message.IndexOf(" does not exist in ", StringComparison.Ordinal) >= 0 ||
-                      message.IndexOf(" exists on disk, but not in ", StringComparison.Ordinal) >= 0)))
+                if (GitDiagnostics.IsMissingObject(error.StandardError))
                 {
                     return;
                 }
-                if (message.StartsWith("fatal: git cat-file ", StringComparison.Ordinal) &&
-                    message.EndsWith(": bad file", StringComparison.Ordinal))
+                if (GitDiagnostics.IsNonBlob(error.StandardError))
                 {
                     throw new InvalidDataException("Expected a blob in git cat-file output.", error);
                 }

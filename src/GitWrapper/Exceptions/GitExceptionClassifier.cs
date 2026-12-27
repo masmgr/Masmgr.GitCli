@@ -1,6 +1,6 @@
-using System;
 using System.Collections.Generic;
 using GitWrapper.Execution;
+using GitWrapper.Internal;
 
 namespace GitWrapper.Exceptions
 {
@@ -37,66 +37,38 @@ namespace GitWrapper.Exceptions
 
             var summary = BuildSummaryMessage(exitCode, standardError, standardOutput, commandDisplay);
 
-            if (IsRepositoryMissing(combined))
+            if (GitDiagnostics.IsRepositoryMissing(combined))
             {
                 return new RepositoryNotFoundException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (IsLockFailure(combined))
+            if (GitDiagnostics.IsLockFailure(combined))
             {
                 return new LockedFileException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (IsAuthenticationFailure(combined))
+            if (GitDiagnostics.IsAuthenticationFailure(combined))
             {
                 return new GitAuthenticationException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (IsNonFastForward(combined))
+            if (GitDiagnostics.IsNonFastForward(combined))
             {
                 return new NonFastForwardException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (IsEmptyCommit(combined))
+            if (GitDiagnostics.IsEmptyCommit(combined))
             {
                 return new EmptyCommitException(summary, exitCode, standardOutput, standardError, commandDisplay);
             }
 
-            if (IsMergeConflict(combined))
+            if (GitDiagnostics.IsMergeConflict(combined))
             {
                 return new MergeConflictException(summary, null, exitCode, standardOutput, standardError, commandDisplay);
             }
 
             return new GitException(summary, exitCode, standardOutput, standardError, commandDisplay);
         }
-
-        private static bool IsRepositoryMissing(string output) =>
-            ContainsOrdinalIgnoreCase(output, "not a git repository");
-
-        private static bool IsLockFailure(string output) =>
-            ContainsOrdinalIgnoreCase(output, "index.lock") ||
-            ContainsOrdinalIgnoreCase(output, "Unable to create") && ContainsOrdinalIgnoreCase(output, ".lock");
-
-        private static bool IsAuthenticationFailure(string output) =>
-            ContainsOrdinalIgnoreCase(output, "Authentication failed") ||
-            ContainsOrdinalIgnoreCase(output, "could not read Username") ||
-            ContainsOrdinalIgnoreCase(output, "could not read Password") ||
-            ContainsOrdinalIgnoreCase(output, "Permission denied (publickey") ||
-            ContainsOrdinalIgnoreCase(output, "terminal prompts disabled");
-
-        private static bool IsNonFastForward(string output) =>
-            ContainsOrdinalIgnoreCase(output, "non-fast-forward") ||
-            ContainsOrdinalIgnoreCase(output, "Not possible to fast-forward") ||
-            ContainsOrdinalIgnoreCase(output, "[rejected]") && ContainsOrdinalIgnoreCase(output, "fetch first");
-
-        private static bool IsEmptyCommit(string output) =>
-            ContainsOrdinalIgnoreCase(output, "nothing to commit") ||
-            ContainsOrdinalIgnoreCase(output, "no changes added to commit") ||
-            ContainsOrdinalIgnoreCase(output, "nothing added to commit");
-
-        private static bool IsMergeConflict(string output) =>
-            ContainsOrdinalIgnoreCase(output, "CONFLICT (") ||
-            ContainsOrdinalIgnoreCase(output, "Automatic merge failed");
 
         private static string BuildSummaryMessage(
             int exitCode,
@@ -118,11 +90,6 @@ namespace GitWrapper.Exceptions
             return string.IsNullOrEmpty(commandDisplay)
                 ? $"Git command failed (exit code {exitCode}): {detail}"
                 : $"Git command '{commandDisplay}' failed (exit code {exitCode}): {detail}";
-        }
-
-        private static bool ContainsOrdinalIgnoreCase(string source, string value)
-        {
-            return source.IndexOf(value, StringComparison.OrdinalIgnoreCase) >= 0;
         }
     }
 }

@@ -11,6 +11,26 @@ namespace GitWrapper.Tests.Execution
 {
     public class RepositoryCommandTests
     {
+        [Theory]
+        [InlineData("fatal: not a git repository (or any of the parent directories): .git")]
+        [InlineData("fatal: not a git repository (or any parent up to mount point /mnt)")]
+        public async Task Discovery_ReturnsNullWhenNoParentIsARepository(string diagnostic)
+        {
+            using var temp = new Integration.TempDirectory();
+            var options = new GitRepositoryOptions { CommandExecutor = new RecordingGitCommandExecutor(128, stderr: diagnostic) };
+            Assert.Null(await GitRepository.DiscoverAsync(temp.Path, options));
+        }
+
+        [Fact]
+        public async Task Discovery_PropagatesAnInvalidExplicitGitDirectory()
+        {
+            using var temp = new Integration.TempDirectory();
+            const string diagnostic = "fatal: not a git repository: /invalid";
+            var options = new GitRepositoryOptions { CommandExecutor = new RecordingGitCommandExecutor(128, stderr: diagnostic) };
+            var error = await Assert.ThrowsAsync<Exceptions.RepositoryNotFoundException>(() => GitRepository.DiscoverAsync(temp.Path, options));
+            Assert.Equal(diagnostic, error.StandardError);
+        }
+
         [Fact]
         public async Task Status_DisablesOptionalIndexLocksForCustomExecutors()
         {

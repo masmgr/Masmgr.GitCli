@@ -34,8 +34,7 @@ namespace GitWrapper.Operations
                 return result.StandardOutput;
             }
 
-            // Never reinterpret a bad explicit revision or a failure after partial output as empty history.
-            if (useDefaultHead && records?.HasOutput != true && IsUnbornDiagnostic(result) &&
+            if (useDefaultHead && IsEmptyHistoryCandidate(result, records) &&
                 await RevisionResolver.IsUnbornHeadAsync(locked, token).ConfigureAwait(false))
             {
                 return string.Empty;
@@ -44,14 +43,11 @@ namespace GitWrapper.Operations
             throw GitRepositoryContext.CreateClassifiedException(result, args);
         }
 
-        private static bool IsUnbornDiagnostic(GitCommandResult result)
-        {
-            var message = result.StandardError.TrimEnd(ParserPrimitives.LineSeparators);
-            return result.ExitCode == GitException.FatalExitCode && result.StandardOutput.Length == 0 &&
-                message.IndexOfAny(ParserPrimitives.LineSeparators) < 0 &&
-                message.StartsWith("fatal: your current branch '", StringComparison.Ordinal) &&
-                message.EndsWith("' does not have any commits yet", StringComparison.Ordinal);
-        }
+        // A failure after any buffered or streamed output cannot mean empty history.
+        private static bool IsEmptyHistoryCandidate(GitCommandResult result, CommitRecordStream? records) =>
+            result.ExitCode == GitException.FatalExitCode &&
+            result.StandardOutput.Length == 0 && records?.HasOutput != true &&
+            GitDiagnostics.IsUnbornBranch(result.StandardError);
 
         private static List<string> BuildLogArgs(LogOptions options, string formatString)
         {

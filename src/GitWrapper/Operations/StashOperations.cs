@@ -69,7 +69,7 @@ namespace GitWrapper.Operations
 
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
             var result = await lease.Context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (result.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators) == "No local changes to save")
+            if (GitDiagnostics.IsEmptyStash(result.StandardOutput))
             {
                 return null;
             }

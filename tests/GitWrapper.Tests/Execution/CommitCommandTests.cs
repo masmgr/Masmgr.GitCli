@@ -25,6 +25,18 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(new[] { "show-ref", "--verify", "--quiet", "refs/heads/main\u3000" }, check.Arguments);
         }
 
+        [Theory]
+        [InlineData(1, "fatal: your current branch 'main' does not have any commits yet")]
+        [InlineData(128, "fatal: your current branch 'main' does not have any commits yet\nfatal: corrupted object")]
+        public async Task ImplicitLogFailure_RequiresAnIsolatedFatalDiagnostic(int exitCode, string message)
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(exitCode, stderr: message);
+            var repo = recorder.CreateRepository(temp.Path);
+            await Assert.ThrowsAnyAsync<Exceptions.GitException>(() => repo.Commits.QueryByAsync());
+            Assert.Equal("log", Assert.Single(recorder.Requests).Arguments[0]);
+        }
+
         [Fact]
         public async Task ExplicitRange_NeverFallsBackToCheckingHead()
         {

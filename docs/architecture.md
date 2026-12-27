@@ -45,6 +45,7 @@ flowchart TD
 | Repository commands and lease lifetime | [GitRepositoryContext](../src/GitWrapper/Operations/GitRepositoryContext.cs) | Hold the read slot until the caller disposes the log enumerator |
 | Cross-instance and cross-process coordination | [RepositoryGate](../src/GitWrapper/Internal/RepositoryGate.cs) | Wait for readers to finish before admitting an exclusive command |
 | Process setup, pipes, timeout, credentials and tracing | [Execution](../src/GitWrapper/Execution) | Scope temporary credentials to one process |
+| Diagnostic text | [GitDiagnostics](../src/GitWrapper/Internal/GitDiagnostics.cs) | Recognize Git messages in the C locale for operations and exception classification |
 | Git output formats | [Parsers](../src/GitWrapper/Parsers) | Decode NUL-separated status entries into model objects |
 
 The public facade exposes many existing types. Keep command logic in the feature
@@ -112,6 +113,14 @@ Both repository status and single-file status set `GIT_OPTIONAL_LOCKS=0` in
 a shared read. Custom executors should apply the supplied environment to the
 child process. The default executor combines the request with its locale and
 prompt defaults. Direct and raw commands use Git's own optional lock behavior.
+
+## Interpreting Git diagnostics
+
+`GitDiagnostics` matches text. Each operation checks the exit code and decides
+what the message means for that command. For example, discovery returns
+`null` when Git reports that no parent directory contains a repository.
+An invalid explicit Git directory also matches the broader repository error
+in `GitExceptionClassifier`, so discovery propagates that failure.
 
 ## Network and history operations
 
