@@ -49,7 +49,10 @@ namespace GitWrapper.Parsers
                 string path;
                 string? describe = null;
 
-                var openParen = pathAndDescribe.LastIndexOf(DescribePrefix, StringComparison.Ordinal);
+                // Git omits the description for uninitialized and conflicted modules.
+                var openParen = status is SubmoduleStatus.Initialized or SubmoduleStatus.Modified
+                    ? pathAndDescribe.LastIndexOf(DescribePrefix, StringComparison.Ordinal)
+                    : -1;
                 if (openParen > 0 && pathAndDescribe.EndsWith(")", StringComparison.Ordinal))
                 {
                     path = pathAndDescribe.Substring(0, openParen);

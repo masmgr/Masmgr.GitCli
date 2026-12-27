@@ -7,13 +7,14 @@ namespace GitWrapper.Tests.Integration
 {
     public class SubmoduleTests
     {
-        [Fact]
-        public async Task List_UninitializedSubmodulePreservesUnicodeWhitespace()
+        [Theory]
+        [InlineData("\u3000module\u3000")]
+        [InlineData("lib (copy)")]
+        public async Task List_UninitializedSubmodulePreservesEntirePath(string path)
         {
             using var temp = new TempDirectory();
             var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
             var commit = await repo.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true });
-            const string path = "\u3000module\u3000";
 
             // A gitlink and a path mapping are enough for status, without a clone or network access.
             await repo.ExecuteRawAsync(new[] { "config", "--file", ".gitmodules", "submodule.lib.path", path });
@@ -22,6 +23,7 @@ namespace GitWrapper.Tests.Integration
             var module = Assert.Single(await repo.Submodules.ListAsync());
             Assert.Equal(SubmoduleStatus.Uninitialized, module.Status);
             Assert.Equal(path, module.Path);
+            Assert.Null(module.Describe);
         }
     }
 }

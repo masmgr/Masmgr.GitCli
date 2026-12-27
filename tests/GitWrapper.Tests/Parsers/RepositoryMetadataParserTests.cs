@@ -98,6 +98,21 @@ namespace GitWrapper.Tests.Parsers
         }
 
         [Fact]
+        public void Submodules_OnlyCheckedOutModulesHaveDescriptions()
+        {
+            var modules = SubmoduleParser.Parse(
+                $"-{Sha1A} lib (copy)\nU{Sha1B} lib (old)\n {Sha1A} lib (copy) (v1)\n+{Sha1C} lib (new) (heads/main)\n");
+            Assert.Equal("lib (copy)", modules[0].Path);
+            Assert.Null(modules[0].Describe);
+            Assert.Equal("lib (old)", modules[1].Path);
+            Assert.Null(modules[1].Describe);
+            Assert.Equal("lib (copy)", modules[2].Path);
+            Assert.Equal("v1", modules[2].Describe);
+            Assert.Equal("lib (new)", modules[3].Path);
+            Assert.Equal("heads/main", modules[3].Describe);
+        }
+
+        [Fact]
         public void SubmoduleParser_MapsAllStatusPrefixes()
         {
             var subOut =

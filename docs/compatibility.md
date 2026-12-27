@@ -171,6 +171,9 @@ named `main` and one named `main` followed by U+3000 are distinct.
 `Maintenance.Clean` and `Submodules.List` preserve whitespace at the edges
 of the path reported by Git. A dry run and the corresponding removal use
 the same path parsing rules.
+For uninitialized and conflicted submodules, a trailing parenthesized
+suffix such as `lib (copy)` is part of the path. Only checked-out modules
+can have a separate description.
 
 During a conflict, Git can report both an unmerged and a modified record for
 one path. `Diff.Compare` pairs each record with its own line counts in
