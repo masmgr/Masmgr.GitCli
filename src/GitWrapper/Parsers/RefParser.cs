@@ -18,6 +18,31 @@ namespace GitWrapper.Parsers
         public const string TagFormat =
             "%(refname)%1f%(refname:short)%1f%(objecttype)%1f%(objectname)%1f%(*objectname)%1f%(taggername)%1f%(taggeremail)%1f%(taggerdate:iso-strict)%1f%(contents)%1e";
 
+        // Keep the public TagFormat compatible with existing consumers. Git adds
+        // a newline after each formatted ref, including the trailing NUL.
+        internal const string TagWireFormat =
+            "%(refname)%00%(refname:short)%00%(objecttype)%00%(objectname)%00%(*objectname)%00%(taggername)%00%(taggeremail)%00%(taggerdate:iso-strict)%00%(contents)%00";
+
+        internal static IReadOnlyList<Tag> ParseTagWire(string output)
+        {
+            var tags = new List<Tag>();
+            var fields = new string[9];
+            int offset = 0;
+            while (offset < output.Length)
+            {
+                for (int i = 0; i < fields.Length; i++)
+                {
+                    if (!ParserPrimitives.TryReadField(output, ref offset, out fields[i]))
+                    {
+                        return tags;
+                    }
+                }
+                fields[0] = fields[0].TrimStart(ParserPrimitives.LineSeparators);
+                AddTag(tags, fields);
+            }
+            return tags;
+        }
+
         /// <summary>Parses branch reference output formatted with <see cref="BranchFormat"/>.</summary>
         public static IReadOnlyList<Branch> ParseBranches(string output)
         {
@@ -90,23 +115,27 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var fields = record.Split(ParserPrimitives.FieldSeparator, StringSplitOptions.None);
+                var fields = record.Split(ParserPrimitives.FieldSeparator, 9);
                 if (fields.Length < 9)
                 {
                     continue;
                 }
 
-                var tag = string.Equals(fields[2], "tag", StringComparison.Ordinal)
-                    ? ParseAnnotatedTag(fields)
-                    : ParseLightweightTag(fields);
-
-                if (tag != null)
-                {
-                    tags.Add(tag);
-                }
+                AddTag(tags, fields);
             }
 
             return tags;
+        }
+
+        private static void AddTag(List<Tag> tags, string[] fields)
+        {
+            var tag = string.Equals(fields[2], "tag", StringComparison.Ordinal)
+                ? ParseAnnotatedTag(fields)
+                : ParseLightweightTag(fields);
+            if (tag != null)
+            {
+                tags.Add(tag);
+            }
         }
 
         private static Tag? ParseAnnotatedTag(string[] fields)

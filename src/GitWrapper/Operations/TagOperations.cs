@@ -27,10 +27,10 @@ namespace GitWrapper.Operations
         public async Task<IReadOnlyList<Tag>> ListAsync(CancellationToken cancellationToken = default)
         {
             var result = await _context.RunAsync(
-                new[] { "for-each-ref", "--format=" + RefParser.TagFormat, "refs/tags" },
+                new[] { "for-each-ref", "--format=" + RefParser.TagWireFormat, "refs/tags" },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            return RefParser.ParseTags(result.StandardOutput);
+            return RefParser.ParseTagWire(result.StandardOutput);
         }
 
         /// <summary>Synchronous wrapper for <see cref="ListAsync"/>.</summary>
@@ -46,10 +46,10 @@ namespace GitWrapper.Operations
                 : "refs/tags/" + tagName;
 
             var result = await _context.RunAsync(
-                new[] { "for-each-ref", "--format=" + RefParser.TagFormat, refPattern },
+                new[] { "for-each-ref", "--format=" + RefParser.TagWireFormat, refPattern },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var tags = RefParser.ParseTags(result.StandardOutput);
+            var tags = RefParser.ParseTagWire(result.StandardOutput);
             return tags.FirstOrDefault(t => string.Equals(t.CanonicalName, refPattern, StringComparison.Ordinal));
         }
 

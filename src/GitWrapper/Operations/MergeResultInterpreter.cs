@@ -51,7 +51,11 @@ namespace GitWrapper.Operations
                 }
 
                 status = await ClassifyMergeAsync(context, previousHead, head, target, cancellationToken).ConfigureAwait(false);
-                if (status == MergeStatus.NonFastForward && args.Contains("--rebase"))
+                // A configured pull rebase can rewrite local history without --rebase.
+                // A merge commit always retains the previous HEAD as an ancestor.
+                if (args[0] == "pull" && status == MergeStatus.NonFastForward &&
+                    (args.Contains("--rebase") || (previousHead != null && head != null &&
+                    !await IsAncestorAsync(context, previousHead, head, cancellationToken).ConfigureAwait(false))))
                 {
                     status = MergeStatus.Rebased;
                 }
@@ -102,15 +106,22 @@ namespace GitWrapper.Operations
             }
 
             // A squash or a pending --no-commit merge can leave HEAD unchanged.
-            var args = new[] { "merge-base", "--is-ancestor", target.Sha, after.Sha };
+            return await IsAncestorAsync(context, target, after, cancellationToken).ConfigureAwait(false)
+                ? MergeStatus.UpToDate : MergeStatus.PendingCommit;
+        }
+
+        private static async Task<bool> IsAncestorAsync(GitRepositoryContext context, ObjectId ancestor,
+            ObjectId descendant, CancellationToken cancellationToken)
+        {
+            var args = new[] { "merge-base", "--is-ancestor", ancestor.Sha, descendant.Sha };
             var result = await context.RunAsync(args, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (result.ExitCode > 1)
+            if (result.ExitCode != 0 && result.ExitCode != 1)
             {
                 throw GitRepositoryContext.CreateClassifiedException(result, args);
             }
 
-            return result.IsSuccess ? MergeStatus.UpToDate : MergeStatus.PendingCommit;
+            return result.IsSuccess;
         }
 
         private static async Task<IReadOnlyList<string>> GetConflictedFilesAsync(

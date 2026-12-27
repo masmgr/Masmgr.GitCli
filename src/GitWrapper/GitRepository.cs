@@ -306,7 +306,7 @@ namespace GitWrapper
             }
 
             var path = File.Exists(startingPath) ? Path.GetDirectoryName(Path.GetFullPath(startingPath)) : startingPath;
-            var root = RepositoryPaths.WorkingRoot(Path.GetFullPath(path ?? gitDir));
+            var root = RepositoryPaths.WorkingRoot(Path.GetFullPath(path ?? gitDir), gitDir);
             return new GitRepository(CreateContext(root, repositoryOptions));
         }
 
@@ -654,14 +654,24 @@ namespace GitWrapper
             SyncRunner.Run(() => ResetAsync(resetMode, committish));
 
         /// <inheritdoc />
-        public Task<GitCommandResult> ExecuteRawAsync(
+        public async Task<GitCommandResult> ExecuteRawAsync(
             IReadOnlyList<string> arguments,
             bool throwOnNonZeroExitCode = true,
-            CancellationToken cancellationToken = default) =>
-            _context.RunAsync(
+            CancellationToken cancellationToken = default)
+        {
+            Guard.NotNull(arguments, nameof(arguments));
+            if (arguments.Count == 0)
+            {
+                throw new ArgumentException("A Git command is required.", nameof(arguments));
+            }
+
+            // Arbitrary Git options can turn a normally read-only command into a write.
+            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            return await lease.Context.RunAsync(
                 arguments,
                 throwOnNonZeroExitCode: throwOnNonZeroExitCode,
-                cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
 
         /// <inheritdoc />
         public GitCommandResult ExecuteRaw(IReadOnlyList<string> arguments, bool throwOnNonZeroExitCode = true) =>

@@ -33,7 +33,7 @@ namespace GitWrapper.Options
     /// <summary>Options for <c>git pull</c>.</summary>
     public sealed class PullOptions
     {
-        /// <summary>Gets or sets whether to rebase. Incompatible with fast-forward-only integration.</summary>
+        /// <summary>Requests --rebase when true. Otherwise Git uses its configured pull strategy.</summary>
         public bool Rebase { get; set; }
 
         /// <summary>Gets or sets the fast-forward strategy.</summary>

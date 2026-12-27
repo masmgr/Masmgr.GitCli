@@ -190,6 +190,7 @@ namespace GitWrapper.Tests.Properties
             _ = GitEnvironment.ParseVersion(input);
             Assert.NotNull(RefParser.ParseBranches(input));
             Assert.NotNull(RefParser.ParseTags(input));
+            Assert.NotNull(RefParser.ParseTagWire(input));
             Assert.NotNull(DiffParser.ParseNameStatusZ(input));
             Assert.NotNull(DiffParser.ParseNumStatZ(input));
             Assert.NotNull(StashParser.Parse(input));

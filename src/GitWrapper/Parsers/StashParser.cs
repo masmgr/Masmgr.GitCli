@@ -32,7 +32,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var fields = record.Split(ParserPrimitives.FieldSeparator, StringSplitOptions.None);
+                var fields = record.Split(ParserPrimitives.FieldSeparator, 4);
                 if (fields.Length < 4)
                 {
                     continue;

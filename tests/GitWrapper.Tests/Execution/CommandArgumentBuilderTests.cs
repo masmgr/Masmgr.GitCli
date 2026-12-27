@@ -14,6 +14,29 @@ namespace GitWrapper.Tests.Execution
     public class CommandArgumentBuilderTests
     {
         [Fact]
+        public async Task TagQueries_UseNullTerminatedFields()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            await repo.Tags.ListAsync();
+            await repo.Tags.GetAsync("v1");
+            const string format = "--format=%(refname)%00%(refname:short)%00%(objecttype)%00%(objectname)%00%(*objectname)%00%(taggername)%00%(taggeremail)%00%(taggerdate:iso-strict)%00%(contents)%00";
+            Assert.Equal(new[] { "for-each-ref", format, "refs/tags" }, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "for-each-ref", format, "refs/tags/v1" }, recorder.Requests[1].Arguments);
+        }
+
+        [Fact]
+        public async Task RawEmptyArguments_AreRejectedBeforeExecution()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.ExecuteRawAsync(Array.Empty<string>()));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
         public async Task MergeAsync_ChecksAncestryWhenHeadIsUnchanged()
         {
             var id = new string('a', 40);

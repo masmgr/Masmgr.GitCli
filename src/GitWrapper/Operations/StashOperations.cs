@@ -68,7 +68,7 @@ namespace GitWrapper.Operations
 
             using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
             var result = await lease.Context.RunAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (result.StandardOutput.IndexOf("No local changes to save", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (result.StandardOutput.TrimEnd(ParserPrimitives.LineSeparators) == "No local changes to save")
             {
                 return null;
             }

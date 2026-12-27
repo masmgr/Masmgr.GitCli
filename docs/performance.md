@@ -25,6 +25,8 @@ Up to four reads can run at once per repository by default. Fetch, checkout, com
 maintenance and other updates run exclusively. Once an update acquires the admission
 lock, it waits for active readers to finish and blocks new readers until it exits.
 Independent repositories can progress at the same time.
+Raw commands always run exclusively, including read-only invocations, because
+arbitrary Git options can change which resources a command updates.
 
 ```csharp
 var options = new GitWrapper.Options.GitRepositoryOptions { MaxConcurrentReads = 2 };

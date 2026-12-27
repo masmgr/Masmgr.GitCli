@@ -35,17 +35,22 @@ namespace GitWrapper.Internal
                 right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
                 Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-        internal static string WorkingRoot(string path)
+        internal static string WorkingRoot(string path, string? discoveredGitDir = null)
         {
             for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent)
             {
                 var marker = Path.Combine(dir.FullName, ".git");
-                if (Directory.Exists(marker) || File.Exists(marker))
+                // Git skips incomplete .git directories. Once discovery has run, only
+                // accept the directory selected by Git, even if a nearer marker exists.
+                if (File.Exists(marker) || (discoveredGitDir == null
+                    ? File.Exists(Path.Combine(marker, "HEAD"))
+                    : SameDirectory(marker, discoveredGitDir)))
                 {
                     return dir.FullName;
                 }
 
-                if (File.Exists(Path.Combine(dir.FullName, "HEAD")))
+                if ((discoveredGitDir == null || SameDirectory(dir.FullName, discoveredGitDir)) &&
+                    File.Exists(Path.Combine(dir.FullName, "HEAD")))
                 {
                     if (File.Exists(Path.Combine(dir.FullName, "commondir")))
                     {

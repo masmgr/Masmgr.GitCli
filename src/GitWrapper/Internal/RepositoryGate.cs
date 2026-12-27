@@ -36,14 +36,18 @@ namespace GitWrapper.Internal
         // Unknown commands and commands with both read and write forms default to exclusive.
         internal static bool IsRead(IReadOnlyList<string> args)
         {
-            var i = args[0] == "--literal-pathspecs" ? 1 : 0;
+            var i = args.Count > 0 && args[0] == "--literal-pathspecs" ? 1 : 0;
+            if (args.Count <= i)
+            {
+                return false;
+            }
             return args[i] switch
             {
                 "diff" or "log" or "cat-file" or "ls-tree" or "ls-files" or "for-each-ref" or
                 "rev-parse" or "rev-list" or "merge-base" or "blame" or "show" or "show-ref" or
                 "ls-remote" or "archive" or "count-objects" or "status" or "describe" => true,
-                "worktree" or "stash" => args[i + 1] == "list",
-                "remote" => args[i + 1] is "get-url" or "-v",
+                "worktree" or "stash" => args.Count > i + 1 && args[i + 1] == "list",
+                "remote" => args.Count == i + 2 && args[i + 1] == "-v",
                 _ => false
             };
         }

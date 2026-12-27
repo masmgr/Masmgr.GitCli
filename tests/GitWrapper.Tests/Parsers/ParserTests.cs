@@ -12,6 +12,23 @@ namespace GitWrapper.Tests.Parsers
         private const string Sha1B = "fedcba9876543210fedcba9876543210fedcba98";
         private const string Sha1C = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
+        [Fact]
+        public void TagWire_PreservesMessageAndIgnoresIncompleteRecord()
+        {
+            const string message = "before\u001fmiddle\u001eafter";
+            var record = $"refs/tags/v1\0v1\0tag\0{Sha1A}\0{Sha1B}\0\0\0\0{message}\n\0";
+            var tag = Assert.Single(RefParser.ParseTagWire(record + "\r\nrefs/tags/partial\0"));
+            Assert.Equal(message, tag.AnnotationMessage);
+            Assert.Equal(Sha1B, tag.TargetId.Sha);
+        }
+
+        [Fact]
+        public void StashParser_PreservesFieldSeparatorInMessage()
+        {
+            var stash = Assert.Single(StashParser.Parse($"stash@{{0}}\u001f{Sha1A}\u001f\u001fa\u001fb\0"));
+            Assert.Equal("a\u001fb", stash.Message);
+        }
+
         [Theory]
         [InlineData("9223372036854775807", "+0000")]
         [InlineData("253402300799", "+1400")]
