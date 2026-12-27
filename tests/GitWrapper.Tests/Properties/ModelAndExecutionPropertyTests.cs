@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using FsCheck;
 using FsCheck.Xunit;
 using GitWrapper.Credentials;
 using GitWrapper.Exceptions;
 using GitWrapper.Models;
+using GitWrapper.Tests.Execution;
+using GitWrapper.Tests.Integration;
 using Xunit;
 
 namespace GitWrapper.Tests.Properties
@@ -82,6 +85,25 @@ namespace GitWrapper.Tests.Properties
             Assert.Equal(exitCode, ex.ExitCode);
             Assert.Equal(stdout.Get, ex.StandardOutput);
             Assert.Equal(stderr.Get, ex.StandardError);
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public async Task FileBatch_NormalizesAliasesButKeepsIndependentResults(GitRelativePath path)
+        {
+            using var temp = new TempDirectory();
+            var record = new string('a', 40) + " blob 1\nx\n";
+            var recorder = new RecordingGitCommandExecutor(stdout: record + record);
+            var repo = recorder.CreateRepository(temp.Path);
+            var alias = "\\" + path.Value.Replace('/', '\\');
+
+            var files = await repo.Objects.ReadFilesBatchAsync("HEAD", new[] { path.Value, alias, path.Value });
+
+            var spec = $"HEAD:{path.Value}\n";
+            Assert.Equal(spec + spec, Assert.Single(recorder.Requests).StandardInput);
+            Assert.Equal(2, files.Count);
+            Assert.Equal(new byte[] { (byte)'x' }, files[path.Value]);
+            Assert.Equal(files[path.Value], files[alias]);
+            Assert.NotSame(files[path.Value], files[alias]);
         }
 
         [Property(Arbitrary = new[] { typeof(GitArbitraries) })]

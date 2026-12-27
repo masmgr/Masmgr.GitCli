@@ -14,8 +14,8 @@ namespace GitWrapper.Tests.Properties
     {
         [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
         public void DiffParser_Merge_PreservesAllEntriesAndSumsLineCounts(
-            GitRelativePath pathA,
-            GitRelativePath pathB,
+            NullDelimitedPath pathA,
+            NullDelimitedPath pathB,
             bool samePath,
             NonNegativeInt addedA,
             NonNegativeInt deletedA,
@@ -39,12 +39,25 @@ namespace GitWrapper.Tests.Properties
             var stats = new PatchStats(merged);
 
             Assert.Equal(2, stats.Files.Count);
+            Assert.Equal(p1, stats.Files[0].Path);
+            Assert.Equal(p2, stats.Files[1].Path);
             Assert.Equal(addedA.Get, stats.Files[0].LinesAdded);
             Assert.Equal(addedB.Get, stats.Files[1].LinesAdded);
             Assert.Equal(deletedA.Get, stats.Files[0].LinesDeleted);
             Assert.Equal(deletedB.Get, stats.Files[1].LinesDeleted);
             Assert.Equal(addedA.Get + addedB.Get, stats.TotalLinesAdded);
             Assert.Equal(deletedA.Get + deletedB.Get, stats.TotalLinesDeleted);
+        }
+
+        [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
+        public void TreeParser_PreservesTheEntirePathAfterTheFirstTab(ValidSha1 sha, NullDelimitedPath path)
+        {
+            var record = $"100644 blob {sha.Value}\t{path.Value}\0";
+
+            var blob = Assert.Single(TreeParser.ParseBlobs(record));
+
+            Assert.Equal(path.Value, blob.Key);
+            Assert.Equal(new ObjectId(sha.Value), blob.Value);
         }
 
         [Property(Arbitrary = new[] { typeof(GitArbitraries) })]

@@ -41,6 +41,14 @@ namespace GitWrapper.Tests.Properties
         public override string ToString() => Value;
     }
 
+    // Paths in -z records can contain tabs and line breaks, even on hosts that reject those names.
+    public sealed class NullDelimitedPath(string value)
+    {
+        public string Value { get; } = value;
+
+        public override string ToString() => Value.Replace("\t", "\\t").Replace("\r", "\\r").Replace("\n", "\\n");
+    }
+
     public sealed class SingleLineText
     {
         public string Value { get; }
@@ -72,11 +80,18 @@ namespace GitWrapper.Tests.Properties
     {
         private static readonly char[] HexChars = "0123456789abcdefABCDEF".ToCharArray();
 
-        private static readonly string[] PathSegments =
+        private static readonly string[] PortableSegments =
         {
             "src", "docs", "tests", "日本語フォルダ", "my dir", "file.cs",
-            "README.md", "日本語 ファイル.txt", "a-b_c.v1", "space name.json"
+            "README.md", "日本語 ファイル.txt", "a-b_c.v1", "space name.json",
+            "-leading", "file[1].txt", "(draft)", "O'Brien", "\u3000leading", "trailing\u3000", "non\u00a0breaking"
         };
+
+        private static readonly string[] NullDelimitedSegments = PortableSegments.Concat(new[]
+        {
+            " leading", "trailing ", ":(glob)*", ":(literal)name", "a?b", "*.cs",
+            "\tstart", "tab\tname", "end\t", "\nstart", "line\nbreak", "return\rname", "end\r", "crlf\r\nname"
+        }).ToArray();
 
         private static readonly string[] TextTokens =
         {
@@ -96,11 +111,16 @@ namespace GitWrapper.Tests.Properties
                .Select(chars => new ValidSha256(new string(chars)))
                .ToArbitrary();
 
-        public static Arbitrary<GitRelativePath> GitRelativePath() =>
+        private static Gen<string> RelativePath(string[] segments) =>
             Gen.Choose(1, 4)
-               .SelectMany(depth => Gen.Elements(PathSegments).ArrayOf(depth))
-               .Select(segments => new GitRelativePath(string.Join("/", segments)))
-               .ToArbitrary();
+               .SelectMany(depth => Gen.Elements(segments).ArrayOf(depth))
+               .Select(parts => string.Join("/", parts));
+
+        public static Arbitrary<GitRelativePath> GitRelativePath() =>
+            RelativePath(PortableSegments).Select(path => new GitRelativePath(path)).ToArbitrary();
+
+        public static Arbitrary<NullDelimitedPath> NullDelimitedPath() =>
+            RelativePath(NullDelimitedSegments).Select(path => new NullDelimitedPath(path)).ToArbitrary();
 
         public static Arbitrary<SingleLineText> SingleLineText() =>
             Gen.Choose(1, 3)

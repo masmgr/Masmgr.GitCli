@@ -12,10 +12,10 @@ namespace GitWrapper.Tests.Properties
         [Property(Arbitrary = new[] { typeof(GitArbitraries) })]
         public void StatusPorcelainV2Parser_RoundTripsPathsAndHeaders(
             ValidSha1 headSha,
-            GitRelativePath modifiedPath,
-            GitRelativePath renamedNewPath,
-            GitRelativePath renamedOldPath,
-            GitRelativePath untrackedPath,
+            NullDelimitedPath modifiedPath,
+            NullDelimitedPath renamedNewPath,
+            NullDelimitedPath renamedOldPath,
+            NullDelimitedPath untrackedPath,
             NonNegativeInt ahead,
             NonNegativeInt behind)
         {

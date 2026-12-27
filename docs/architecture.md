@@ -239,4 +239,6 @@ Keep a multi-step scenario together when later assertions depend on earlier
 state. Give unrelated operations their own repository fixtures. Parser examples
 live in [Parsers](../tests/GitWrapper.Tests/Parsers). Round-trip properties live
 in [Properties](../tests/GitWrapper.Tests/Properties), alongside the shared
-`ParserPropertyTests.AllParsers_NeverCrashOnArbitraryStrings` check.
+`ParserPropertyTests.AllParsers_NeverCrashOnArbitraryStrings` check. Use
+`GitRelativePath` for portable, single-line paths and `NullDelimitedPath` for
+Git's `-z` records, where tabs and line breaks are valid path characters.
