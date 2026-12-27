@@ -21,7 +21,12 @@ namespace GitWrapper.Operations
             ["GIT_SHALLOW_FILE"] = null,
             ["GIT_GRAFT_FILE"] = null,
             ["GIT_PREFIX"] = null,
-            ["GIT_CONFIG"] = null
+            ["GIT_CONFIG"] = null,
+            // Select literal or pattern matching in the command, independent of the parent process.
+            ["GIT_LITERAL_PATHSPECS"] = null,
+            ["GIT_GLOB_PATHSPECS"] = null,
+            ["GIT_NOGLOB_PATHSPECS"] = null,
+            ["GIT_ICASE_PATHSPECS"] = null
         };
 
         internal static GitCommandRequest Create(

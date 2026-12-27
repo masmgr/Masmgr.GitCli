@@ -33,6 +33,20 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task ListTree_NormalizesAndPassesTheSubPathLiterally()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+
+            await repo.Objects.ListTreeAsync("HEAD", "/:(glob)dir\\file");
+
+            var request = Assert.Single(recorder.Requests);
+            Assert.Equal(new[] { "--literal-pathspecs", "ls-tree", "-r", "--name-only", "-z", "HEAD", "--", ":(glob)dir/file" },
+                request.Arguments);
+        }
+
+        [Fact]
         public async Task MultiChunkFallback_UsesTheSameTreeForEveryPath()
         {
             using var temp = new Integration.TempDirectory();

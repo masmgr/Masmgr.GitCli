@@ -141,6 +141,10 @@ namespace GitWrapper.Tests.Execution
                 Assert.Null(env["GIT_INDEX_FILE"]);
                 Assert.Null(env["GIT_OBJECT_DIRECTORY"]);
                 Assert.Null(env["GIT_ALTERNATE_OBJECT_DIRECTORIES"]);
+                Assert.Null(env["GIT_LITERAL_PATHSPECS"]);
+                Assert.Null(env["GIT_GLOB_PATHSPECS"]);
+                Assert.Null(env["GIT_NOGLOB_PATHSPECS"]);
+                Assert.Null(env["GIT_ICASE_PATHSPECS"]);
             }
         }
 

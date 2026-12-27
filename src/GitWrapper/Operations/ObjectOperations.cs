@@ -91,7 +91,7 @@ namespace GitWrapper.Operations
             SyncRunner.Run(() => ReadFilesBatchAsync(revisionSpec, filePaths));
 
         /// <summary>
-        /// Lists all file paths in the tree at the specified revision (recursively).
+        /// Lists file paths recursively, optionally restricted to a literal tree path.
         /// </summary>
         public async Task<IReadOnlyList<string>> ListTreeAsync(
             string revisionSpec,
@@ -103,6 +103,7 @@ namespace GitWrapper.Operations
             var args = new List<string> { "ls-tree", "-r", "--name-only", "-z", revisionSpec };
             if (subPath != null)
             {
+                args.Insert(0, "--literal-pathspecs");
                 args.Add("--");
                 args.Add(RepositoryPaths.NormalizeTreePath(subPath, nameof(subPath)));
             }

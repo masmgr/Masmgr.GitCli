@@ -18,11 +18,25 @@ namespace GitWrapper.Operations
             string format, CancellationToken cancellationToken) =>
             ExecuteAsync(context, options ?? new LogOptions(), format, null, cancellationToken);
 
+        internal static async Task<IReadOnlyList<Commit>> ReadFileHistoryAsync(
+            GitRepositoryContext context, string filePath, CancellationToken cancellationToken)
+        {
+            var options = new LogOptions { PathSpec = new[] { filePath } };
+            var output = await ExecuteAsync(context, options, LogParser.WireFormat, null, cancellationToken,
+                literalPaths: true).ConfigureAwait(false);
+            return LogParser.ParseWire(output);
+        }
+
         private static async Task<string> ExecuteAsync(GitRepositoryContext context, LogOptions options,
-            string format, CommitRecordStream? records, CancellationToken token)
+            string format, CommitRecordStream? records, CancellationToken token, bool literalPaths = false)
         {
             var useDefaultHead = options.IncludeReachableFrom == null && options.ExcludeReachableFrom == null;
             var args = BuildLogArgs(options, format);
+            if (literalPaths)
+            {
+                args.Insert(0, "--literal-pathspecs");
+            }
+
             using var lease = await context.AcquireReadAsync(token).ConfigureAwait(false);
             var locked = lease.Context;
             var result = records == null

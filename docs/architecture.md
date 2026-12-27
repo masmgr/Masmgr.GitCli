@@ -95,6 +95,11 @@ inherited repository locations, including `GIT_DIR`, `GIT_WORK_TREE`,
 `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and object directory overrides. Discovery,
 init and clone start with those locations unset.
 
+Repository commands also clear `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`,
+`GIT_NOGLOB_PATHSPECS` and `GIT_ICASE_PATHSPECS`. Literal operations such as
+file history and subtree listing use `--literal-pathspecs`. Explicit pathspec
+queries keep Git's pattern syntax.
+
 Opening a repository uses one `rev-parse --git-dir --is-bare-repository --show-cdup`
 query. Git determines whether a worktree exists and reports its location
 relative to the starting directory or as an absolute path for an external

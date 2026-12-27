@@ -115,6 +115,12 @@ omit `ListTree`'s optional `subPath` or pass `null`. Literal paths can still
 start with a dash. `GitCommandRequest` keeps a read-only copy of its arguments.
 Raw command arguments can be empty but cannot be null or contain NUL.
 
+The `subPath` in `ListTree` and the path in `GetFileHistory` are literal,
+including names beginning with pathspec magic such as `:(glob)`. Repository
+commands, including `ExecuteRaw`, clear inherited pathspec settings. Pass
+explicit Git options for raw commands or use a standalone `GitCommandRequest`
+to control the environment.
+
 Tree listings, archive filters and single or batch file reads normalize
 backslashes to forward slashes and remove leading slashes. A path that becomes
 empty or whitespace-only, such as `/`, raises `ArgumentException` before Git

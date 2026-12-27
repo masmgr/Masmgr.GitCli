@@ -2,12 +2,29 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using GitWrapper.Execution;
 using Xunit;
 
 namespace GitWrapper.Tests.Integration
 {
     public class FileContentTests
     {
+        [Fact]
+        public async Task ListTree_TreatsPathspecMagicAsPartOfTheFileName()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            const string name = ":(literal)README.md";
+            // Use Git's tree format so the test also runs on filesystems that reject colons.
+            var git = new CliWrapGitCommandExecutor();
+            var blob = await git.ExecuteAsync(new GitCommandRequest(new[] { "hash-object", "-w", "--stdin" }, temp.Path, "data"));
+            var id = blob.StandardOutput.Trim();
+            var tree = await git.ExecuteAsync(new GitCommandRequest(new[] { "mktree" }, temp.Path,
+                $"100644 blob {id}\t{name}\n100644 blob {id}\tREADME.md\n"));
+
+            Assert.Equal(new[] { name }, await repo.Objects.ListTreeAsync(tree.StandardOutput.Trim(), "/" + name));
+        }
+
         [Fact]
         public async Task ReadFile_UsesTheRequestedTagForBinaryAndTextContent()
         {

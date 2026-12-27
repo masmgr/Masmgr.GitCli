@@ -14,6 +14,38 @@ namespace GitWrapper.Tests.Integration
     [Collection(nameof(RepositoryEnvironmentTests))]
     public class RepositoryEnvironmentTests
     {
+        [Theory]
+        [InlineData("GIT_LITERAL_PATHSPECS")]
+        [InlineData("GIT_GLOB_PATHSPECS")]
+        [InlineData("GIT_NOGLOB_PATHSPECS")]
+        [InlineData("GIT_ICASE_PATHSPECS")]
+        public async Task InheritedPathspecSettings_DoNotChangeLiteralOrPatternQueries(string variable)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            const string literal = "file[1].txt";
+            File.WriteAllText(Path.Combine(temp.Path, literal), "literal");
+            File.WriteAllText(Path.Combine(temp.Path, "file1.txt"), "match");
+            var previous = Environment.GetEnvironmentVariable(variable);
+            try
+            {
+                Environment.SetEnvironmentVariable(variable, "1");
+                await repo.StageAsync(literal);
+                Assert.Equal(literal, Assert.Single((await repo.RetrieveStatusAsync()).Added).FilePath);
+                var first = await repo.CommitAsync("literal");
+                await repo.Index.StageByPathSpecAsync("file[1].txt");
+                await repo.CommitAsync("pattern");
+
+                Assert.Equal(first.Id, Assert.Single(await repo.Commits.GetFileHistoryAsync(literal)).Id);
+                Assert.Equal(new[] { literal }, await repo.Objects.ListTreeAsync("HEAD", literal));
+                Assert.Equal("1", Environment.GetEnvironmentVariable(variable));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(variable, previous);
+            }
+        }
+
         [Fact]
         public async Task InheritedLocations_CannotRedirectDiscoveryOrStaging()
         {

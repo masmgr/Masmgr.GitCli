@@ -112,7 +112,9 @@ namespace GitWrapper.Tests.Execution
             Assert.Contains("--max-count=3", Assert.Single(recorder.TakeRequests()).Arguments);
 
             await repo.Commits.GetFileHistoryAsync("a[1]");
-            Assert.Contains(":(literal)a[1]", Assert.Single(recorder.TakeRequests()).Arguments);
+            var history = Assert.Single(recorder.TakeRequests());
+            Assert.Equal(new[] { "--literal-pathspecs", "log", "--format=" + GitWrapper.Parsers.LogParser.WireFormat, "-z", "--", "a[1]" },
+                history.Arguments);
 
             repo.Commits.GetRange("v1", "v2");
             Assert.Contains("v1..v2", Assert.Single(recorder.TakeRequests()).Arguments);

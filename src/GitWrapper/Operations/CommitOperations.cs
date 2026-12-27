@@ -97,7 +97,7 @@ namespace GitWrapper.Operations
         public Task<IReadOnlyList<Commit>> GetFileHistoryAsync(string filePath, CancellationToken cancellationToken = default)
         {
             Guard.FilePath(filePath, nameof(filePath));
-            return QueryByAsync(new LogOptions { PathSpec = new[] { ":(literal)" + filePath } }, cancellationToken);
+            return CommitLogReader.ReadFileHistoryAsync(_context, filePath, cancellationToken);
         }
 
         /// <summary>Synchronous wrapper for <see cref="GetFileHistoryAsync"/>.</summary>
