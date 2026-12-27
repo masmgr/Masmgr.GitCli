@@ -58,6 +58,14 @@ that owns it. The facade's class coupling exception is documented in
 
 ## Choosing an access mode
 
+The constructor checks the path, directory and repository marker before
+creating `RepositorySettings`. `IsValid` also stops at a missing directory or
+marker. Ancestor searches only need an existing starting path.
+`RepositorySettings` validates the positive reader count and nonnegative
+byte limits before choosing an executor or resolving the Git executable.
+Init and clone validate their own arguments first and capture the settings
+before creating a destination directory.
+
 Each open, init or clone captures `GitRepositoryOptions` before its first Git
 command. Discovery and the resulting repository share the same
 `RepositorySettings`, including when init reopens an existing worktree.

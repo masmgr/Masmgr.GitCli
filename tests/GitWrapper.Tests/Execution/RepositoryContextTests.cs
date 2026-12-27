@@ -13,6 +13,26 @@ namespace GitWrapper.Tests.Execution
 {
     public class RepositoryContextTests
     {
+        [Theory]
+        [InlineData(0, 0, 0, "maxConcurrentReads")]
+        [InlineData(-1, 0, 0, "maxConcurrentReads")]
+        [InlineData(1, -1, 0, "maxBlobSizeBytes")]
+        [InlineData(1, 0, -1, "maxBatchSizeBytes")]
+        public void RepositorySettings_ValidateLimitsBeforeResolvingGit(
+            int reads, long blobBytes, long batchBytes, string parameter)
+        {
+            using var temp = new TempDirectory();
+            var options = new GitRepositoryOptions
+            {
+                MaxConcurrentReads = reads,
+                MaxBlobSizeBytes = blobBytes,
+                MaxBatchSizeBytes = batchBytes,
+                GitExecutablePath = Path.Combine(temp.Path, "missing-git")
+            };
+
+            Assert.Throws<ArgumentOutOfRangeException>(parameter, () => new RepositorySettings(options));
+        }
+
         [Fact]
         public void RepositorySettings_CaptureDefaultTimeoutForTheBuiltInExecutor()
         {

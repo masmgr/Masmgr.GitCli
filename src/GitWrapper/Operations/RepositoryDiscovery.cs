@@ -25,6 +25,11 @@ namespace GitWrapper.Operations
                 throw new DirectoryNotFoundException($"Repository directory does not exist: '{fullPath}'.");
             }
 
+            if (!HasRepositoryMarker(fullPath))
+            {
+                throw MissingExactRepository(fullPath);
+            }
+
             var settings = new RepositorySettings(options);
             return SyncRunner.Run(() => OpenExactAsync(fullPath, settings, default));
         }
@@ -32,7 +37,10 @@ namespace GitWrapper.Operations
         internal static async Task<GitRepositoryContext> OpenExactAsync(
             string fullPath, RepositorySettings settings, CancellationToken cancellationToken) =>
             await OpenAsync(fullPath, settings, exact: true, cancellationToken).ConfigureAwait(false)
-                ?? throw new RepositoryNotFoundException($"No Git repository at '{fullPath}'. Use OpenFrom to search parent directories.");
+                ?? throw MissingExactRepository(fullPath);
+
+        private static RepositoryNotFoundException MissingExactRepository(string fullPath) =>
+            new RepositoryNotFoundException($"No Git repository at '{fullPath}'. Use OpenFrom to search parent directories.");
 
         internal static async Task<string?> DiscoverAsync(
             string startingPath,
@@ -114,11 +122,6 @@ namespace GitWrapper.Operations
         private static async Task<GitRepositoryContext?> OpenAsync(
             string directory, RepositorySettings settings, bool exact, CancellationToken cancellationToken)
         {
-            if (exact && !HasRepositoryMarker(directory))
-            {
-                return null;
-            }
-
             var output = await QueryAsync(directory, settings, LocationArgs, cancellationToken).ConfigureAwait(false);
             if (output == null)
             {

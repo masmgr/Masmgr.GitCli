@@ -18,14 +18,17 @@ namespace GitWrapper.Operations
 
         internal RepositorySettings(GitRepositoryOptions? options = null)
         {
-            Executor = GitExecutorFactory.Create(options);
-            DefaultCredentials = options?.DefaultCredentials;
-            MaxConcurrentReads = options?.MaxConcurrentReads ?? GitRepositoryOptions.DefaultMaxConcurrentReads;
-
+            var maxConcurrentReads = options?.MaxConcurrentReads ?? GitRepositoryOptions.DefaultMaxConcurrentReads;
             var maxBlobSizeBytes = options?.MaxBlobSizeBytes;
             var maxBatchSizeBytes = options?.MaxBatchSizeBytes;
+
+            Guard.Positive(maxConcurrentReads, nameof(maxConcurrentReads));
+            MaxConcurrentReads = maxConcurrentReads;
             _maxBlobSizeBytes = ValidateLimit(maxBlobSizeBytes, nameof(maxBlobSizeBytes));
             _maxBatchSizeBytes = ValidateLimit(maxBatchSizeBytes, nameof(maxBatchSizeBytes));
+
+            DefaultCredentials = options?.DefaultCredentials;
+            Executor = GitExecutorFactory.Create(options);
         }
 
         private static long? ValidateLimit(long? value, string paramName) =>

@@ -67,6 +67,7 @@ namespace GitWrapper
         /// Opens a <see cref="GitRepository"/> rooted at <paramref name="repositoryPath"/>.
         /// Validates the exact location. Use <see cref="OpenFrom"/> to search parent directories.
         /// </summary>
+        /// <remarks>The directory and repository marker are checked before read limits and Git executable resolution.</remarks>
         /// <param name="repositoryPath">A worktree root, a discovered Git directory or a bare repository.</param>
         /// <param name="options">Optional configuration for git executable path, timeout, credentials, or custom executor.</param>
         public GitRepository(string repositoryPath, GitRepositoryOptions? options = null)
@@ -175,6 +176,7 @@ namespace GitWrapper
             SyncRunner.Run(() => IsInsideRepositoryAsync(path, repositoryOptions));
 
         /// <summary>Checks the exact worktree root or Git directory. Git configuration errors propagate.</summary>
+        /// <remarks>A missing repository marker returns false before options are evaluated.</remarks>
         public static Task<bool> IsValidAsync(
             string path,
             GitRepositoryOptions? repositoryOptions = null,

@@ -77,6 +77,9 @@ Use the table below to locate individual operations.
 Each method has an async counterpart. **The constructor now validates the exact directory.**
 `new GitRepository(subdirectory)` throws `RepositoryNotFoundException` instead of opening
 the parent repository. A missing directory throws `DirectoryNotFoundException`.
+If the directory has no `.git` file, `.git` directory or `HEAD` file, the constructor
+throws `RepositoryNotFoundException` and `IsValid` returns false. These checks
+precede read limit validation and Git executable lookup.
 Use `GitRepository.OpenFrom(subdirectory)` when you intend to work on the enclosing
 repository. This matters for operations such as `StageAll()` that affect the whole worktree.
 Discovery and validation propagate Git failures such as malformed configuration.

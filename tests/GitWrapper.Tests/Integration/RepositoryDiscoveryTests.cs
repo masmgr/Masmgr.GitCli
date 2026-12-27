@@ -12,6 +12,41 @@ namespace GitWrapper.Tests.Integration
     public class RepositoryDiscoveryTests
     {
         [Fact]
+        public async Task ExactOpen_ChecksTheDirectoryAndMarkerBeforeResolvingGit()
+        {
+            using var temp = new TempDirectory();
+            var missing = Path.Combine(temp.Path, "absent");
+            var options = new GitRepositoryOptions { GitExecutablePath = missing };
+
+            Assert.Throws<DirectoryNotFoundException>(() => new GitRepository(missing, options));
+            Assert.False(await GitRepository.IsValidAsync(missing, options));
+            Assert.Throws<RepositoryNotFoundException>(() => new GitRepository(temp.Path, options));
+            Assert.False(await GitRepository.IsValidAsync(temp.Path, options));
+            await Assert.ThrowsAsync<GitNotFoundException>(() => GitRepository.TryOpenFromAsync(temp.Path, options));
+
+            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            Assert.Throws<GitNotFoundException>(() => new GitRepository(temp.Path, options));
+            await Assert.ThrowsAsync<GitNotFoundException>(() => GitRepository.IsValidAsync(temp.Path, options));
+        }
+
+        [Fact]
+        public async Task ExactOpen_ChecksTheMarkerBeforeValidatingReadLimits()
+        {
+            using var temp = new TempDirectory();
+            var options = new GitRepositoryOptions { MaxBatchSizeBytes = -1 };
+
+            Assert.Throws<RepositoryNotFoundException>(() => new GitRepository(temp.Path, options));
+            Assert.False(await GitRepository.IsValidAsync(temp.Path, options));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>("maxBatchSizeBytes", () =>
+                GitRepository.OpenFromAsync(temp.Path, options));
+
+            Directory.CreateDirectory(Path.Combine(temp.Path, ".git"));
+            Assert.Throws<ArgumentOutOfRangeException>("maxBatchSizeBytes", () => new GitRepository(temp.Path, options));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>("maxBatchSizeBytes", () =>
+                GitRepository.IsValidAsync(temp.Path, options));
+        }
+
+        [Fact]
         public async Task Reinitialize_KeepsTheOriginalExecutorWhenReopeningTheWorktree()
         {
             using var temp = new TempDirectory();
