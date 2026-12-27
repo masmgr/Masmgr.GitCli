@@ -187,7 +187,7 @@ namespace Masmgr.GitCli.Parsers
             _ => FileStatus.Unaltered
         };
 
-        // Both "(detached)" and "(NULL)" can also be real local branch names.
+        // Git status markers can also be real local branch names.
         internal sealed class ParsedStatus
         {
             internal List<StatusEntry> Entries { get; } = new List<StatusEntry>();
@@ -197,7 +197,7 @@ namespace Masmgr.GitCli.Parsers
             internal int? AheadBy;
             internal int? BehindBy;
 
-            internal bool HasAmbiguousBranchName => BranchName is "(detached)" or "(NULL)";
+            internal bool HasAmbiguousBranchName => BranchName is "(detached)" or "(NULL)" or "(null)";
 
             internal RepositoryStatus ToStatus() => ToStatus(BranchName == "(detached)" ? null : BranchName);
 

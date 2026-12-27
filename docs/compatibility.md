@@ -202,7 +202,7 @@ follow Git's revision name resolution. They and standalone `RetrieveStatus()`
 can report a different ref's commit on an unborn branch.
 
 `GetSnapshot` and `RetrieveStatus` preserve real local branches named
-`(detached)` or `(NULL)`. When HEAD points to a tag or remote-tracking ref,
+`(detached)`, `(NULL)` or `(null)`. When HEAD points to a tag or remote-tracking ref,
 `IsHeadDetached` is false, the local branch name is null and both `GetHead`
 and the snapshot use `HEAD` as the canonical name. The standalone porcelain
 parser has no repository context and keeps its original marker handling.

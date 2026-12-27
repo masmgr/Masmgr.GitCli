@@ -144,6 +144,8 @@ namespace Masmgr.GitCli.Tests.Integration
         [InlineData("(detached)", true)]
         [InlineData("(NULL)", false)]
         [InlineData("(NULL)", true)]
+        [InlineData("(null)", false)]
+        [InlineData("(null)", true)]
         public async Task PorcelainMarkerAsBranchName_AgreesAcrossHeadQueries(string name, bool committed)
         {
             using var temp = new TempDirectory();

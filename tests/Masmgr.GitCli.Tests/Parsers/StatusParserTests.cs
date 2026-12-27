@@ -7,6 +7,16 @@ namespace Masmgr.GitCli.Tests.Parsers
 {
     public class StatusParserTests
     {
+        [Theory]
+        [InlineData("(NULL)")]
+        [InlineData("(null)")]
+        [InlineData("(detached)")]
+        public void Status_MarkersRequireHeadResolution(string marker)
+        {
+            var status = StatusPorcelainV2Parser.ParseRecords($"# branch.head {marker}\0", true);
+            Assert.True(status.HasAmbiguousBranchName);
+        }
+
         [Fact]
         public void Status_OnlyRemovesTheHeaderAndRecordDelimiters()
         {

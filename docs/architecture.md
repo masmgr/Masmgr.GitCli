@@ -122,9 +122,9 @@ its own spelling even if the worktree changes.
 If only descendants match, the path identifies a directory. An unrelated
 path raises `InvalidDataException`.
 
-Git uses `(detached)` and `(NULL)` as status markers. Both are legal local
+Git status markers `(detached)`, `(NULL)` and `(null)` are also legal local
 branch names. A standalone status query checks `symbolic-ref -q HEAD` under
-the same read lease when it sees either marker. A snapshot already has the
+the same read lease when it sees any of these markers. A snapshot already has the
 resolved HEAD and reuses it without another command.
 
 Ref names can contain Unicode whitespace. Strip only the delimiters defined by
