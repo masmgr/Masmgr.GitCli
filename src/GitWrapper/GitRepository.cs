@@ -71,7 +71,7 @@ namespace GitWrapper
         /// <param name="repositoryPath">A worktree root, a discovered Git directory or a bare repository.</param>
         /// <param name="options">Optional configuration for git executable path, timeout, credentials, or custom executor.</param>
         public GitRepository(string repositoryPath, GitRepositoryOptions? options = null)
-            : this(RepositoryFactory.OpenExact(repositoryPath, options))
+            : this(RepositoryDiscovery.OpenExact(repositoryPath, options))
         {
         }
 
@@ -133,7 +133,7 @@ namespace GitWrapper
             string startingPath,
             GitRepositoryOptions? repositoryOptions = null,
             CancellationToken cancellationToken = default) =>
-            RepositoryFactory.DiscoverAsync(startingPath, repositoryOptions, cancellationToken);
+            RepositoryDiscovery.DiscoverAsync(startingPath, repositoryOptions, cancellationToken);
 
         /// <summary>Synchronous wrapper for <see cref="DiscoverAsync"/>.</summary>
         public static string? Discover(string startingPath, GitRepositoryOptions? repositoryOptions = null) =>
@@ -152,7 +152,7 @@ namespace GitWrapper
         public static async Task<GitRepository?> TryOpenFromAsync(
             string startingPath, GitRepositoryOptions? repositoryOptions = null, CancellationToken cancellationToken = default)
         {
-            var context = await RepositoryFactory.TryOpenFromAsync(startingPath, repositoryOptions, cancellationToken).ConfigureAwait(false);
+            var context = await RepositoryDiscovery.TryOpenFromAsync(startingPath, repositoryOptions, cancellationToken).ConfigureAwait(false);
             return context == null ? null : new GitRepository(context);
         }
 
@@ -181,7 +181,7 @@ namespace GitWrapper
             string path,
             GitRepositoryOptions? repositoryOptions = null,
             CancellationToken cancellationToken = default) =>
-            RepositoryFactory.IsValidAsync(path, repositoryOptions, cancellationToken);
+            RepositoryDiscovery.IsValidAsync(path, repositoryOptions, cancellationToken);
 
         /// <summary>Synchronous wrapper for <see cref="IsValidAsync"/>.</summary>
         public static bool IsValid(string path, GitRepositoryOptions? repositoryOptions = null) =>
@@ -193,14 +193,14 @@ namespace GitWrapper
 
         /// <inheritdoc />
         public Task<RepositoryInformation> GetInfoAsync(CancellationToken cancellationToken = default) =>
-            RepositoryStateReader.GetInfoAsync(_context, cancellationToken);
+            RepositoryInfoReader.GetInfoAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public RepositoryInformation GetInfo() => SyncRunner.Run(() => GetInfoAsync());
 
         /// <inheritdoc />
         public Task<RepositorySnapshot> GetSnapshotAsync(StatusOptions? options = null, CancellationToken cancellationToken = default) =>
-            RepositoryStateReader.GetSnapshotAsync(_context, options, cancellationToken);
+            RepositorySnapshotReader.GetSnapshotAsync(_context, options, cancellationToken);
 
         /// <inheritdoc />
         public RepositorySnapshot GetSnapshot(StatusOptions? options = null) => SyncRunner.Run(() => GetSnapshotAsync(options));
@@ -210,7 +210,7 @@ namespace GitWrapper
 
         /// <inheritdoc />
         public Task<Branch?> GetHeadAsync(CancellationToken cancellationToken = default) =>
-            RepositoryStateReader.GetHeadAsync(_context, cancellationToken);
+            RepositoryInfoReader.GetHeadAsync(_context, cancellationToken);
 
         /// <inheritdoc />
         public Branch? GetHead() => SyncRunner.Run(() => GetHeadAsync());

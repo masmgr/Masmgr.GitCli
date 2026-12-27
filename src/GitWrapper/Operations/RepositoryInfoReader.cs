@@ -4,12 +4,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Internal;
 using GitWrapper.Models;
-using GitWrapper.Options;
 using GitWrapper.Parsers;
 
 namespace GitWrapper.Operations
 {
-    internal static class RepositoryStateReader
+    internal static class RepositoryInfoReader
     {
         private static readonly string[] RevParseTopLevelArgs = { "rev-parse", "--show-toplevel" };
         private static readonly string[] HeadInfoArgs = { "rev-parse", "--git-dir", "--is-bare-repository", "--symbolic-full-name", "--verify", "--quiet", "HEAD" };
@@ -17,43 +16,18 @@ namespace GitWrapper.Operations
         internal static async Task<RepositoryInformation> GetInfoAsync(GitRepositoryContext context, CancellationToken cancellationToken)
         {
             using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
-            return await ReadInfoAsync(lease.Context, cancellationToken).ConfigureAwait(false);
+            return await ReadInfoAsync(lease, cancellationToken).ConfigureAwait(false);
         }
 
         internal static async Task<Branch?> GetHeadAsync(GitRepositoryContext context, CancellationToken cancellationToken)
         {
             using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
-            return await ReadHeadAsync(lease.Context, cancellationToken).ConfigureAwait(false);
+            return await ReadHeadAsync(lease, cancellationToken).ConfigureAwait(false);
         }
 
-        internal static async Task<RepositorySnapshot> GetSnapshotAsync(
-            GitRepositoryContext context, StatusOptions? options, CancellationToken cancellationToken)
+        internal static async Task<RepositoryInformation> ReadInfoAsync(GitRepositoryContext.Lease lease, CancellationToken cancellationToken)
         {
-            // Keep one reader slot for the entire refresh, including bare and unborn HEAD.
-            using var lease = await context.AcquireReadAsync(cancellationToken).ConfigureAwait(false);
-            var locked = lease.Context;
-            var info = await ReadInfoAsync(locked, cancellationToken).ConfigureAwait(false);
-            RepositoryStatus? status = null;
-            Branch? head;
-            if (info.IsBare)
-            {
-                head = await ReadHeadAsync(locked, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                status = await new IndexOperations(locked).RetrieveStatusAsync(options, cancellationToken).ConfigureAwait(false);
-                var name = status.BranchName;
-                head = new Branch(name ?? "(no branch)", name == null ? "HEAD" : "refs/heads/" + name,
-                    status.HeadCommitId, false, true, status.UpstreamBranchName, status.AheadBy, status.BehindBy);
-                info = new RepositoryInformation(info.Path, info.WorkingDirectory, false, name == null, status.HeadCommitId == null);
-            }
-
-            var signature = await new ConfigOperations(locked).BuildSignatureAsync(DateTimeOffset.Now, cancellationToken).ConfigureAwait(false);
-            return new RepositorySnapshot(info, head, status, signature);
-        }
-
-        private static async Task<RepositoryInformation> ReadInfoAsync(GitRepositoryContext context, CancellationToken cancellationToken)
-        {
+            var context = lease.Context;
             var infoRes = await context.QueryAsync(
                 HeadInfoArgs, throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -89,8 +63,9 @@ namespace GitWrapper.Operations
             return new RepositoryInformation(gitDir, workDir, isBare, isHeadDetached, isHeadUnborn);
         }
 
-        private static async Task<Branch?> ReadHeadAsync(GitRepositoryContext context, CancellationToken cancellationToken)
+        internal static async Task<Branch?> ReadHeadAsync(GitRepositoryContext.Lease lease, CancellationToken cancellationToken)
         {
+            var context = lease.Context;
             var name = await RevisionResolver.GetCurrentBranchNameAsync(context, cancellationToken).ConfigureAwait(false);
             if (name != null)
             {
