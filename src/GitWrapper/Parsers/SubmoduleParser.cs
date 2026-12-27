@@ -45,7 +45,7 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var pathAndDescribe = rest.Substring(firstSpace + 1).Trim();
+                var pathAndDescribe = rest.Substring(firstSpace + 1);
                 string path;
                 string? describe = null;
 

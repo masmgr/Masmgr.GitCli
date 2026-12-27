@@ -157,6 +157,10 @@ GitWrapper preserves leading and trailing Unicode whitespace in branch names,
 upstream names, remote refs and worktree branch refs. For example, a branch
 named `main` and one named `main` followed by U+3000 are distinct.
 
+`Maintenance.Clean` and `Submodules.List` preserve whitespace at the edges
+of the path reported by Git. A dry run and the corresponding removal use
+the same path parsing rules.
+
 During a conflict, Git can report both an unmerged and a modified record for
 one path. `Diff.Compare` pairs each record with its own line counts in
 occurrence order, so each set of changes contributes to the totals once.

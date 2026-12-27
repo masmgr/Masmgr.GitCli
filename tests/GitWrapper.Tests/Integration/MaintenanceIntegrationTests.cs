@@ -70,6 +70,27 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
+        public async Task Clean_PreviewAndRemovalDistinguishUnicodeWhitespace()
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var names = new[] { "foo", "\u3000foo", "foo\u3000" };
+            foreach (var name in names)
+            {
+                File.WriteAllText(Path.Combine(temp.Path, name), "untracked");
+            }
+
+            var preview = await repo.Maintenance.CleanAsync(new CleanOptions { DryRun = true });
+            Assert.Equal(names.Length, preview.Count);
+            Assert.All(names, name => Assert.Contains(name, preview));
+            var removed = await repo.Maintenance.CleanAsync(new CleanOptions { PathSpec = new[] { "foo\u3000" } });
+            Assert.Equal("foo\u3000", Assert.Single(removed));
+            Assert.False(File.Exists(Path.Combine(temp.Path, "foo\u3000")));
+            Assert.True(File.Exists(Path.Combine(temp.Path, "foo")));
+            Assert.True(File.Exists(Path.Combine(temp.Path, "\u3000foo")));
+        }
+
+        [Fact]
         public async Task Clean_EmptySelectionPreservesUntrackedFiles()
         {
             using var temp = new TempDirectory();

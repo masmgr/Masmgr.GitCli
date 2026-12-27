@@ -56,10 +56,10 @@ namespace GitWrapper.Tests.Execution
             using var temp = new Integration.TempDirectory();
             var repo = recorder.CreateRepository(temp.Path);
 
-            recorder.CommandResults["clean"] = new GitCommandResult(0, "Removing temp.log\n", "", TimeSpan.Zero);
+            recorder.CommandResults["clean"] = new GitCommandResult(0, "Would remove out/temp.log\u3000\n", "", TimeSpan.Zero);
             var cleaned = await repo.Maintenance.CleanAsync(new CleanOptions { IncludeDirectories = true, OnlyIgnored = true, DryRun = true, PathSpec = new[] { "out/" } });
             Assert.Equal(new[] { "clean", "-n", "-d", "-X", "--", "out/" }, Assert.Single(recorder.Requests).Arguments);
-            Assert.Equal(new[] { "temp.log" }, cleaned);
+            Assert.Equal(new[] { "out/temp.log\u3000" }, cleaned);
         }
 
         [Fact]

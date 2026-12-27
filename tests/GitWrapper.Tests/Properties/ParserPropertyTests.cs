@@ -47,6 +47,7 @@ namespace GitWrapper.Tests.Properties
             Assert.NotNull(RemoteParser.ParseReferences(input));
             _ = RemoteParser.ParseTrackingTarget(input, null);
             Assert.NotNull(CountObjectsParser.Parse(input));
+            Assert.NotNull(CleanParser.Parse(input));
             Assert.NotNull(CatFileBatchParser.Parse(Encoding.UTF8.GetBytes(input), new[] { "a.txt", "b.txt" }));
             Assert.NotNull(BlameParser.Parse(input));
             Assert.NotNull(SubmoduleParser.Parse(input));

@@ -8,6 +8,23 @@ namespace GitWrapper.Tests.Parsers
 {
     public class RepositoryMetadataParserTests
     {
+        [Fact]
+        public void Clean_OnlyRemovesTheActionPrefixAndLineEnding()
+        {
+            const string output = "Would remove foo\r\nRemoving  foo \nSkipping repository nested\nWould remove \u3000foo\u3000\r\n";
+            Assert.Equal(new[] { "foo", " foo ", "\u3000foo\u3000" }, CleanParser.Parse(output));
+        }
+
+        [Fact]
+        public void Submodules_KeepWhitespaceAroundPathsWithAndWithoutDescriptions()
+        {
+            var modules = SubmoduleParser.Parse($" {Sha1A} \u3000lib\u3000 (v1)\r\n-{Sha1B}  lib \n");
+            Assert.Equal("\u3000lib\u3000", modules[0].Path);
+            Assert.Equal("v1", modules[0].Describe);
+            Assert.Equal(" lib ", modules[1].Path);
+            Assert.Null(modules[1].Describe);
+        }
+
         [Theory]
         [InlineData("\n", 40)]
         [InlineData("\r\n", 64)]

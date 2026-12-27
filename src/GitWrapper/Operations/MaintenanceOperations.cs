@@ -242,35 +242,11 @@ namespace GitWrapper.Operations
             }
 
             var result = await _context.RunExclusiveAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return ParseCleanOutput(result.StandardOutput);
+            return CleanParser.Parse(result.StandardOutput);
         }
 
         /// <summary>Synchronous wrapper for <see cref="CleanAsync"/>.</summary>
         public IReadOnlyList<string> Clean(CleanOptions? options = null) =>
             SyncRunner.Run(() => CleanAsync(options));
-
-        private static IReadOnlyList<string> ParseCleanOutput(string output)
-        {
-            if (string.IsNullOrEmpty(output))
-            {
-                return Array.Empty<string>();
-            }
-
-            var lines = output.Split(ParserPrimitives.LineSeparators, StringSplitOptions.RemoveEmptyEntries);
-            var paths = new List<string>(lines.Length);
-            foreach (var line in lines)
-            {
-                if (line.StartsWith("Removing ", StringComparison.Ordinal))
-                {
-                    paths.Add(line.Substring("Removing ".Length).Trim());
-                }
-                else if (line.StartsWith("Would remove ", StringComparison.Ordinal))
-                {
-                    paths.Add(line.Substring("Would remove ".Length).Trim());
-                }
-            }
-
-            return paths;
-        }
     }
 }
