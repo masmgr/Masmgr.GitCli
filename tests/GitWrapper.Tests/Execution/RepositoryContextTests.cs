@@ -44,6 +44,56 @@ namespace GitWrapper.Tests.Execution
             Assert.Equal(timeout, Assert.IsType<CliWrapGitCommandExecutor>(settings.Executor).DefaultTimeout);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Init_CancelledWhileWaitingLeavesTheDestinationUntouched(bool bare)
+        {
+            using var temp = new TempDirectory();
+            var path = Path.Combine(temp.Path, "new-repo");
+            var recorder = new RecordingGitCommandExecutor();
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+            var location = RepositoryLocation.ForDestination(path, bare);
+            var context = GitRepositoryContext.ForRepository(location, new RepositorySettings(options));
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var reader = await context.AcquireReadAsync(stop.Token);
+
+            var pending = GitRepository.InitAsync(path, new InitOptions { IsBare = bare }, options, stop.Token);
+            Assert.False(pending.IsCompleted);
+            Assert.False(Directory.Exists(path));
+            stop.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+            Assert.False(Directory.Exists(path));
+            Assert.Empty(recorder.Requests);
+        }
+
+        [Fact]
+        public async Task Init_ReopensARepositoryCreatedWhileWaitingForTheWriter()
+        {
+            using var temp = new TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+            var location = RepositoryLocation.ForDestination(temp.Path, bare: false);
+            var context = GitRepositoryContext.ForRepository(location, new RepositorySettings(options));
+            var worktree = Path.Combine(temp.Path, "worktree");
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, $".git\nfalse\n{worktree}\n", "", TimeSpan.Zero);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            Task<GitRepository> pending;
+            using (await context.AcquireExclusiveAsync(deadline.Token))
+            {
+                pending = GitRepository.InitAsync(temp.Path, repositoryOptions: options, cancellationToken: deadline.Token);
+                Assert.False(pending.IsCompleted);
+                Directory.CreateDirectory(location.GitDirectory);
+                File.WriteAllText(Path.Combine(location.GitDirectory, "HEAD"), "ref: refs/heads/main\n");
+            }
+
+            var repo = await pending;
+            Assert.Equal(worktree, repo.WorkingDirectory);
+            Assert.Collection(recorder.Requests,
+                r => Assert.Equal("init", r.CommandName()),
+                r => Assert.Equal("rev-parse", r.CommandName()));
+        }
+
         [Fact]
         public async Task ReadLease_RejectsExclusiveCommandsAndNestedUpgrades()
         {
@@ -55,6 +105,7 @@ namespace GitWrapper.Tests.Execution
             await Assert.ThrowsAsync<InvalidOperationException>(() => repo.ExecuteRawAsync(new[] { "--version" }));
             await Assert.ThrowsAsync<InvalidOperationException>(() => repo.Config.SetAsync("test.key", "value"));
             await Assert.ThrowsAsync<InvalidOperationException>(() => read.Context.AcquireExclusiveAsync(default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => read.Context.AcquireInitializationAsync(default));
         }
 
         [Fact]

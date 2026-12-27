@@ -33,7 +33,7 @@ flowchart TD
 | Responsibility | Owner | Example |
 | --- | --- | --- |
 | Public entry points and synchronous wrappers | [GitRepository](../src/GitWrapper/GitRepository.cs) | Delegate a status query to `Index` and use `SyncRunner` for synchronous calls |
-| Initialization and cloning | [RepositoryFactory](../src/GitWrapper/Operations/RepositoryFactory.cs) | Lock the clone destination while running Git outside that directory |
+| Initialization and cloning | [RepositoryFactory](../src/GitWrapper/Operations/RepositoryFactory.cs) | Hold the destination lock during setup, including directory creation for init |
 | Discovery and validation | [RepositoryDiscovery](../src/GitWrapper/Operations/RepositoryDiscovery.cs) | Distinguish an exact root from a file or directory inside a worktree |
 | Repository information and HEAD | [RepositoryInfoReader](../src/GitWrapper/Operations/RepositoryInfoReader.cs) | Distinguish a detached HEAD from an unborn branch |
 | Worktree status | [StatusQuery](../src/GitWrapper/Operations/StatusQuery.cs) | Validate pathspecs before taking the read lease and resolve ambiguous branch headers within it |
@@ -91,7 +91,11 @@ coordinates readers and writers. It does not parse Git command lines.
   rejects exclusive commands and a disposed lease rejects further use.
 - The factory and discovery code use `ExecuteSetupAsync` with an explicit access
   mode. Discovery may search ancestors, while init and clone coordinate the
-  destination before its Git directory exists.
+  destination before its Git directory exists. Init takes an exclusive lease
+  that skips the usual repository availability check. It checks for an existing
+  HEAD, creates the destination directory and runs `git init` under that lease.
+  Cancellation while waiting leaves the destination untouched. Reinitialization
+  releases the lease before reopening the worktree with the captured settings.
   The standalone `GitEnvironment` probe has no repository to lock.
 
 On a typical committed worktree, `GetSnapshotAsync` reads metadata and the

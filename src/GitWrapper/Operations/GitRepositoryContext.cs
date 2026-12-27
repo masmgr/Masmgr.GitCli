@@ -98,13 +98,17 @@ namespace GitWrapper.Operations
         internal Task<Lease> AcquireExclusiveAsync(CancellationToken token) =>
             AcquireAsync(RepositoryAccess.Exclusive, token);
 
-        private async Task<Lease> AcquireAsync(RepositoryAccess access, CancellationToken token)
+        // Initialization needs the destination lock before a HEAD exists.
+        internal Task<Lease> AcquireInitializationAsync(CancellationToken token) =>
+            AcquireAsync(RepositoryAccess.Exclusive, token, requireRepository: false);
+
+        private async Task<Lease> AcquireAsync(RepositoryAccess access, CancellationToken token, bool requireRepository = true)
         {
-            var handle = await EnterAsync(access, token).ConfigureAwait(false);
+            var handle = await EnterAsync(access, token, requireRepository).ConfigureAwait(false);
             return new Lease(handle, this, access);
         }
 
-        private async Task<FileStream?> EnterAsync(RepositoryAccess access, CancellationToken token)
+        private async Task<FileStream?> EnterAsync(RepositoryAccess access, CancellationToken token, bool requireRepository = true)
         {
             if (_lease != null)
             {
@@ -116,7 +120,7 @@ namespace GitWrapper.Operations
             try
             {
                 // Custom executors can represent repositories outside the local filesystem.
-                if (Executor is CliWrapGitCommandExecutor)
+                if (requireRepository && Executor is CliWrapGitCommandExecutor)
                 {
                     _state.Location?.EnsureAvailable();
                 }
@@ -164,7 +168,7 @@ namespace GitWrapper.Operations
         internal async Task<GitCommandResult> ExecuteSetupAsync(GitCommandRequest request, RepositoryAccess access,
             CancellationToken cancellationToken)
         {
-            using var handle = await _state.Gate.EnterAsync(access, cancellationToken).ConfigureAwait(false);
+            using var handle = await EnterAsync(access, cancellationToken, requireRepository: false).ConfigureAwait(false);
             return await Executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
