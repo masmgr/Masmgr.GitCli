@@ -56,37 +56,7 @@ namespace GitWrapper.Execution
         {
             Guard.NotNull(request, nameof(request));
 
-            var env = BuildEnvironment(request);
-            using var credentialScope = request.Credentials?.ApplyToEnvironment(env);
-            var command = BuildCommand(request, env);
-
-            return await RunWithTimeoutAsync(
-                request,
-                async token =>
-                {
-                    GitCommandResult result;
-                    if (request.Progress != null)
-                    {
-                        result = await ExecuteTextWithProgressAsync(command, request.Progress, token).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        var buffered = await command
-                            .ExecuteBufferedAsync(Utf8NoBom, Utf8NoBom, token)
-                            .ConfigureAwait(false);
-                        result = new GitCommandResult(buffered.ExitCode, buffered.StandardOutput, buffered.StandardError, buffered.RunTime);
-                    }
-
-                    EmitTrace(request, result.ExitCode, result.Duration);
-
-                    if (request.ThrowOnNonZeroExitCode && !result.IsSuccess)
-                    {
-                        ThrowClassifiedFailure(result.ExitCode, result.StandardOutput, result.StandardError, request.Arguments);
-                    }
-
-                    return result;
-                },
-                cancellationToken).ConfigureAwait(false);
+            return await ExecutePipeAsync(request, null, cancellationToken).ConfigureAwait(false);
         }
 
         /// <inheritdoc />
@@ -96,38 +66,9 @@ namespace GitWrapper.Execution
         {
             Guard.NotNull(request, nameof(request));
 
-            var env = BuildEnvironment(request);
-            using var credentialScope = request.Credentials?.ApplyToEnvironment(env);
-
-            using var stdoutStream = new MemoryStream();
-            var stderrBuilder = new StringBuilder();
-
-            var command = BuildCommand(request, env)
-                .WithStandardOutputPipe(PipeTarget.ToStream(stdoutStream))
-                .WithStandardErrorPipe(BuildStderrPipe(stderrBuilder, request.Progress));
-
-            return await RunWithTimeoutAsync(
-                request,
-                async token =>
-                {
-                    var execResult = await command.ExecuteAsync(token).ConfigureAwait(false);
-                    var stderr = stderrBuilder.ToString();
-                    var result = new GitBinaryCommandResult(
-                        execResult.ExitCode,
-                        stdoutStream.ToArray(),
-                        stderr,
-                        execResult.RunTime);
-
-                    EmitTrace(request, result.ExitCode, result.Duration);
-
-                    if (request.ThrowOnNonZeroExitCode && !result.IsSuccess)
-                    {
-                        ThrowClassifiedFailure(result.ExitCode, string.Empty, result.StandardError, request.Arguments);
-                    }
-
-                    return result;
-                },
-                cancellationToken).ConfigureAwait(false);
+            using var stdout = new MemoryStream();
+            var result = await ExecutePipeAsync(request, PipeTarget.ToStream(stdout), cancellationToken).ConfigureAwait(false);
+            return new GitBinaryCommandResult(result.ExitCode, stdout.ToArray(), result.StandardError, result.Duration);
         }
 
         /// <inheritdoc />
@@ -142,34 +83,30 @@ namespace GitWrapper.Execution
         }
 
         internal async Task<GitCommandResult> ExecutePipeAsync(
-            GitCommandRequest request, PipeTarget target, CancellationToken cancellationToken)
+            GitCommandRequest request, PipeTarget? target, CancellationToken cancellationToken)
         {
             var env = BuildEnvironment(request);
             using var credentialScope = request.Credentials?.ApplyToEnvironment(env);
+            var command = BuildCommand(request, env);
 
-            var stderrBuilder = new StringBuilder();
-            var command = BuildCommand(request, env)
-                .WithStandardOutputPipe(target)
-                .WithStandardErrorPipe(BuildStderrPipe(stderrBuilder, request.Progress));
+            var effectiveTimeout = request.Timeout ?? DefaultTimeout;
+            using var timeoutCts = CreateTimeoutSource(effectiveTimeout, cancellationToken);
+            var effectiveToken = timeoutCts?.Token ?? cancellationToken;
 
-            return await RunWithTimeoutAsync(
-                request,
-                async token =>
-                {
-                    var execResult = await command.ExecuteAsync(token).ConfigureAwait(false);
-                    var stderr = stderrBuilder.ToString();
-                    var result = new GitCommandResult(execResult.ExitCode, string.Empty, stderr, execResult.RunTime);
-
-                    EmitTrace(request, result.ExitCode, result.Duration);
-
-                    if (request.ThrowOnNonZeroExitCode && !result.IsSuccess)
-                    {
-                        ThrowClassifiedFailure(result.ExitCode, string.Empty, result.StandardError, request.Arguments);
-                    }
-
-                    return result;
-                },
-                cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var result = await CaptureOutputAsync(command, target, request.Progress, effectiveToken).ConfigureAwait(false);
+                Complete(request, result);
+                return result;
+            }
+            catch (Win32Exception ex)
+            {
+                throw new GitNotFoundException($"Failed to start git executable '{GitExecutablePath}'.", ex);
+            }
+            catch (OperationCanceledException) when (timeoutCts != null && timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException($"Git command timed out after {effectiveTimeout!.Value.TotalSeconds:F1} seconds.");
+            }
         }
 
         /// <inheritdoc />
@@ -222,30 +159,33 @@ namespace GitWrapper.Execution
             }
 
             sw.Stop();
-            EmitTrace(request, exitCode, sw.Elapsed);
-
-            if (request.ThrowOnNonZeroExitCode && exitCode != 0)
-            {
-                ThrowClassifiedFailure(exitCode, string.Empty, stderrBuilder.ToString(), request.Arguments);
-            }
+            Complete(request, new GitCommandResult(exitCode, string.Empty, stderrBuilder.ToString(), sw.Elapsed));
         }
 
-        private static async Task<GitCommandResult> ExecuteTextWithProgressAsync(
+        private static async Task<GitCommandResult> CaptureOutputAsync(
             Command command,
-            IProgress<GitProgress> progress,
+            PipeTarget? target,
+            IProgress<GitProgress>? progress,
             CancellationToken cancellationToken)
         {
-            var stdoutBuilder = new StringBuilder();
+            if (target == null && progress == null)
+            {
+                var buffered = await command.ExecuteBufferedAsync(Utf8NoBom, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+                return new GitCommandResult(buffered.ExitCode, buffered.StandardOutput, buffered.StandardError, buffered.RunTime);
+            }
+
+            // Only text requests without a destination need a stdout buffer.
+            var stdoutBuilder = target == null ? new StringBuilder() : null;
             var stderrBuilder = new StringBuilder();
 
             var configured = command
-                .WithStandardOutputPipe(PipeTarget.ToStringBuilder(stdoutBuilder, Utf8NoBom))
+                .WithStandardOutputPipe(target ?? PipeTarget.ToStringBuilder(stdoutBuilder!, Utf8NoBom))
                 .WithStandardErrorPipe(BuildStderrPipe(stderrBuilder, progress));
 
             var execResult = await configured.ExecuteAsync(cancellationToken).ConfigureAwait(false);
             return new GitCommandResult(
                 execResult.ExitCode,
-                stdoutBuilder.ToString(),
+                stdoutBuilder?.ToString() ?? string.Empty,
                 stderrBuilder.ToString(),
                 execResult.RunTime);
         }
@@ -279,17 +219,14 @@ namespace GitWrapper.Execution
             CommandTracer(new GitCommandTrace(display, request.WorkingDirectory, exitCode, duration));
         }
 
-        private static void ThrowClassifiedFailure(
-            int exitCode,
-            string standardOutput,
-            string standardError,
-            IReadOnlyList<string> arguments)
+        private void Complete(GitCommandRequest request, GitCommandResult result)
         {
-            throw GitExceptionClassifier.Classify(
-                exitCode,
-                GitCommandSanitizer.SanitizeText(standardOutput),
-                GitCommandSanitizer.SanitizeText(standardError),
-                GitCommandSanitizer.FormatCommandForDisplay(arguments));
+            EmitTrace(request, result.ExitCode, result.Duration);
+            if (request.ThrowOnNonZeroExitCode && !result.IsSuccess)
+            {
+                throw GitExceptionClassifier.ClassifyCommand(
+                    result.ExitCode, result.StandardOutput, result.StandardError, request.Arguments);
+            }
         }
 
         private static Dictionary<string, string?> BuildEnvironment(GitCommandRequest request)
@@ -320,7 +257,7 @@ namespace GitWrapper.Execution
             return env;
         }
 
-        private Command BuildCommand(GitCommandRequest request, IDictionary<string, string?> env)
+        private Command BuildCommand(GitCommandRequest request, IReadOnlyDictionary<string, string?> env)
         {
             var command = Cli.Wrap(GitExecutablePath)
                 .WithArguments(args =>
@@ -335,7 +272,7 @@ namespace GitWrapper.Execution
                         args.Add(arg);
                     }
                 })
-                .WithEnvironmentVariables((IReadOnlyDictionary<string, string?>)env)
+                .WithEnvironmentVariables(env)
                 .WithValidation(CommandResultValidation.None);
 
             if (!string.IsNullOrWhiteSpace(request.WorkingDirectory))
@@ -361,29 +298,6 @@ namespace GitWrapper.Execution
             var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             source.CancelAfter(timeout.Value);
             return source;
-        }
-
-        private async Task<T> RunWithTimeoutAsync<T>(
-            GitCommandRequest request,
-            Func<CancellationToken, Task<T>> action,
-            CancellationToken cancellationToken)
-        {
-            var effectiveTimeout = request.Timeout ?? DefaultTimeout;
-            using var timeoutCts = CreateTimeoutSource(effectiveTimeout, cancellationToken);
-            var effectiveToken = timeoutCts?.Token ?? cancellationToken;
-
-            try
-            {
-                return await action(effectiveToken).ConfigureAwait(false);
-            }
-            catch (Win32Exception ex)
-            {
-                throw new GitNotFoundException($"Failed to start git executable '{GitExecutablePath}'.", ex);
-            }
-            catch (OperationCanceledException) when (timeoutCts != null && timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-            {
-                throw new TimeoutException($"Git command timed out after {effectiveTimeout!.Value.TotalSeconds:F1} seconds.");
-            }
         }
     }
 }

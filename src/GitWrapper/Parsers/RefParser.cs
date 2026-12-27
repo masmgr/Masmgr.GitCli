@@ -10,6 +10,11 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class RefParser
     {
+        private const int RequiredBranchFieldCount = 4;
+        private const int TagFieldCount = 9;
+        private const string AheadPrefix = "ahead ";
+        private const string BehindPrefix = "behind ";
+
         /// <summary>The <c>git for-each-ref --format</c> string expected by <see cref="ParseBranches"/>.</summary>
         public const string BranchFormat =
             "%(refname)%09%(refname:short)%09%(objectname)%09%(HEAD)%09%(upstream:short)%09%(upstream:track,nobracket)";
@@ -26,7 +31,7 @@ namespace GitWrapper.Parsers
         internal static IReadOnlyList<Tag> ParseTagWire(string output)
         {
             var tags = new List<Tag>();
-            var fields = new string[9];
+            var fields = new string[TagFieldCount];
             int offset = 0;
             while (offset < output.Length)
             {
@@ -57,7 +62,7 @@ namespace GitWrapper.Parsers
             foreach (var line in lines)
             {
                 var fields = line.Split(ParserPrimitives.TabSeparator, StringSplitOptions.None);
-                if (fields.Length < 4)
+                if (fields.Length < RequiredBranchFieldCount)
                 {
                     continue;
                 }
@@ -115,8 +120,8 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var fields = record.Split(ParserPrimitives.FieldSeparator, 9);
-                if (fields.Length < 9)
+                var fields = record.Split(ParserPrimitives.FieldSeparator, TagFieldCount);
+                if (fields.Length < TagFieldCount)
                 {
                     continue;
                 }
@@ -199,13 +204,13 @@ namespace GitWrapper.Parsers
             foreach (var rawPart in parts)
             {
                 var part = rawPart.Trim();
-                if (part.StartsWith("ahead ", StringComparison.OrdinalIgnoreCase) &&
-                    int.TryParse(part.Substring(6).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var a))
+                if (part.StartsWith(AheadPrefix, StringComparison.OrdinalIgnoreCase) &&
+                    int.TryParse(part.Substring(AheadPrefix.Length).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var a))
                 {
                     ahead = a;
                 }
-                else if (part.StartsWith("behind ", StringComparison.OrdinalIgnoreCase) &&
-                         int.TryParse(part.Substring(7).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var b))
+                else if (part.StartsWith(BehindPrefix, StringComparison.OrdinalIgnoreCase) &&
+                         int.TryParse(part.Substring(BehindPrefix.Length).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var b))
                 {
                     behind = b;
                 }

@@ -18,6 +18,8 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed partial class ObjectOperations
     {
+        private const int EstimatedCharactersPerSpec = 64;
+
         private static readonly string[] CatFileBatchArgs = { "cat-file", "--batch", "--buffer" };
         private static readonly Encoding DefaultUtf8 = new UTF8Encoding(false);
 
@@ -155,7 +157,7 @@ namespace GitWrapper.Operations
             var results = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
             var batch = new List<string>();
             var specs = new List<string>();
-            var stdinBuilder = new StringBuilder(uniquePaths.Count * 64);
+            var stdinBuilder = new StringBuilder(uniquePaths.Count * EstimatedCharactersPerSpec);
             foreach (var path in uniquePaths)
             {
                 if (path.IndexOf('\0') >= 0)

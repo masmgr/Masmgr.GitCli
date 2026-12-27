@@ -54,13 +54,13 @@ namespace GitWrapper.Operations
                 args.Add("--cleanup=verbatim");
             }
 
-            var env = GitRepositoryContext.BuildSignatureEnv(author, committer);
+            var env = SignatureEnvironment.Create(author, committer);
 
             using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
             await lease.Context.RunAsync(
                 args,
                 standardInput: message,
-                environmentVariables: env.Count > 0 ? env : null,
+                environmentVariables: env,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var headCommit = await ReadCommitAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);

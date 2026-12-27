@@ -9,6 +9,8 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class LogParser
     {
+        private const int CommitFieldCount = 10;
+
         /// <summary>The <c>git log --format</c> string expected by <see cref="Parse"/>.</summary>
         public const string FormatString = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%cn%x1f%ce%x1f%cI%x1f%s%x1f%B";
 
@@ -37,7 +39,7 @@ namespace GitWrapper.Parsers
         {
             // Git emits ten NUL-separated fields per commit, including empty fields.
             var tokens = output.Split(ParserPrimitives.NullSeparator, StringSplitOptions.None);
-            var fields = new string[10];
+            var fields = new string[CommitFieldCount];
             var commits = new List<Commit>();
             for (var i = 0; i <= tokens.Length - fields.Length; i += fields.Length)
             {
@@ -89,12 +91,12 @@ namespace GitWrapper.Parsers
                 return null;
             }
 
-            return ParseFields(trimmedRecord.Split(ParserPrimitives.FieldSeparator, 10));
+            return ParseFields(trimmedRecord.Split(ParserPrimitives.FieldSeparator, CommitFieldCount));
         }
 
         private static Commit? ParseFields(string[] fields)
         {
-            if (fields.Length < 10)
+            if (fields.Length < CommitFieldCount)
             {
                 return null;
             }

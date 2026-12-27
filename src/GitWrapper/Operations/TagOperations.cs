@@ -110,13 +110,13 @@ namespace GitWrapper.Operations
                 args.Add(Guard.Operand(options.Target, nameof(options.Target)));
             }
 
-            var env = GitRepositoryContext.BuildSignatureEnv(null, tagger);
+            var env = SignatureEnvironment.Create(null, tagger);
 
             using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
             await lease.Context.RunAsync(
                 args,
                 standardInput: message,
-                environmentVariables: env.Count > 0 ? env : null,
+                environmentVariables: env,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return await new TagOperations(lease.Context).FindTagOrThrowAsync(tagName, cancellationToken).ConfigureAwait(false);

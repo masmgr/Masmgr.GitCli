@@ -14,6 +14,9 @@ namespace GitWrapper.Credentials
     /// </summary>
     public sealed class GitAskPassScope : IDisposable
     {
+        private const int ChmodTimeoutMilliseconds = 5000;
+        private const string OwnerOnlyPermissions = "700";
+
         private const string UsernameEnvVar = "GITWRAPPER_ASKPASS_USERNAME";
         private const string PasswordEnvVar = "GITWRAPPER_ASKPASS_PASSWORD";
 
@@ -95,11 +98,11 @@ namespace GitWrapper.Credentials
                 using var process = Process.Start(new ProcessStartInfo
                 {
                     FileName = "chmod",
-                    Arguments = $"700 \"{scriptPath}\"",
+                    Arguments = $"{OwnerOnlyPermissions} \"{scriptPath}\"",
                     UseShellExecute = false,
                     CreateNoWindow = true
                 });
-                process?.WaitForExit(5000);
+                process?.WaitForExit(ChmodTimeoutMilliseconds);
             }
             catch
             {

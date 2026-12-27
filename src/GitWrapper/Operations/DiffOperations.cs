@@ -17,6 +17,9 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class DiffOperations : IDiffOperations
     {
+        private const int MinRenameSimilarity = 1;
+        private const int MaxRenameSimilarity = 100;
+
         private readonly GitRepositoryContext _context;
 
         internal DiffOperations(GitRepositoryContext context)
@@ -217,12 +220,13 @@ namespace GitWrapper.Operations
         private static void AppendRenameDetectionFlags(List<string> args, DiffOptions options)
         {
             if (options.RenameSimilarityThreshold.HasValue &&
-                (options.RenameSimilarityThreshold.Value < 1 || options.RenameSimilarityThreshold.Value > 100))
+                (options.RenameSimilarityThreshold.Value < MinRenameSimilarity ||
+                 options.RenameSimilarityThreshold.Value > MaxRenameSimilarity))
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(options),
                     options.RenameSimilarityThreshold.Value,
-                    "RenameSimilarityThreshold must be between 1 and 100.");
+                    $"RenameSimilarityThreshold must be between {MinRenameSimilarity} and {MaxRenameSimilarity}.");
             }
 
             switch (options.RenameDetection)

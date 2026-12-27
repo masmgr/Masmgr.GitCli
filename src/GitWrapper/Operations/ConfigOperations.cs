@@ -15,6 +15,8 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class ConfigOperations
     {
+        private const int UnsetMissingOrAmbiguousExitCode = 5;
+
         private readonly GitRepositoryContext _context;
 
         internal ConfigOperations(GitRepositoryContext context)
@@ -126,8 +128,8 @@ namespace GitWrapper.Operations
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            // Exit code 5 also indicates multiple matches. Only an absent key is a no-op.
-            if (result.ExitCode == 5 && await GetAsync(key, level, cancellationToken).ConfigureAwait(false) == null)
+            // An unset can fail for multiple matches. Only an absent key is a no-op.
+            if (result.ExitCode == UnsetMissingOrAmbiguousExitCode && await GetAsync(key, level, cancellationToken).ConfigureAwait(false) == null)
             {
                 return;
             }

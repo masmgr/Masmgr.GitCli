@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CliWrap;
@@ -15,6 +16,28 @@ namespace GitWrapper.Tests.Execution
 {
     public class ExecutionAndCredentialsTests
     {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task OutputModes_ReturnTheSamePayloadAndTraceOncePerCommand(bool reportProgress)
+        {
+            var traces = new List<GitCommandTrace>();
+            var executor = new CliWrapGitCommandExecutor(commandTracer: traces.Add);
+            var request = new GitCommandRequest(new[] { "hash-object", "--stdin" },
+                standardInput: "payload\n", progress: reportProgress ? new Progress<GitProgress>() : null);
+
+            var text = await executor.ExecuteAsync(request);
+            var binary = await executor.ExecuteBinaryAsync(request);
+            using var destination = new MemoryStream();
+            var streamed = await executor.ExecuteToStreamAsync(request, destination);
+
+            Assert.True(ObjectId.TryParse(text.StandardOutput.Trim(), out _));
+            Assert.Equal(Encoding.UTF8.GetBytes(text.StandardOutput), binary.StandardOutput);
+            Assert.Equal(binary.StandardOutput, destination.ToArray());
+            Assert.Empty(streamed.StandardOutput);
+            Assert.Equal(3, traces.Count);
+        }
+
 #if NET48
         [Fact]
         [Trait("Category", "Concurrency")]

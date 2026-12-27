@@ -1,0 +1,52 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using GitWrapper.Credentials;
+using GitWrapper.Models;
+using GitWrapper.Options;
+
+namespace GitWrapper.Operations
+{
+    internal static class MergeCommand
+    {
+        public static void AppendFastForwardStrategy(List<string> args, FastForwardStrategy strategy)
+        {
+            switch (strategy)
+            {
+                case FastForwardStrategy.FastForwardOnly:
+                    args.Add("--ff-only");
+                    break;
+                case FastForwardStrategy.NoFastForward:
+                    args.Add("--no-ff");
+                    break;
+            }
+        }
+
+        public static async Task<MergeResult> RunAsync(
+            GitRepositoryContext context,
+            IReadOnlyList<string> args,
+            CancellationToken cancellationToken,
+            Signature? author = null,
+            Signature? committer = null,
+            string? mergeTarget = null,
+            GitCredentials? credentials = null)
+        {
+            // Keep both HEAD snapshots and conflict inspection under the same write lease.
+            using var lease = await context.LockAsync(true, cancellationToken).ConfigureAwait(false);
+            var locked = lease.Context;
+            var previousHead = await MergeResultInterpreter.ResolveAsync(locked, "HEAD", cancellationToken).ConfigureAwait(false);
+            var target = mergeTarget == null ? null
+                : await MergeResultInterpreter.ResolveAsync(locked, mergeTarget, cancellationToken).ConfigureAwait(false);
+
+            var result = await locked.RunAsync(
+                args,
+                environmentVariables: SignatureEnvironment.Create(author, committer),
+                credentials: credentials,
+                throwOnNonZeroExitCode: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            return await MergeResultInterpreter.InterpretAsync(
+                locked, result, args, cancellationToken, previousHead, target).ConfigureAwait(false);
+        }
+    }
+}

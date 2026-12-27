@@ -104,7 +104,7 @@ namespace GitWrapper.Operations
                 args.Add("--prune");
             }
 
-            GitRepositoryContext.AppendFastForwardStrategy(args, options.FastForwardStrategy);
+            MergeCommand.AppendFastForwardStrategy(args, options.FastForwardStrategy);
 
             if (!string.IsNullOrWhiteSpace(remoteName))
             {
@@ -116,20 +116,8 @@ namespace GitWrapper.Operations
                 }
             }
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
-            var env = GitRepositoryContext.BuildSignatureEnv(merger, merger);
-
-            var result = await lease.Context.RunAsync(
-                args,
-                environmentVariables: env.Count > 0 ? env : null,
-                credentials: options.Credentials ?? lease.Context.DefaultCredentials,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return await MergeResultInterpreter
-                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead)
-                .ConfigureAwait(false);
+            return await MergeCommand.RunAsync(_context, args, cancellationToken, author: merger, committer: merger,
+                credentials: options.Credentials ?? _context.DefaultCredentials).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="PullAsync"/>.</summary>

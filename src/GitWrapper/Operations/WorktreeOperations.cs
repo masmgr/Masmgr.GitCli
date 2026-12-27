@@ -93,7 +93,7 @@ namespace GitWrapper.Operations
 
             options ??= new MergeOptions();
             var args = new List<string> { "merge" };
-            GitRepositoryContext.AppendFastForwardStrategy(args, options.FastForwardStrategy);
+            MergeCommand.AppendFastForwardStrategy(args, options.FastForwardStrategy);
 
             if (!options.CommitOnSuccess)
             {
@@ -113,20 +113,8 @@ namespace GitWrapper.Operations
 
             args.Add(branchOrCommit);
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
-            var target = await MergeResultInterpreter.ResolveAsync(lease.Context, branchOrCommit, cancellationToken).ConfigureAwait(false);
-            var env = GitRepositoryContext.BuildSignatureEnv(merger, merger);
-
-            var result = await lease.Context.RunAsync(
-                args,
-                environmentVariables: env.Count > 0 ? env : null,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return await MergeResultInterpreter
-                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead, target)
-                .ConfigureAwait(false);
+            return await MergeCommand.RunAsync(_context, args, cancellationToken, author: merger, committer: merger,
+                mergeTarget: branchOrCommit).ConfigureAwait(false);
         }
 
         public Task AbortMergeAsync(CancellationToken cancellationToken = default) =>
@@ -143,31 +131,10 @@ namespace GitWrapper.Operations
             options ??= new CherryPickOptions();
             var args = new List<string> { "cherry-pick" };
 
-            if (options.NoCommit)
-            {
-                args.Add("--no-commit");
-            }
-
-            if (options.MainlineParentNumber.HasValue)
-            {
-                args.Add("-m");
-                args.Add(options.MainlineParentNumber.Value.ToString(CultureInfo.InvariantCulture));
-            }
-
+            AppendCommitOptions(args, options.NoCommit, options.MainlineParentNumber);
             args.Add(committish);
 
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
-            var env = GitRepositoryContext.BuildSignatureEnv(null, committer);
-            var result = await lease.Context.RunAsync(
-                args,
-                environmentVariables: env.Count > 0 ? env : null,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return await MergeResultInterpreter
-                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead)
-                .ConfigureAwait(false);
+            return await MergeCommand.RunAsync(_context, args, cancellationToken, committer: committer).ConfigureAwait(false);
         }
 
         public Task AbortCherryPickAsync(CancellationToken cancellationToken = default) =>
@@ -187,31 +154,24 @@ namespace GitWrapper.Operations
             options ??= new RevertOptions();
             var args = new List<string> { "revert", "--no-edit" };
 
-            if (options.NoCommit)
+            AppendCommitOptions(args, options.NoCommit, options.MainlineParentNumber);
+            args.Add(committish);
+
+            return await MergeCommand.RunAsync(_context, args, cancellationToken, author: committer, committer: committer).ConfigureAwait(false);
+        }
+
+        private static void AppendCommitOptions(List<string> args, bool noCommit, int? mainlineParent)
+        {
+            if (noCommit)
             {
                 args.Add("--no-commit");
             }
 
-            if (options.MainlineParentNumber.HasValue)
+            if (mainlineParent.HasValue)
             {
                 args.Add("-m");
-                args.Add(options.MainlineParentNumber.Value.ToString(CultureInfo.InvariantCulture));
+                args.Add(mainlineParent.Value.ToString(CultureInfo.InvariantCulture));
             }
-
-            args.Add(committish);
-
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
-            var env = GitRepositoryContext.BuildSignatureEnv(committer, committer);
-            var result = await lease.Context.RunAsync(
-                args,
-                environmentVariables: env.Count > 0 ? env : null,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return await MergeResultInterpreter
-                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead)
-                .ConfigureAwait(false);
         }
 
         public Task AbortRevertAsync(CancellationToken cancellationToken = default) =>
@@ -242,17 +202,7 @@ namespace GitWrapper.Operations
             }
 
             args.Add(upstream);
-            using var lease = await _context.LockAsync(true, cancellationToken).ConfigureAwait(false);
-            var previousHead = await MergeResultInterpreter.ResolveAsync(lease.Context, "HEAD", cancellationToken).ConfigureAwait(false);
-
-            var result = await lease.Context.RunAsync(
-                args,
-                throwOnNonZeroExitCode: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return await MergeResultInterpreter
-                .InterpretAsync(lease.Context, result, args, cancellationToken, previousHead)
-                .ConfigureAwait(false);
+            return await MergeCommand.RunAsync(_context, args, cancellationToken).ConfigureAwait(false);
         }
 
         public Task AbortRebaseAsync(CancellationToken cancellationToken = default) =>

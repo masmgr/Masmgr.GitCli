@@ -10,6 +10,10 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class BlameParser
     {
+        private const int OffsetComponentWidth = 2;
+        private const int MinutesPerHour = 60;
+        private const int MaxOffsetMinutes = 14 * MinutesPerHour;
+
         /// <summary>Parses <c>git blame --line-porcelain</c> output into <see cref="BlameLine"/> items.</summary>
         public static IReadOnlyList<BlameLine> Parse(string output)
         {
@@ -108,15 +112,15 @@ namespace GitWrapper.Parsers
 
         private static TimeSpan ParseTimezoneOffset(string? tz)
         {
-            if (string.IsNullOrEmpty(tz) || tz!.Length != 5 || (tz[0] != '+' && tz[0] != '-'))
+            if (string.IsNullOrEmpty(tz) || tz!.Length != 1 + 2 * OffsetComponentWidth || (tz[0] != '+' && tz[0] != '-'))
             {
                 return TimeSpan.Zero;
             }
 
             var sign = tz[0] == '-' ? -1 : 1;
-            if (int.TryParse(tz.Substring(1, 2), NumberStyles.None, CultureInfo.InvariantCulture, out var hours) &&
-                int.TryParse(tz.Substring(3, 2), NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) &&
-                minutes < 60 && hours * 60 + minutes <= 14 * 60)
+            if (int.TryParse(tz.Substring(1, OffsetComponentWidth), NumberStyles.None, CultureInfo.InvariantCulture, out var hours) &&
+                int.TryParse(tz.Substring(1 + OffsetComponentWidth, OffsetComponentWidth), NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) &&
+                minutes < MinutesPerHour && hours * MinutesPerHour + minutes <= MaxOffsetMinutes)
             {
                 return new TimeSpan(sign * hours, sign * minutes, 0);
             }

@@ -7,11 +7,17 @@ namespace GitWrapper.Models
     /// </summary>
     public sealed class ObjectId : IEquatable<ObjectId>, ICommitReference
     {
+        internal const int Sha1Length = 40;
+        private const int Sha256Length = 64;
+        private const int ShortShaLength = 7;
+
+        internal static bool IsValidLength(int length) => length == Sha1Length || length == Sha256Length;
+
         /// <summary>Gets the normalized lowercase hexadecimal SHA string.</summary>
         public string Sha { get; }
 
         /// <summary>Gets the abbreviated 7-character SHA prefix.</summary>
-        public string ShortSha => Sha.Length >= 7 ? Sha.Substring(0, 7) : Sha;
+        public string ShortSha => Sha.Substring(0, ShortShaLength);
 
         /// <summary>Initializes a new instance of <see cref="ObjectId"/>.</summary>
         /// <param name="sha">A 40-character (SHA-1) or 64-character (SHA-256) hexadecimal hash.</param>
@@ -24,7 +30,7 @@ namespace GitWrapper.Models
             }
 
             var trimmed = sha.Trim().ToLowerInvariant();
-            if (trimmed.Length != 40 && trimmed.Length != 64)
+            if (!IsValidLength(trimmed.Length))
             {
                 throw new ArgumentException($"Invalid Git object ID length ({trimmed.Length}): '{sha}'.", nameof(sha));
             }
@@ -57,7 +63,7 @@ namespace GitWrapper.Models
             }
 
             var trimmed = value!.Trim().ToLowerInvariant();
-            if (trimmed.Length != 40 && trimmed.Length != 64)
+            if (!IsValidLength(trimmed.Length))
             {
                 return false;
             }

@@ -9,11 +9,13 @@ namespace GitWrapper.Options
     /// </summary>
     public sealed class GitRepositoryOptions
     {
+        internal const int DefaultMaxConcurrentReads = 4;
+
         /// <summary>
         /// Maximum simultaneous read commands per repository. Defaults to four.
         /// Use the same positive limit for workers sharing a repository.
         /// </summary>
-        public int MaxConcurrentReads { get; set; } = 4;
+        public int MaxConcurrentReads { get; set; } = DefaultMaxConcurrentReads;
 
         /// <summary>
         /// Optional explicit path to the git executable. If null, git is resolved from PATH.

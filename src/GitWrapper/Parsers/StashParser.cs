@@ -10,6 +10,8 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class StashParser
     {
+        private const int FieldCount = 4;
+
         /// <summary>The <c>git stash list --format</c> string expected by <see cref="Parse"/>.</summary>
         public const string FormatString = "%gd%x1f%H%x1f%aI%x1f%gs";
 
@@ -32,8 +34,8 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var fields = record.Split(ParserPrimitives.FieldSeparator, 4);
-                if (fields.Length < 4)
+                var fields = record.Split(ParserPrimitives.FieldSeparator, FieldCount);
+                if (fields.Length < FieldCount)
                 {
                     continue;
                 }

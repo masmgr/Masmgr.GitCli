@@ -9,6 +9,10 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class SubmoduleParser
     {
+        // Status marker, shortest object ID, space and at least one path character.
+        private const int MinimumLineLength = 1 + ObjectId.Sha1Length + 1 + 1;
+        private const string DescribePrefix = " (";
+
         /// <summary>Parses <c>git submodule status</c> output into <see cref="SubmoduleInfo"/> items.</summary>
         public static IReadOnlyList<SubmoduleInfo> Parse(string output)
         {
@@ -22,7 +26,7 @@ namespace GitWrapper.Parsers
 
             foreach (var line in lines)
             {
-                if (line.Length < 43)
+                if (line.Length < MinimumLineLength)
                 {
                     continue;
                 }
@@ -45,11 +49,12 @@ namespace GitWrapper.Parsers
                 string path;
                 string? describe = null;
 
-                var openParen = pathAndDescribe.LastIndexOf(" (", StringComparison.Ordinal);
+                var openParen = pathAndDescribe.LastIndexOf(DescribePrefix, StringComparison.Ordinal);
                 if (openParen > 0 && pathAndDescribe.EndsWith(")", StringComparison.Ordinal))
                 {
                     path = pathAndDescribe.Substring(0, openParen);
-                    describe = pathAndDescribe.Substring(openParen + 2, pathAndDescribe.Length - openParen - 3);
+                    var start = openParen + DescribePrefix.Length;
+                    describe = pathAndDescribe.Substring(start, pathAndDescribe.Length - start - 1);
                 }
                 else
                 {

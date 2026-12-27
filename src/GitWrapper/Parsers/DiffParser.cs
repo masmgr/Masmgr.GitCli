@@ -10,6 +10,12 @@ namespace GitWrapper.Parsers
     /// </summary>
     public static class DiffParser
     {
+        private const int NumStatFieldCount = 3;
+        private const int ModeWidth = 6;
+        private const int SourceModeEnd = 1 + ModeWidth;
+        private const int DestinationModeEnd = SourceModeEnd + 1 + ModeWidth;
+        private const int SourceIdOffset = DestinationModeEnd + 1;
+
         /// <summary>Parses <c>git diff --name-status -z</c> output into <see cref="DiffEntry"/> items.</summary>
         public static IReadOnlyList<DiffEntry> ParseNameStatusZ(string output)
         {
@@ -79,8 +85,8 @@ namespace GitWrapper.Parsers
                     continue;
                 }
 
-                var parts = token.Split(ParserPrimitives.TabSeparator, 3);
-                if (parts.Length < 3)
+                var parts = token.Split(ParserPrimitives.TabSeparator, NumStatFieldCount);
+                if (parts.Length < NumStatFieldCount)
                 {
                     continue;
                 }
@@ -161,11 +167,13 @@ namespace GitWrapper.Parsers
                    ParserPrimitives.TryReadField(output, ref offset, out var path))
             {
                 // Two six-digit modes precede two equal-width IDs and the status token.
-                int separator = header.IndexOf(' ', Math.Min(15, header.Length));
-                int width = separator - 15;
-                int statusOffset = separator + width + 2;
-                if ((width != 40 && width != 64) || header.Length <= statusOffset ||
-                    header[0] != ':' || header[7] != ' ' || header[14] != ' ' || header[statusOffset - 1] != ' ')
+                int separator = header.IndexOf(' ', Math.Min(SourceIdOffset, header.Length));
+                int width = separator - SourceIdOffset;
+                int destinationIdOffset = separator + 1;
+                int statusOffset = destinationIdOffset + width + 1;
+                if (!ObjectId.IsValidLength(width) || header.Length <= statusOffset ||
+                    header[0] != ':' || header[SourceModeEnd] != ' ' || header[DestinationModeEnd] != ' ' ||
+                    header[statusOffset - 1] != ' ')
                 {
                     break;
                 }
@@ -183,7 +191,8 @@ namespace GitWrapper.Parsers
                     score = ParseInt(header.Substring(statusOffset + 1));
                 }
 
-                if (ObjectId.TryParse(header.Substring(15, width), out var source) && ObjectId.TryParse(header.Substring(separator + 1, width), out var destination))
+                if (ObjectId.TryParse(header.Substring(SourceIdOffset, width), out var source) &&
+                    ObjectId.TryParse(header.Substring(destinationIdOffset, width), out var destination))
                 {
                     entries.Add(new DiffEntry(path, status, oldPath, score, NonZero(source!), NonZero(destination!)));
                 }

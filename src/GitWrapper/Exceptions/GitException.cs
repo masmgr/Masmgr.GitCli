@@ -8,6 +8,8 @@ namespace GitWrapper.Exceptions
     /// </summary>
     public class GitException : Exception
     {
+        internal const int FatalExitCode = 128;
+
         /// <summary>Gets the process exit code returned by Git.</summary>
         public int ExitCode { get; }
 
@@ -72,7 +74,7 @@ namespace GitWrapper.Exceptions
         /// <param name="command">The sanitized command representation.</param>
         public RepositoryNotFoundException(
             string message,
-            int exitCode = 128,
+            int exitCode = FatalExitCode,
             string? standardOutput = null,
             string? standardError = null,
             string? command = null)
@@ -166,7 +168,7 @@ namespace GitWrapper.Exceptions
         /// <param name="command">The sanitized command representation.</param>
         public GitAuthenticationException(
             string message,
-            int exitCode = 128,
+            int exitCode = FatalExitCode,
             string? standardOutput = null,
             string? standardError = null,
             string? command = null)
@@ -188,7 +190,7 @@ namespace GitWrapper.Exceptions
         /// <param name="command">The sanitized command representation.</param>
         public LockedFileException(
             string message,
-            int exitCode = 128,
+            int exitCode = FatalExitCode,
             string? standardOutput = null,
             string? standardError = null,
             string? command = null)

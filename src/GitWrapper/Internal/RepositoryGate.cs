@@ -13,6 +13,12 @@ namespace GitWrapper.Internal
     // Never unlink a lock file: a waiter could otherwise lock a different inode.
     internal sealed class RepositoryGate
     {
+        private const int LockRetryDelayMilliseconds = 25;
+        private const int HResultCodeMask = 0xffff;
+        private const int WindowsSharingViolation = 32;
+        private const int LinuxEagain = 11;
+        private const int BsdEagain = 35;
+
         private readonly string _root;
         private readonly int _readers;
 
@@ -94,7 +100,7 @@ namespace GitWrapper.Internal
                         return slot;
                     }
                 }
-                await Task.Delay(25, token).ConfigureAwait(false);
+                await Task.Delay(LockRetryDelayMilliseconds, token).ConfigureAwait(false);
             }
         }
 
@@ -110,7 +116,7 @@ namespace GitWrapper.Internal
                 {
                     return file;
                 }
-                await Task.Delay(25, token).ConfigureAwait(false);
+                await Task.Delay(LockRetryDelayMilliseconds, token).ConfigureAwait(false);
             }
         }
 
@@ -120,9 +126,9 @@ namespace GitWrapper.Internal
             {
                 return new FileStream(Path.Combine(_root, name), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 11 or 35)
+            catch (IOException ex) when ((ex.HResult & HResultCodeMask) is
+                WindowsSharingViolation or LinuxEagain or BsdEagain)
             {
-                // Windows sharing violation or Unix EAGAIN.
                 return null;
             }
         }

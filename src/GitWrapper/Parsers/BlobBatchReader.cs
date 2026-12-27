@@ -11,11 +11,15 @@ namespace GitWrapper.Parsers
 {
     internal static class BlobBatchReader
     {
+        private const int InputBufferSize = 32 * 1024;
+        private const int ScratchBufferSize = 8 * 1024;
+        private const int MaxHeaderBytes = 96;
+
         internal static async Task<bool> ReadAsync(Stream output, List<ObjectId> ids,
             Func<ObjectId, Stream?, CancellationToken, Task> process, CancellationToken token)
         {
-            using var input = new BufferedStream(output, 32768);
-            var scratch = new byte[8192];
+            using var input = new BufferedStream(output, InputBufferSize);
+            var scratch = new byte[ScratchBufferSize];
             foreach (var id in ids)
             {
                 token.ThrowIfCancellationRequested();
@@ -67,7 +71,7 @@ namespace GitWrapper.Parsers
 
         private static async Task<string?> ReadHeaderAsync(Stream input, byte[] scratch, CancellationToken token)
         {
-            for (int i = 0; i < 96; i++)
+            for (int i = 0; i < MaxHeaderBytes; i++)
             {
                 if (await ReadBytesAsync(input, scratch, i, 1, token).ConfigureAwait(false) == 0)
                 {

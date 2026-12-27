@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Credentials;
 using GitWrapper.Execution;
+using GitWrapper.Models;
 using GitWrapper.Options;
 using Xunit;
 
@@ -46,6 +47,38 @@ namespace GitWrapper.Tests.Execution
             await repo.MergeAsync("feature");
             Assert.Equal(new[] { "rev-parse", "--verify", "feature^{commit}" }, recorder.Requests[1].Arguments);
             Assert.Equal(new[] { "merge-base", "--is-ancestor", id, id }, recorder.Requests[4].Arguments);
+        }
+
+        [Fact]
+        public async Task HistoryCommands_ScopeSignaturesAndCredentialsToTheMutation()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor(stdout: new string('a', 40));
+            var credentials = new UsernamePasswordCredentials("alice", "secret");
+            var repo = recorder.CreateRepository(temp.Path, credentials);
+            var identity = new Signature("Alice", "alice@example.org", DateTimeOffset.UtcNow);
+
+            await repo.CherryPickAsync("feature", identity);
+            await repo.RevertAsync("feature", identity);
+            await repo.MergeAsync("feature", identity);
+            await repo.Network.PullAsync(merger: identity);
+            await repo.RebaseAsync("feature");
+
+            foreach (var request in recorder.Requests)
+            {
+                var command = request.Arguments[0];
+                Assert.Same(command == "pull" ? credentials : null, request.Credentials);
+                var env = request.EnvironmentVariables;
+                if (command is "cherry-pick" or "revert" or "merge" or "pull")
+                {
+                    Assert.Equal(identity.Name, env!["GIT_COMMITTER_NAME"]);
+                    Assert.Equal(command != "cherry-pick", env.ContainsKey("GIT_AUTHOR_NAME"));
+                }
+                else
+                {
+                    Assert.Null(env);
+                }
+            }
         }
 
         [Fact]

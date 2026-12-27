@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Execution;
@@ -14,6 +15,8 @@ namespace GitWrapper.Operations
     /// </summary>
     public sealed class MaintenanceOperations
     {
+        private const int DefaultGeometricFactor = 2;
+
         private static readonly string[] AutoArgs = { "maintenance", "run", "--auto" };
         private static readonly string[] IndexArgs = { "multi-pack-index", "write" };
 
@@ -134,7 +137,7 @@ namespace GitWrapper.Operations
 
             if (options.Geometric)
             {
-                args.Add("--geometric=2");
+                args.Add("--geometric=" + DefaultGeometricFactor.ToString(CultureInfo.InvariantCulture));
             }
 
             return _context.RunAsync(args, cancellationToken: cancellationToken);

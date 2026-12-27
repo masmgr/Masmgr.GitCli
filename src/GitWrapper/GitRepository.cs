@@ -99,7 +99,7 @@ namespace GitWrapper
         }
 
         private static GitRepositoryContext CreateContext(string root, GitRepositoryOptions? options) =>
-            new GitRepositoryContext(root, CreateExecutor(options), options?.DefaultCredentials, options?.MaxConcurrentReads ?? 4);
+            new GitRepositoryContext(root, CreateExecutor(options), options?.DefaultCredentials, options?.MaxConcurrentReads ?? GitRepositoryOptions.DefaultMaxConcurrentReads);
 
         internal GitRepository(GitRepositoryContext context)
         {
@@ -262,7 +262,7 @@ namespace GitWrapper
 
             if (!result.IsSuccess)
             {
-                if (result.ExitCode == 128 &&
+                if (result.ExitCode == GitException.FatalExitCode &&
                     (result.StandardError.StartsWith("fatal: not a git repository (or any of the parent directories)", StringComparison.Ordinal) ||
                      result.StandardError.StartsWith("fatal: not a git repository (or any parent up to mount point ", StringComparison.Ordinal)))
                 {

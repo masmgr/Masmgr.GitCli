@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using GitWrapper.Execution;
 
 namespace GitWrapper.Exceptions
 {
@@ -7,6 +9,14 @@ namespace GitWrapper.Exceptions
     /// </summary>
     public static class GitExceptionClassifier
     {
+        internal static GitException ClassifyCommand(
+            int exitCode, string standardOutput, string standardError, IReadOnlyList<string> arguments) =>
+            Classify(
+                exitCode,
+                GitCommandSanitizer.SanitizeText(standardOutput),
+                GitCommandSanitizer.SanitizeText(standardError),
+                GitCommandSanitizer.FormatCommandForDisplay(arguments));
+
         /// <summary>
         /// Classifies a failed Git CLI invocation into the most specific <see cref="GitException"/> subclass.
         /// </summary>
