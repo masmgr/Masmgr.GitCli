@@ -74,41 +74,74 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
-        public async Task RepositoryRequests_PinOnlyOpenedRepositoriesAcrossOutputModes()
+        public async Task SetupRequests_LeaveGitDirectoryAndWorktreeUnset()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+
+            await GitRepository.InitAsync(temp.Path, repositoryOptions: options);
+            await GitRepository.CloneAsync("source", temp.Path, new CloneOptions { IsBare = true }, options);
+            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, ".git\n", "", TimeSpan.Zero);
+            await GitRepository.DiscoverAsync(temp.Path, options);
+
+            Assert.Collection(recorder.Requests,
+                request => AssertUnpinned(request, "init"),
+                request => AssertUnpinned(request, "clone"),
+                request => AssertUnpinned(request, "rev-parse"));
+
+            static void AssertUnpinned(GitCommandRequest request, string command)
+            {
+                Assert.Equal(command, request.Arguments[0]);
+                Assert.Null(request.EnvironmentVariables!["GIT_DIR"]);
+                Assert.Null(request.EnvironmentVariables["GIT_WORK_TREE"]);
+            }
+        }
+
+        [Fact]
+        public async Task BareClone_PinsOnlyGitDirectoryAfterSetup()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var options = new GitRepositoryOptions { CommandExecutor = recorder };
+            var bare = await GitRepository.CloneAsync("source", temp.Path, new CloneOptions { IsBare = true }, options);
+            recorder.TakeRequests();
+
+            await bare.ExecuteRawAsync(new[] { "rev-parse", "--git-dir" });
+
+            var env = Assert.Single(recorder.Requests).EnvironmentVariables!;
+            Assert.Equal(temp.Path, env["GIT_DIR"]);
+            Assert.Null(env["GIT_WORK_TREE"]);
+        }
+
+        [Fact]
+        public async Task WorktreeRequests_PinRepositoryAcrossOutputModes()
         {
             using var temp = new Integration.TempDirectory();
             var recorder = new RecordingGitCommandExecutor();
             var options = new GitRepositoryOptions { CommandExecutor = recorder };
             var repo = await GitRepository.InitAsync(temp.Path, repositoryOptions: options);
-            var bare = await GitRepository.CloneAsync("source", temp.Path, new CloneOptions { IsBare = true }, options);
-            recorder.CommandResults["rev-parse"] = new GitCommandResult(0, ".git\n", "", TimeSpan.Zero);
-            await GitRepository.DiscoverAsync(temp.Path, options);
-            Assert.All(recorder.TakeRequests(), request =>
-            {
-                Assert.Null(request.EnvironmentVariables!["GIT_DIR"]);
-                Assert.Null(request.EnvironmentVariables["GIT_WORK_TREE"]);
-            });
-            await bare.ExecuteRawAsync(new[] { "rev-parse", "--git-dir" });
-            Assert.All(recorder.TakeRequests(), request =>
-            {
-                Assert.Equal(temp.Path, request.EnvironmentVariables!["GIT_DIR"]);
-                Assert.Null(request.EnvironmentVariables["GIT_WORK_TREE"]);
-            });
-            await repo.RetrieveStatusAsync();
-            await repo.ExecuteRawAsync(new[] { "status" });
-            await repo.Objects.ReadFileBytesAsync("HEAD", "file");
-            await repo.Objects.CopyFileToStreamAsync("HEAD", "file", Stream.Null);
+            recorder.TakeRequests();
 
-            Assert.All(recorder.Requests, request =>
+            await repo.RetrieveStatusAsync();
+            AssertPinnedRequest();
+            await repo.ExecuteRawAsync(new[] { "status" });
+            AssertPinnedRequest();
+            await repo.Objects.ReadFileBytesAsync("HEAD", "file");
+            AssertPinnedRequest();
+            await repo.Objects.CopyFileToStreamAsync("HEAD", "file", Stream.Null);
+            AssertPinnedRequest();
+
+            void AssertPinnedRequest()
             {
-                var env = request.EnvironmentVariables!;
+                var env = Assert.Single(recorder.TakeRequests()).EnvironmentVariables!;
                 Assert.Equal(Path.Combine(temp.Path, ".git"), env["GIT_DIR"]);
                 Assert.Null(env["GIT_COMMON_DIR"]);
                 Assert.Equal(temp.Path, env["GIT_WORK_TREE"]);
                 Assert.Null(env["GIT_INDEX_FILE"]);
                 Assert.Null(env["GIT_OBJECT_DIRECTORY"]);
                 Assert.Null(env["GIT_ALTERNATE_OBJECT_DIRECTORIES"]);
-            });
+            }
         }
 
         [Fact]

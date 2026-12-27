@@ -151,14 +151,25 @@ namespace GitWrapper.Operations
             }
         }
 
+        // All output modes target the same repository, including commands under a nested lease.
+        private GitCommandRequest CreateRequest(
+            IReadOnlyList<string> arguments,
+            string? standardInput = null,
+            IReadOnlyDictionary<string, string?>? environmentVariables = null,
+            GitCredentials? credentials = null,
+            bool throwOnNonZeroExitCode = true,
+            IProgress<GitProgress>? progress = null) =>
+            RepositoryCommand.Create(arguments, WorkingDirectory, standardInput, environmentVariables,
+                credentials, throwOnNonZeroExitCode, progress, location: _location);
+
         internal Task<GitCommandResult> QueryAsync(
             IReadOnlyList<string> arguments,
             GitCredentials? credentials = null,
             bool throwOnNonZeroExitCode = true,
             IReadOnlyDictionary<string, string?>? environmentVariables = null,
             CancellationToken cancellationToken = default) =>
-            ExecuteAsync(RepositoryCommand.Create(arguments, WorkingDirectory, environmentVariables: environmentVariables, credentials: credentials,
-                throwOnNonZeroExitCode: throwOnNonZeroExitCode, location: _location), RepositoryAccess.Read, cancellationToken);
+            ExecuteAsync(CreateRequest(arguments, environmentVariables: environmentVariables, credentials: credentials,
+                throwOnNonZeroExitCode: throwOnNonZeroExitCode), RepositoryAccess.Read, cancellationToken);
 
         internal Task<GitCommandResult> RunExclusiveAsync(
             IReadOnlyList<string> arguments,
@@ -168,8 +179,8 @@ namespace GitWrapper.Operations
             bool throwOnNonZeroExitCode = true,
             IProgress<GitProgress>? progress = null,
             CancellationToken cancellationToken = default) =>
-            ExecuteAsync(RepositoryCommand.Create(arguments, WorkingDirectory, standardInput, environmentVariables,
-                credentials, throwOnNonZeroExitCode, progress: progress, location: _location), RepositoryAccess.Exclusive, cancellationToken);
+            ExecuteAsync(CreateRequest(arguments, standardInput, environmentVariables, credentials, throwOnNonZeroExitCode, progress),
+                RepositoryAccess.Exclusive, cancellationToken);
 
         // Discovery runs in the starting directory. Init and clone run outside the new repository.
         internal async Task<GitCommandResult> ExecuteSetupAsync(GitCommandRequest request, RepositoryAccess access,
@@ -191,7 +202,7 @@ namespace GitWrapper.Operations
         {
             if (_executor is IGitOutputReader reader)
             {
-                var request = RepositoryCommand.Create(arguments, WorkingDirectory, standardInput, location: _location);
+                var request = CreateRequest(arguments, standardInput);
                 using var handle = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
                 await reader.ReadOutputAsync(request, read, cancellationToken).ConfigureAwait(false);
                 return;
@@ -213,8 +224,7 @@ namespace GitWrapper.Operations
             bool throwOnNonZeroExitCode = true,
             CancellationToken cancellationToken = default)
         {
-            var request = RepositoryCommand.Create(arguments, WorkingDirectory, standardInput,
-                throwOnNonZeroExitCode: throwOnNonZeroExitCode, location: _location);
+            var request = CreateRequest(arguments, standardInput, throwOnNonZeroExitCode: throwOnNonZeroExitCode);
 
             using var lease = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
             return await _executor.ExecuteBinaryAsync(request, cancellationToken).ConfigureAwait(false);
@@ -226,10 +236,7 @@ namespace GitWrapper.Operations
             bool throwOnNonZeroExitCode = true,
             CancellationToken cancellationToken = default)
         {
-            var request = RepositoryCommand.Create(
-                arguments,
-                WorkingDirectory,
-                throwOnNonZeroExitCode: throwOnNonZeroExitCode, location: _location);
+            var request = CreateRequest(arguments, throwOnNonZeroExitCode: throwOnNonZeroExitCode);
 
             using var lease = await EnterAsync(RepositoryAccess.Read, cancellationToken).ConfigureAwait(false);
             return await _executor.ExecuteToStreamAsync(request, destination, cancellationToken).ConfigureAwait(false);

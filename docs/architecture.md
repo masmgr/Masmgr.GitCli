@@ -103,9 +103,10 @@ line. Only a non-bare repository uses the corresponding main or linked
 worktree in that case. A linked worktree's marker and the directory used
 for commands are tracked separately.
 
-Once the repository is open, [RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs)
-supplies its absolute `GIT_DIR` and, for a worktree, `GIT_WORK_TREE` on every
-request, including raw, binary and streaming commands. The gate derives its
+Once the repository is open, `GitRepositoryContext.CreateRequest` uses the same
+[RepositoryLocation](../src/GitWrapper/Operations/RepositoryLocation.cs) for
+text, raw, binary and streaming commands. It pins the absolute `GIT_DIR` and,
+for a worktree, `GIT_WORK_TREE` on every request. The gate derives its
 lock identity from the same Git directory. With the built-in executor the
 outer lease checks for HEAD and verifies the target of a linked worktree's
 `.git` file. If a nested repository disappears, Git cannot silently stage
