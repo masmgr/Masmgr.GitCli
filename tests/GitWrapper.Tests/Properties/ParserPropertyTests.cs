@@ -186,6 +186,7 @@ namespace GitWrapper.Tests.Properties
             Assert.NotNull(StatusPorcelainV2Parser.Parse(input));
             Assert.NotNull(LogParser.Parse(input));
             Assert.NotNull(LogParser.ParseSummaries(input));
+            Assert.NotNull(TreeParser.ParseBlobs(input));
             Assert.NotNull(DiffParser.ParseRawZ(input));
             _ = GitEnvironment.ParseVersion(input);
             Assert.NotNull(RefParser.ParseBranches(input));

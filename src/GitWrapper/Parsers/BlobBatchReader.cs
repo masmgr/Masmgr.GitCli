@@ -18,12 +18,12 @@ namespace GitWrapper.Parsers
         internal static async Task<bool> ReadAsync(Stream output, List<ObjectId> ids,
             Func<ObjectId, Stream?, CancellationToken, Task> process, CancellationToken token)
         {
-            using var input = new BufferedStream(output, InputBufferSize);
+            var input = new BatchInput(output, InputBufferSize);
             var scratch = new byte[ScratchBufferSize];
             foreach (var id in ids)
             {
                 token.ThrowIfCancellationRequested();
-                var header = await ReadHeaderAsync(input, scratch, token).ConfigureAwait(false);
+                var header = await input.ReadHeaderAsync(MaxHeaderBytes, token).ConfigureAwait(false);
                 if (header == null)
                 {
                     // Let the executor classify a non-zero exit before reporting premature EOF.
@@ -48,13 +48,13 @@ namespace GitWrapper.Parsers
                     await blob.DrainAsync(scratch, token).ConfigureAwait(false);
                 }
 
-                if (await ReadBytesAsync(input, scratch, 0, 1, token).ConfigureAwait(false) != 1 || scratch[0] != '\n')
+                if (await input.ReadAsync(scratch, 0, 1, token).ConfigureAwait(false) != 1 || scratch[0] != '\n')
                 {
                     throw new InvalidDataException("Missing blob terminator.");
                 }
             }
 
-            if (await ReadBytesAsync(input, scratch, 0, 1, token).ConfigureAwait(false) != 0)
+            if (await input.ReadAsync(scratch, 0, 1, token).ConfigureAwait(false) != 0)
             {
                 throw new InvalidDataException("Unexpected extra git cat-file output.");
             }
@@ -69,23 +69,139 @@ namespace GitWrapper.Parsers
             stream.ReadAsync(buffer, offset, count, token);
 #endif
 
-        private static async Task<string?> ReadHeaderAsync(Stream input, byte[] scratch, CancellationToken token)
+        internal static async Task<bool> ReadPathsAsync(Stream output, IReadOnlyList<string> paths,
+            IReadOnlyList<string> specs, Dictionary<string, byte[]?> results, CancellationToken token)
         {
-            for (int i = 0; i < MaxHeaderBytes; i++)
+            // A missing or ambiguous response echoes the entire UTF-8 request.
+            int limit = MaxHeaderBytes;
+            foreach (var spec in specs)
             {
-                if (await ReadBytesAsync(input, scratch, i, 1, token).ConfigureAwait(false) == 0)
-                {
-                    return null;
-                }
-                if (scratch[i] == '\n')
-                {
-                    return Encoding.ASCII.GetString(scratch, 0, i);
-                }
+                limit = Math.Max(limit, Encoding.UTF8.GetByteCount(spec) + " ambiguous\n".Length);
             }
-            throw new InvalidDataException("Oversized blob header.");
+            var input = new BatchInput(output, Math.Max(InputBufferSize, limit));
+            var separator = new byte[1];
+            for (int i = 0; i < paths.Count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var header = await input.ReadHeaderAsync(limit, token).ConfigureAwait(false);
+                if (header == null)
+                {
+                    return false;
+                }
+                if (!CatFileBatchParser.TryParseHeader(header, specs[i], out int size))
+                {
+                    results[paths[i]] = null;
+                    continue;
+                }
+
+                var payload = new byte[size];
+                int offset = 0;
+                while (offset < size)
+                {
+                    int read = await input.ReadAsync(payload, offset, size - offset, token).ConfigureAwait(false);
+                    if (read == 0)
+                    {
+                        throw new InvalidDataException("Truncated blob payload.");
+                    }
+                    offset += read;
+                }
+                if (await input.ReadAsync(separator, 0, 1, token).ConfigureAwait(false) != 1 || separator[0] != '\n')
+                {
+                    throw new InvalidDataException("Missing blob terminator.");
+                }
+                results[paths[i]] = payload;
+            }
+            if (await input.ReadAsync(separator, 0, 1, token).ConfigureAwait(false) != 0)
+            {
+                throw new InvalidDataException("Unexpected extra git cat-file output.");
+            }
+            return true;
         }
 
-        private sealed class BlobStream(Stream input, long size) : Stream
+        // Headers and payloads share one cursor. A read can contain several complete objects.
+        private sealed class BatchInput(Stream source, int capacity)
+        {
+            private readonly byte[] _buffer = new byte[capacity];
+            private int _start;
+            private int _end;
+
+            internal async ValueTask<string?> ReadHeaderAsync(int limit, CancellationToken token)
+            {
+                int scanned = 0;
+                while (true)
+                {
+                    int available = Math.Min(_end - _start, limit);
+                    int newline = Array.IndexOf(_buffer, (byte)'\n', _start + scanned, available - scanned);
+                    if (newline >= 0)
+                    {
+                        var header = Encoding.UTF8.GetString(_buffer, _start, newline - _start);
+                        _start = newline + 1;
+                        return header;
+                    }
+                    if (available == limit)
+                    {
+                        throw new InvalidDataException("Oversized blob header.");
+                    }
+
+                    scanned = available;
+                    if (available > 0)
+                    {
+                        Buffer.BlockCopy(_buffer, _start, _buffer, 0, available);
+                    }
+                    _start = 0;
+                    _end = available;
+                    int read = await ReadBytesAsync(source, _buffer, available, _buffer.Length - available, token).ConfigureAwait(false);
+                    if (read == 0)
+                    {
+                        return null;
+                    }
+                    _end += read;
+                }
+            }
+
+            internal int Read(byte[] buffer, int offset, int count)
+            {
+                if (_start == _end)
+                {
+                    return source.Read(buffer, offset, count);
+                }
+                int copied = Math.Min(count, _end - _start);
+                Buffer.BlockCopy(_buffer, _start, buffer, offset, copied);
+                _start += copied;
+                return copied;
+            }
+
+            internal ValueTask<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                if (_start != _end)
+                {
+                    return new ValueTask<int>(Read(buffer, offset, count));
+                }
+#if NET10_0_OR_GREATER
+                return source.ReadAsync(buffer.AsMemory(offset, count), token);
+#else
+                return new ValueTask<int>(source.ReadAsync(buffer, offset, count, token));
+#endif
+            }
+
+#if NET10_0_OR_GREATER
+            internal ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                if (_start == _end)
+                {
+                    return source.ReadAsync(buffer, token);
+                }
+                int copied = Math.Min(buffer.Length, _end - _start);
+                _buffer.AsMemory(_start, copied).CopyTo(buffer);
+                _start += copied;
+                return new ValueTask<int>(copied);
+            }
+#endif
+        }
+
+        private sealed class BlobStream(BatchInput input, long size) : Stream
         {
             private bool _closed;
             private long _remaining = size;
@@ -146,7 +262,7 @@ namespace GitWrapper.Parsers
                 {
                     return 0;
                 }
-                return Advance(await ReadBytesAsync(input, buffer, offset, (int)Math.Min(count, _remaining), cancellationToken).ConfigureAwait(false));
+                return Advance(await input.ReadAsync(buffer, offset, (int)Math.Min(count, _remaining), cancellationToken).ConfigureAwait(false));
             }
 
             internal async Task DrainAsync(byte[] scratch, CancellationToken token)
@@ -154,7 +270,7 @@ namespace GitWrapper.Parsers
                 _closed = true;
                 while (_remaining > 0)
                 {
-                    Advance(await ReadBytesAsync(input, scratch, 0, (int)Math.Min(scratch.Length, _remaining), token).ConfigureAwait(false));
+                    Advance(await input.ReadAsync(scratch, 0, (int)Math.Min(scratch.Length, _remaining), token).ConfigureAwait(false));
                 }
             }
 

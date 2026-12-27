@@ -122,11 +122,14 @@ namespace GitWrapper.Tests.Integration
 
             Assert.Equal(150, amPaths.Count);
 
-            // Batch read all 150 changed files in a single `git cat-file --batch` process
+            int commands = 0;
+            var reader = new GitRepository(temp.Path, new GitRepositoryOptions { CommandTracer = _ => commands++ });
+            commands = 0;
             var swBatchAll = Stopwatch.StartNew();
-            var batchContents = await repo.Objects.ReadFilesBatchAsync("v2.0", amPaths);
+            var batchContents = await reader.Objects.ReadFilesBatchAsync("v2.0", amPaths);
             swBatchAll.Stop();
 
+            Assert.Equal(1, commands);
             Assert.Equal(150, batchContents.Count);
             foreach (var path in amPaths)
             {
@@ -134,33 +137,9 @@ namespace GitWrapper.Tests.Integration
                 Assert.Equal(expectedV2[path], actual);
             }
 
-            // Compare 20-file batch read vs 20 individual process reads
-            var sample20 = amPaths.Take(20).ToList();
-
-            var swBatch20 = Stopwatch.StartNew();
-            var batch20 = await repo.Objects.ReadFilesBatchAsync("v2.0", sample20);
-            swBatch20.Stop();
-
-            var swSingle20 = Stopwatch.StartNew();
-            var single20 = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
-            foreach (var p in sample20)
-            {
-                single20[p] = await repo.Objects.ReadFileBytesAsync("v2.0", p);
-            }
-            swSingle20.Stop();
-
-            foreach (var p in sample20)
-            {
-                Assert.Equal(single20[p], batch20[p]);
-            }
-
+            // Wall-clock comparisons run separately in the benchmark harness.
             _output.WriteLine($"Diff 300 files (--no-renames): {swDiff.ElapsedMilliseconds} ms");
             _output.WriteLine($"Batch read 150 files (1 process): {swBatchAll.ElapsedMilliseconds} ms");
-            _output.WriteLine($"20 files: batch={swBatch20.ElapsedMilliseconds} ms vs single={swSingle20.ElapsedMilliseconds} ms");
-
-            Assert.True(
-                swBatch20.ElapsedMilliseconds < swSingle20.ElapsedMilliseconds,
-                $"Expected batch read ({swBatch20.ElapsedMilliseconds} ms) to be faster than 20 individual reads ({swSingle20.ElapsedMilliseconds} ms).");
         }
     }
 }

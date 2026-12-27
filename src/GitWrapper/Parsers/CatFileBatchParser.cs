@@ -47,19 +47,10 @@ namespace GitWrapper.Parsers
                     break;
                 }
 
-                if (!TryParseObjectSize(headerLine, out var size))
+                if (!TryParseHeader(headerLine, expectedSpecs?[i], out var size))
                 {
-                    if (strict && headerLine != expectedSpecs![i] + " missing" && headerLine != expectedSpecs[i] + " ambiguous")
-                    {
-                        throw new InvalidDataException("Malformed git cat-file header.");
-                    }
                     results[key] = null;
                     continue;
-                }
-
-                if (strict && !IsBlobHeader(headerLine))
-                {
-                    throw new InvalidDataException("Expected a blob in git cat-file output.");
                 }
 
                 if (!TryReadPayload(rawOutput, ref offset, size, out var payload))
@@ -79,6 +70,23 @@ namespace GitWrapper.Parsers
             {
                 throw new InvalidDataException("Unexpected extra git cat-file output.");
             }
+        }
+
+        internal static bool TryParseHeader(string header, string? expectedSpec, out int size)
+        {
+            if (!TryParseObjectSize(header, out size))
+            {
+                if (expectedSpec != null && header != expectedSpec + " missing" && header != expectedSpec + " ambiguous")
+                {
+                    throw new InvalidDataException("Malformed git cat-file header.");
+                }
+                return false;
+            }
+            if (expectedSpec != null && !IsBlobHeader(header))
+            {
+                throw new InvalidDataException("Expected a blob in git cat-file output.");
+            }
+            return true;
         }
 
         private static bool IsBlobHeader(string header)

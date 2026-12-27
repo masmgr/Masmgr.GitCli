@@ -71,13 +71,20 @@ namespace GitWrapper.Operations
                 return;
             }
 
+            await RunBatchAsync(input.ToString(), (output, token) =>
+                BlobBatchReader.ReadAsync(output, ids, process, token), cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task RunBatchAsync(string input, Func<Stream, CancellationToken, Task<bool>> read,
+            CancellationToken cancellationToken)
+        {
             bool complete = false;
             if (_context.Executor is CliWrapGitCommandExecutor executor)
             {
-                var request = new GitCommandRequest(CatFileBatchArgs, _context.WorkingDirectory, input.ToString());
+                var request = new GitCommandRequest(CatFileBatchArgs, _context.WorkingDirectory, input);
                 var target = PipeTarget.Create(async (output, token) =>
                 {
-                    complete = await BlobBatchReader.ReadAsync(output, ids, process, token).ConfigureAwait(false);
+                    complete = await read(output, token).ConfigureAwait(false);
                 });
                 using var lease = await _context.EnterAsync(CatFileBatchArgs, cancellationToken).ConfigureAwait(false);
                 await executor.ExecutePipeAsync(request, target, cancellationToken).ConfigureAwait(false);
@@ -85,13 +92,13 @@ namespace GitWrapper.Operations
             else
             {
                 // Existing custom executors expose buffered binary output only for pull-based reads.
-                var result = await _context.RunBinaryAsync(CatFileBatchArgs, input.ToString(), cancellationToken: cancellationToken).ConfigureAwait(false);
+                var result = await _context.RunBinaryAsync(CatFileBatchArgs, input, cancellationToken: cancellationToken).ConfigureAwait(false);
                 if (!result.IsSuccess)
                 {
                     throw GitRepositoryContext.CreateClassifiedException(result, CatFileBatchArgs);
                 }
                 using var buffer = new MemoryStream(result.StandardOutput, writable: false);
-                complete = await BlobBatchReader.ReadAsync(buffer, ids, process, cancellationToken).ConfigureAwait(false);
+                complete = await read(buffer, cancellationToken).ConfigureAwait(false);
             }
 
             cancellationToken.ThrowIfCancellationRequested();

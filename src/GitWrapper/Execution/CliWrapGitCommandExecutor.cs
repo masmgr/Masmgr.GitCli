@@ -120,7 +120,7 @@ namespace GitWrapper.Execution
             using var credentialScope = request.Credentials?.ApplyToEnvironment(env);
             var command = BuildCommand(request, env);
 
-            var stderrBuilder = new StringBuilder();
+            StringBuilder? stderrBuilder = null;
             var sw = Stopwatch.StartNew();
             var exitCode = 0;
 
@@ -150,7 +150,10 @@ namespace GitWrapper.Execution
                         yield return stdOut.Text;
                         break;
                     case StandardErrorCommandEvent stdErr:
-                        stderrBuilder.AppendLine(stdErr.Text);
+                        if (request.ThrowOnNonZeroExitCode)
+                        {
+                            (stderrBuilder ??= new StringBuilder()).AppendLine(stdErr.Text);
+                        }
                         break;
                     case ExitedCommandEvent exited:
                         exitCode = exited.ExitCode;
@@ -159,7 +162,11 @@ namespace GitWrapper.Execution
             }
 
             sw.Stop();
-            Complete(request, new GitCommandResult(exitCode, string.Empty, stderrBuilder.ToString(), sw.Elapsed));
+            EmitTrace(request, exitCode, sw.Elapsed);
+            if (request.ThrowOnNonZeroExitCode && exitCode != 0)
+            {
+                throw GitExceptionClassifier.ClassifyCommand(exitCode, string.Empty, stderrBuilder?.ToString() ?? string.Empty, request.Arguments);
+            }
         }
 
         private static async Task<GitCommandResult> CaptureOutputAsync(

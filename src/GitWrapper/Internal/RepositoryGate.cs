@@ -13,7 +13,8 @@ namespace GitWrapper.Internal
     // Never unlink a lock file: a waiter could otherwise lock a different inode.
     internal sealed class RepositoryGate
     {
-        private const int LockRetryDelayMilliseconds = 25;
+        private const int InitialRetryMilliseconds = 2;
+        private const int MaxRetryMilliseconds = 25;
         private const int HResultCodeMask = 0xffff;
         private const int WindowsSharingViolation = 32;
         private const int LinuxEagain = 11;
@@ -21,6 +22,8 @@ namespace GitWrapper.Internal
 
         private readonly string _root;
         private readonly int _readers;
+        private static readonly Dictionary<string, (SemaphoreSlim Gate, int Users)> Admissions =
+            new Dictionary<string, (SemaphoreSlim, int)>(StringComparer.Ordinal);
 
         internal RepositoryGate(string root, int maxConcurrentReads)
         {
@@ -61,6 +64,51 @@ namespace GitWrapper.Internal
         internal async Task<FileStream> EnterAsync(bool exclusive, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
+            // Share the admission queue across repository instances, including linked worktrees.
+            SemaphoreSlim gate;
+            lock (Admissions)
+            {
+                Admissions.TryGetValue(_root, out var entry);
+                gate = entry.Gate ?? new SemaphoreSlim(1, 1);
+                Admissions[_root] = (gate, entry.Users + 1);
+            }
+
+            bool entered = false;
+            try
+            {
+                await gate.WaitAsync(token).ConfigureAwait(false);
+                entered = true;
+                return await AcquireFileLockAsync(exclusive, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (entered)
+                {
+                    gate.Release();
+                }
+                ReleaseAdmission(gate);
+            }
+        }
+
+        private void ReleaseAdmission(SemaphoreSlim gate)
+        {
+            lock (Admissions)
+            {
+                int users = Admissions[_root].Users - 1;
+                if (users == 0)
+                {
+                    Admissions.Remove(_root);
+                    gate.Dispose();
+                }
+                else
+                {
+                    Admissions[_root] = (gate, users);
+                }
+            }
+        }
+
+        private async Task<FileStream> AcquireFileLockAsync(bool exclusive, CancellationToken token)
+        {
             Directory.CreateDirectory(_root);
             var admission = await WaitAsync("admission.lock", token).ConfigureAwait(false);
             try
@@ -89,6 +137,7 @@ namespace GitWrapper.Internal
 
         private async Task<FileStream> WaitForReaderAsync(CancellationToken token)
         {
+            var delay = InitialRetryMilliseconds;
             while (true)
             {
                 token.ThrowIfCancellationRequested();
@@ -100,7 +149,8 @@ namespace GitWrapper.Internal
                         return slot;
                     }
                 }
-                await Task.Delay(LockRetryDelayMilliseconds, token).ConfigureAwait(false);
+                await Task.Delay(delay, token).ConfigureAwait(false);
+                delay = Math.Min(delay * 2, MaxRetryMilliseconds);
             }
         }
 
@@ -108,6 +158,7 @@ namespace GitWrapper.Internal
 
         private async Task<FileStream> WaitAsync(string name, CancellationToken token)
         {
+            var delay = InitialRetryMilliseconds;
             while (true)
             {
                 token.ThrowIfCancellationRequested();
@@ -116,7 +167,8 @@ namespace GitWrapper.Internal
                 {
                     return file;
                 }
-                await Task.Delay(LockRetryDelayMilliseconds, token).ConfigureAwait(false);
+                await Task.Delay(delay, token).ConfigureAwait(false);
+                delay = Math.Min(delay * 2, MaxRetryMilliseconds);
             }
         }
 

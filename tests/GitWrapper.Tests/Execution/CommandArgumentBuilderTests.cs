@@ -422,6 +422,25 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task LargePathBatch_UsesLiteralTreeQueryAndFallsBackForMissingEntries()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            var paths = new List<string> { "--help", ":(glob)*", "folder\\file" };
+            for (int i = 0; i < 300; i++)
+            {
+                paths.Add("file" + i);
+            }
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Objects.ReadFilesBatchAsync("HEAD", paths));
+            var expected = new List<string> { "--literal-pathspecs", "ls-tree", "--full-tree", "-z", "HEAD", "--" };
+            paths[2] = "folder/file";
+            expected.AddRange(paths);
+            Assert.Equal(expected, recorder.Requests[0].Arguments);
+            Assert.Equal(new[] { "cat-file", "--batch", "--buffer" }, recorder.Requests[1].Arguments);
+        }
+
+        [Fact]
         public async Task ReadFilesBatchAsync_EmptyInput_SkipsProcessExecution()
         {
             var recorder = new RecordingGitCommandExecutor();

@@ -11,7 +11,7 @@ To reduce total work, start with the amount of data the caller needs.
 | List recent subjects | `QuerySummariesAsync(new LogOptions { MaxCount = 50 })` | Limits work in Git and skips full bodies. Use `StreamAsync` to consume large histories incrementally. |
 | Resolve a revision | `ResolveIdAsync` | Use the resulting ID to pin later reads. A successful full lookup also reads the commit. |
 | Compare file names | `CompareFileNamesAsync` | Skip rename detection only if additions and deletions are sufficient. |
-| Read many files | `ReadFilesBatchAsync` | One batch process. Split large sets to bound the total bytes retained. |
+| Read many files | `ReadFilesBatchAsync` | One batch process, plus literal tree lookups for large path lists. Multiple lookups share a pinned tree ID. Split large sets to bound the total bytes retained. |
 | Copy one large file | `CopyFileToStreamAsync` | Streams bytes to the destination. Check its Boolean result. |
 
 For a [command tracing example](quick-start.md#opening-a-project-and-refreshing-a-view),
@@ -142,9 +142,9 @@ dotnet run -c Release -f net48 --project benchmarks/GitWrapper.Benchmarks -- 500
 
 The harness imports a temporary repository with distinct eight-byte files and
 renames every file in the last commit. It checks counts and byte totals, warms
-each scenario once and reports one timed run. Repeat runs on representative
+each scenario once and reports the median of three timed runs. Repeat runs on representative
 data before drawing conclusions. A relative elapsed time of 100 equals the
-corresponding LibGit2Sharp baseline. Command counts cover top-level Git calls.
+corresponding LibGit2Sharp baseline, except for the batch sample which uses up to 20 individual Git reads as its baseline. Command counts cover top-level Git calls.
 
 Where Windows job accounting is available, CPU time and I/O byte deltas include
 child processes. I/O includes pipes and cached operations, so use disk tracing

@@ -11,6 +11,43 @@ namespace GitWrapper.Tests.Parsers
 {
     public class RawBatchTests
     {
+        [Theory]
+        [InlineData(40)]
+        [InlineData(64)]
+        public void TreeListing_PreservesLiteralPathsAndSkipsNonBlobs(int width)
+        {
+            var id = new string('a', width);
+            var tree = TreeParser.ParseBlobs($"100644 blob {id}\ta\tb\nfile\0" +
+                $"040000 tree {id}\tdir\0bad\0" + $"100644 blob {id}\ttruncated");
+            Assert.Equal(id, Assert.Single(tree).Value.Sha);
+            Assert.Contains("a\tb\nfile", tree.Keys);
+        }
+
+        [Fact]
+        public async Task PathBatch_HeaderAcrossBufferBoundaryPreservesBinaryDataAndLongMissingSpec()
+        {
+            var id = new string('b', 40);
+            var data = new byte[32700];
+            new Random(123).NextBytes(data);
+            var missing = "HEAD:" + new string('界', 120);
+            using var bytes = new MemoryStream();
+            void Append(string text)
+            {
+                var encoded = Encoding.UTF8.GetBytes(text);
+                bytes.Write(encoded, 0, encoded.Length);
+            }
+            Append($"{id} blob {data.Length}\n");
+            bytes.Write(data, 0, data.Length);
+            Append($"\n{missing} missing\n{id} blob 0\n\n");
+            bytes.Position = 0;
+            var results = new Dictionary<string, byte[]?>();
+            Assert.True(await BlobBatchReader.ReadPathsAsync(bytes, new[] { "a", "b", "c" },
+                new[] { "HEAD:a", missing, "HEAD:c" }, results, default));
+            Assert.Equal(data, results["a"]);
+            Assert.Null(results["b"]);
+            Assert.Empty(results["c"]!);
+        }
+
         [Fact]
         public void PathBatch_RejectsUnrelatedMissingResponse()
         {

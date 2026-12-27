@@ -12,6 +12,39 @@ namespace GitWrapper.Tests.Integration
 {
     public class BlobTests
     {
+        [Theory]
+        [InlineData(300, 2)]
+        [InlineData(2000, 4)]
+        public async Task LargePathBatch_PreservesAliasesAndIndependentBuffersUnderOneReadSlot(int count, int expectedCommands)
+        {
+            using var temp = new TempDirectory();
+            var source = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            await BatchFixture.ImportAsync(temp.Path, count, 2);
+            var paths = (await source.Objects.ListTreeAsync("HEAD")).ToList();
+            paths.Add("/" + paths[0]);
+            int commands = 0;
+            var repo = new GitRepository(temp.Path, new GitRepositoryOptions
+            {
+                MaxConcurrentReads = 1,
+                CommandTracer = _ => commands++
+            });
+            commands = 0;
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var results = await repo.Objects.ReadFilesBatchAsync("HEAD", paths, deadline.Token);
+            Assert.Equal(expectedCommands, commands);
+            Assert.Equal(paths.Count, results.Count);
+            foreach (var path in paths)
+            {
+                Assert.Equal(path.TrimStart('/').Substring(3), System.Text.Encoding.ASCII.GetString(results[path]!));
+            }
+            Assert.NotSame(results[paths[0]], results["/" + paths[0]]);
+
+            paths.Add("missing");
+            var mixed = await repo.Objects.ReadFilesBatchAsync("HEAD", paths, deadline.Token);
+            Assert.Null(mixed["missing"]);
+            Assert.Equal(results[paths[0]], mixed[paths[0]]);
+        }
+
         [Fact]
         public async Task BatchOutsideRepository_PreservesGitError()
         {
@@ -45,6 +78,10 @@ namespace GitWrapper.Tests.Integration
             var missing = new ObjectId(new string('0', first.Sha.Length));
             var last = changes[1].NewObjectId!;
             var ids = new[] { first, first, missing, last };
+            var paths = await repo.Objects.ReadFilesBatchAsync("HEAD", new[] { "a.bin", "b.bin", "missing" });
+            Assert.Equal(data, paths["a.bin"]);
+            Assert.Empty(paths["b.bin"]!);
+            Assert.Null(paths["missing"]);
             var batch = repo.Objects.ReadBlobsBatch(ids);
             Assert.Equal(3, batch.Count);
             Assert.Equal(data, batch[first]);

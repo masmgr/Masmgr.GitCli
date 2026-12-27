@@ -22,8 +22,18 @@ namespace GitWrapper.Models
         /// <summary>Initializes a new instance of <see cref="ObjectId"/>.</summary>
         /// <param name="sha">A 40-character (SHA-1) or 64-character (SHA-256) hexadecimal hash.</param>
         /// <exception cref="ArgumentException">Thrown when <paramref name="sha"/> is not a valid Git object ID.</exception>
-        public ObjectId(string sha)
+        public ObjectId(string sha) : this(sha, validated: false)
         {
+        }
+
+        private ObjectId(string sha, bool validated)
+        {
+            if (validated)
+            {
+                Sha = sha;
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(sha))
             {
                 throw new ArgumentException("ObjectId SHA cannot be null or whitespace.", nameof(sha));
@@ -35,17 +45,24 @@ namespace GitWrapper.Models
                 throw new ArgumentException($"Invalid Git object ID length ({trimmed.Length}): '{sha}'.", nameof(sha));
             }
 
-            for (var i = 0; i < trimmed.Length; i++)
+            if (!IsHex(trimmed))
             {
-                var c = trimmed[i];
-                var isHex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-                if (!isHex)
-                {
-                    throw new ArgumentException($"Invalid hex character in Git object ID: '{sha}'.", nameof(sha));
-                }
+                throw new ArgumentException($"Invalid hex character in Git object ID: '{sha}'.", nameof(sha));
             }
 
             Sha = trimmed;
+        }
+
+        private static bool IsHex(string value)
+        {
+            foreach (var c in value)
+            {
+                if (!(c >= '0' && c <= '9') && !(c >= 'a' && c <= 'f'))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /// <summary>
@@ -63,22 +80,12 @@ namespace GitWrapper.Models
             }
 
             var trimmed = value!.Trim().ToLowerInvariant();
-            if (!IsValidLength(trimmed.Length))
+            if (!IsValidLength(trimmed.Length) || !IsHex(trimmed))
             {
                 return false;
             }
 
-            for (var i = 0; i < trimmed.Length; i++)
-            {
-                var c = trimmed[i];
-                var isHex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-                if (!isHex)
-                {
-                    return false;
-                }
-            }
-
-            id = new ObjectId(trimmed);
+            id = new ObjectId(trimmed, validated: true);
             return true;
         }
 

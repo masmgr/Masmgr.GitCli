@@ -71,6 +71,12 @@ namespace GitWrapper.Benchmarks
                 return stream.Position;
             }));
             Measure("paths", expected, () => repo.Objects.ReadFilesBatch("HEAD", paths).Values.Sum(b => b!.LongLength), read);
+            var sample = paths.Take(20).ToArray();
+            var sampleBytes = sample.Length * 8L;
+            var singles = Measure("individual sample", sampleBytes, () =>
+                sample.Sum(path => repo.Objects.ReadFileBytes("HEAD", path)!.LongLength));
+            Measure("batch sample", sampleBytes, () =>
+                repo.Objects.ReadFilesBatch("HEAD", sample).Values.Sum(b => b!.LongLength), singles);
             Measure("IDs", expected, () => repo.Objects.ReadBlobsBatch(ids).Values.Sum(b => b!.LongLength), read);
             Measure("callback", expected, () => Drain(repo, ids), read);
             Measure("diff + callback", expected, () => Drain(repo, repo.Diff.CompareRaw("HEAD~", "HEAD", Renames).Select(c => c.NewObjectId!).ToArray()));
@@ -103,18 +109,25 @@ namespace GitWrapper.Benchmarks
             {
                 throw new InvalidDataException(FormattableString.Invariant($"{name}: expected {expected}, got {result}"));
             }
-            _commands = 0;
-            var before = JobMetrics.Snapshot();
-            var timer = Stopwatch.StartNew();
-            result = action();
-            timer.Stop();
-            if (result != expected)
+            const int repetitions = 3;
+            var samples = new (double Elapsed, int Commands, string Metrics)[repetitions];
+            for (int i = 0; i < samples.Length; i++)
             {
-                throw new InvalidDataException(name);
+                _commands = 0;
+                var before = JobMetrics.Snapshot();
+                var timer = Stopwatch.StartNew();
+                result = action();
+                timer.Stop();
+                if (result != expected)
+                {
+                    throw new InvalidDataException(name);
+                }
+                samples[i] = (timer.Elapsed.TotalMilliseconds, _commands, JobMetrics.Delta(before));
             }
-            var elapsed = timer.Elapsed.TotalMilliseconds;
+            var median = samples.OrderBy(sample => sample.Elapsed).ElementAt(repetitions / 2);
+            var elapsed = median.Elapsed;
             var relative = baseline.HasValue ? (100 * elapsed / baseline.Value).ToString("F1", CultureInfo.InvariantCulture) : "-";
-            Console.WriteLine(FormattableString.Invariant($"{name,-24} ms={elapsed,9:F2} commands={_commands} relative={relative} {JobMetrics.Delta(before)}"));
+            Console.WriteLine(FormattableString.Invariant($"{name,-24} ms={elapsed,9:F2} commands={median.Commands} relative={relative} {median.Metrics}"));
             return elapsed;
         }
     }

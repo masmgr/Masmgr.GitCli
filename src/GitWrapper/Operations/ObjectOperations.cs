@@ -14,7 +14,7 @@ namespace GitWrapper.Operations
 {
     /// <summary>
     /// Operations for reading file contents (blobs) and tree listings at specific commits or tags.
-    /// Supports both single-file reads and high-throughput single-process batch reads via `git cat-file --batch`.
+    /// Supports single-file and batched reads via <c>git cat-file</c>.
     /// </summary>
     public sealed partial class ObjectOperations
     {
@@ -144,10 +144,10 @@ namespace GitWrapper.Operations
             Guard.Operand(revisionSpec, nameof(revisionSpec), "Revision spec cannot be empty.");
             Guard.NotNull(filePaths, nameof(filePaths));
 
+            cancellationToken.ThrowIfCancellationRequested();
             var uniquePaths = filePaths
                 .Where(p => !string.IsNullOrWhiteSpace(p))
-                .Distinct(StringComparer.Ordinal)
-                .ToList();
+                .Distinct(StringComparer.Ordinal);
 
             if (revisionSpec.IndexOfAny(ParserPrimitives.LineSeparators) >= 0)
             {
@@ -156,10 +156,10 @@ namespace GitWrapper.Operations
 
             var results = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
             var batch = new List<string>();
-            var specs = new List<string>();
-            var stdinBuilder = new StringBuilder(uniquePaths.Count * EstimatedCharactersPerSpec);
+
             foreach (var path in uniquePaths)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (path.IndexOf('\0') >= 0)
                 {
                     throw new ArgumentException("File paths cannot contain NUL.", nameof(filePaths));
@@ -172,10 +172,6 @@ namespace GitWrapper.Operations
                 }
 
                 batch.Add(path);
-                var spec = BuildObjectSpec(revisionSpec, path);
-                specs.Add(spec);
-                stdinBuilder.Append(spec);
-                stdinBuilder.Append('\n');
             }
 
             if (batch.Count == 0)
@@ -183,12 +179,36 @@ namespace GitWrapper.Operations
                 return results;
             }
 
-            var result = await _context.RunBinaryAsync(
-                CatFileBatchArgs,
-                standardInput: stdinBuilder.ToString(),
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (batch.Count >= TreeQueryThreshold && revisionSpec.IndexOf(':') < 0)
+            {
+                using var lease = await _context.LockAsync(false, cancellationToken).ConfigureAwait(false);
+                var locked = new ObjectOperations(lease.Context);
+                if (await locked.TryReadTreeAsync(revisionSpec, batch, results, cancellationToken).ConfigureAwait(false))
+                {
+                    return results;
+                }
+            }
 
-            CatFileBatchParser.ParseInto(result.StandardOutput, batch, results, specs);
+            var specs = new List<string>(batch.Count);
+            var stdinBuilder = new StringBuilder(batch.Count * EstimatedCharactersPerSpec);
+            foreach (var path in batch)
+            {
+                var spec = BuildObjectSpec(revisionSpec, path);
+                specs.Add(spec);
+                stdinBuilder.Append(spec).Append('\n');
+            }
+            if (_context.Executor is CliWrapGitCommandExecutor)
+            {
+                await RunBatchAsync(stdinBuilder.ToString(), (output, token) =>
+                    BlobBatchReader.ReadPathsAsync(output, batch, specs, results, token), cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                // Custom executors already provide the entire response. Validate sizes before allocating.
+                var result = await _context.RunBinaryAsync(CatFileBatchArgs, stdinBuilder.ToString(),
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                CatFileBatchParser.ParseInto(result.StandardOutput, batch, results, specs);
+            }
             return results;
         }
 

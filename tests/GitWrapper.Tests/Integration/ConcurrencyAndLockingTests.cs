@@ -40,6 +40,11 @@ namespace GitWrapper.Tests.Integration
                 using var stop = new CancellationTokenSource();
                 var queued = b.Objects.ReadFileBytesAsync("HEAD", "a.txt", stop.Token);
                 Assert.False(queued.IsCompleted);
+                using var waiting = new CancellationTokenSource();
+                var behind = a.Objects.ReadFileBytesAsync("HEAD", "a.txt", waiting.Token);
+                Assert.False(behind.IsCompleted);
+                waiting.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => behind);
                 stop.Cancel();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
             }
