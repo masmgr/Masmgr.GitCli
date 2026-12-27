@@ -9,12 +9,24 @@ using GitWrapper.Execution;
 namespace GitWrapper.Tests.Integration
 {
     // Observe real commands within the repository lease, before control returns to the caller.
-    internal sealed class ObservedGitCommandExecutor : IGitCommandExecutor, IGitOutputReader
+    internal sealed class ObservedGitCommandExecutor(ConcurrencyTestTrace trace, string role) : IGitCommandExecutor, IGitOutputReader
     {
-        private readonly CliWrapGitCommandExecutor _git = new();
+        private readonly CliWrapGitCommandExecutor _git = new(defaultTimeout: TimeSpan.FromSeconds(30));
 
         internal Action<GitCommandRequest>? Starting { get; set; }
         internal Action<GitCommandRequest>? Completed { get; set; }
+
+        private void OnStarting(GitCommandRequest request)
+        {
+            trace.Record($"Starting {role} {request.CommandName()}");
+            Starting?.Invoke(request);
+        }
+
+        private void OnCompleted(GitCommandRequest request)
+        {
+            trace.Completed($"{role} {request.CommandName()}");
+            Completed?.Invoke(request);
+        }
 
         public Task<GitCommandResult> ExecuteAsync(GitCommandRequest request, CancellationToken cancellationToken = default) =>
             ObserveAsync(request, () => _git.ExecuteAsync(request, cancellationToken));
@@ -28,29 +40,29 @@ namespace GitWrapper.Tests.Integration
 
         private async Task<T> ObserveAsync<T>(GitCommandRequest request, Func<Task<T>> execute)
         {
-            Starting?.Invoke(request);
+            OnStarting(request);
             var result = await execute();
-            Completed?.Invoke(request);
+            OnCompleted(request);
             return result;
         }
 
         public async Task ReadOutputAsync(GitCommandRequest request, Func<Stream, CancellationToken, Task> read,
             CancellationToken cancellationToken)
         {
-            Starting?.Invoke(request);
+            OnStarting(request);
             await ((IGitOutputReader)_git).ReadOutputAsync(request, read, cancellationToken);
-            Completed?.Invoke(request);
+            OnCompleted(request);
         }
 
         public async IAsyncEnumerable<string> StreamLinesAsync(GitCommandRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            Starting?.Invoke(request);
+            OnStarting(request);
             await foreach (var line in _git.StreamLinesAsync(request, cancellationToken))
             {
                 yield return line;
             }
-            Completed?.Invoke(request);
+            OnCompleted(request);
         }
     }
 }

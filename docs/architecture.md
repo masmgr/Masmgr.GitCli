@@ -328,6 +328,14 @@ writer after a specific request, using its arguments to distinguish repeated
 commands. Snapshot tests queue the writer as soon as the metadata query
 finishes on attached, unborn and detached HEAD. They check that the writer
 starts only after the final identity query.
+
+The queued writer tests use separate deadlines for repository preparation,
+asynchronous opens and the measured operation. `ConcurrencyTestTrace` records
+elapsed time for command starts, completions, writer queueing and lease
+release. A timeout reports the last completed step. The synchronous and
+asynchronous blob enumeration tests each check that another read can acquire
+the only available slot after early disposal.
+
 [BlobBufferLifetimeTests](../tests/GitWrapper.Tests/Execution/BlobBufferLifetimeTests.cs)
 check completion, cancellation and early disposal with buffered and streaming
 executors.

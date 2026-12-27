@@ -62,21 +62,37 @@ namespace GitWrapper.Tests.Integration
         }
 
         [Fact]
-        public async Task StreamBlobs_AllowsEarlyExitAndReleasesTheReadSlot()
+        public Task StreamBlobs_ReleasesTheReadSlotAfterFirst() =>
+            AssertEarlyExitAsync((repo, ids, _) => Task.FromResult(repo.Objects.StreamBlobs(ids).First().Key));
+
+        [Fact]
+        public Task StreamBlobsAsync_ReleasesTheReadSlotAfterEarlyReturn() =>
+            AssertEarlyExitAsync(async (repo, ids, token) =>
+            {
+                await foreach (var pair in repo.Objects.StreamBlobsAsync(ids, token))
+                {
+                    return pair.Key;
+                }
+                throw new InvalidOperationException("Expected at least one blob.");
+            });
+
+        private async Task AssertEarlyExitAsync(Func<GitRepository, ObjectId[], CancellationToken, Task<ObjectId>> readFirst)
         {
             using var temp = new TempDirectory();
-            var (_, first, last) = await CreateBlobsAsync(temp.Path);
+            var trace = new ConcurrencyTestTrace(output);
+            var options = new GitRepositoryOptions
+            {
+                MaxConcurrentReads = 1,
+                CommandExecutor = new ObservedGitCommandExecutor(trace, "blob reader")
+            };
+            var (repo, first, last) = await trace.RunAsync("prepare blobs", token => CreateBlobsAsync(temp.Path, options, token));
             var ids = BatchIds(first, last);
 
-            var repo = new GitRepository(temp.Path, new GitRepositoryOptions { MaxConcurrentReads = 1 });
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            Assert.Equal(first, repo.Objects.StreamBlobs(ids).First().Key);
-            await foreach (var pair in repo.Objects.StreamBlobsAsync(ids, deadline.Token))
-            {
-                Assert.Equal(first, pair.Key);
-                break;
-            }
-            Assert.Empty((await repo.Objects.ReadBlobsBatchAsync(new[] { last }, deadline.Token))[last]!);
+            var actual = await trace.RunAsync("read first blob and dispose enumerator", token => readFirst(repo, ids, token), 30);
+            Assert.Equal(first, actual);
+            var batch = await trace.RunAsync("reacquire the only read slot", token =>
+                repo.Objects.ReadBlobsBatchAsync(new[] { last }, token), 30);
+            Assert.Empty(batch[last]!);
         }
 
         [Fact]
@@ -185,12 +201,13 @@ namespace GitWrapper.Tests.Integration
             return new[] { first, first, missing, last };
         }
 
-        private static async Task<(GitRepository Repo, ObjectId First, ObjectId Last)> CreateBlobsAsync(string path)
+        private static async Task<(GitRepository Repo, ObjectId First, ObjectId Last)> CreateBlobsAsync(
+            string path, GitRepositoryOptions? options = null, CancellationToken token = default)
         {
-            var repo = await GitRepository.InitAsync(path);
+            var repo = await GitRepository.InitAsync(path, repositoryOptions: options, cancellationToken: token);
             File.WriteAllBytes(Path.Combine(path, "data.bin"), new byte[150000]);
             File.WriteAllBytes(Path.Combine(path, "empty.bin"), Array.Empty<byte>());
-            var result = await repo.ExecuteRawAsync(new[] { "hash-object", "-w", "--", "data.bin", "empty.bin" });
+            var result = await repo.ExecuteRawAsync(new[] { "hash-object", "-w", "--", "data.bin", "empty.bin" }, cancellationToken: token);
             var hashes = result.StandardOutput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             return (repo, new ObjectId(hashes[0]), new ObjectId(hashes[1]));
         }

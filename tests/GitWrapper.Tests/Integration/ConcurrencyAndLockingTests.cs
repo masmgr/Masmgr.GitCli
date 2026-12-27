@@ -12,25 +12,30 @@ using GitWrapper.Exceptions;
 using GitWrapper.Execution;
 using GitWrapper.Options;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace GitWrapper.Tests.Integration
 {
     [Trait("Category", "Concurrency")]
-    public class ConcurrencyAndLockingTests
+    public class ConcurrencyAndLockingTests(ITestOutputHelper output)
     {
+        private readonly ConcurrencyTestTrace _trace = new(output);
+
+        private Task<GitRepository> InitializeAsync(string path) =>
+            _trace.RunAsync("initialize test repository", token =>
+                TempDirectory.CreateInitializedRepoAsync(path, cancellationToken: token));
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
         public async Task LineBreakPath_KeepsQueuedWriterOutsideBlobLookup(bool readText)
         {
             using var temp = new TempDirectory();
-            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var token = deadline.Token;
-            var revision = await CreateLineBreakTreeAsync(temp.Path, token);
+            await InitializeAsync(temp.Path);
+            var revision = await _trace.RunAsync("create tree", token => CreateLineBreakTreeAsync(temp.Path, token));
 
             const string path = "line\nbreak";
-            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: request => request.IsCommand("rev-parse", "--verify"), async reader =>
+            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: request => request.IsCommand("rev-parse", "--verify"), async (reader, token) =>
             {
                 if (readText)
                 {
@@ -41,7 +46,7 @@ namespace GitWrapper.Tests.Integration
                     var bytes = await reader.Objects.ReadFileBytesAsync(revision, path, token);
                     Assert.Equal(System.Text.Encoding.UTF8.GetBytes("hello"), bytes);
                 }
-            }, writer => writer.Config.SetAsync("test.key", "value", cancellationToken: token));
+            }, (writer, token) => writer.Config.SetAsync("test.key", "value", cancellationToken: token));
 
             Assert.Equal(new[] { "rev-parse", "cat-file", "write" }, order);
         }
@@ -63,18 +68,16 @@ namespace GitWrapper.Tests.Integration
         public async Task HeadLookup_KeepsFirstCommitOutsideUnbornChecks(bool readDetails)
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var token = deadline.Token;
+            var repo = await InitializeAsync(temp.Path);
             Models.Commit? committed = null;
 
-            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: request => request.IsCommand("rev-parse", "--verify"), async reader =>
+            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: request => request.IsCommand("rev-parse", "--verify"), async (reader, token) =>
             {
                 var before = readDetails
                     ? (await reader.Commits.LookupAsync("HEAD", token))?.Id
                     : await reader.Commits.ResolveIdAsync("HEAD", token);
                 Assert.Null(before);
-            }, async writer =>
+            }, async (writer, token) =>
             {
                 committed = await writer.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true },
                     cancellationToken: token);
@@ -82,7 +85,8 @@ namespace GitWrapper.Tests.Integration
 
             Assert.Equal(new[] { "rev-parse", "symbolic-ref", "show-ref", "write" }, order);
             Assert.NotNull(committed);
-            Assert.Equal(committed.Id, (await repo.Commits.LookupAsync("HEAD", token))!.Id);
+            var head = await _trace.RunAsync("verify commit", token => repo.Commits.LookupAsync("HEAD", token));
+            Assert.Equal(committed.Id, head!.Id);
         }
 
         [Theory]
@@ -91,17 +95,15 @@ namespace GitWrapper.Tests.Integration
         public async Task ImplicitHistory_KeepsTheReadLeaseFromHeadThroughLog(bool stream)
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var repo = await InitializeAsync(temp.Path);
             var initial = await repo.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true });
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var token = deadline.Token;
 
             var order = await ReadWithQueuedWriteAsync(temp.Path, request => request.IsCommand("show-ref", "--hash"),
-                async reader =>
+                async (reader, token) =>
                 {
                     if (stream)
                     {
-                        await using var history = reader.Commits.StreamAsync(cancellationToken: token).GetAsyncEnumerator();
+                        await using var history = reader.Commits.StreamAsync(cancellationToken: token).GetAsyncEnumerator(token);
                         Assert.True(await history.MoveNextAsync());
                         Assert.Equal(initial.Id, history.Current.Id);
                         Assert.False(await history.MoveNextAsync());
@@ -111,7 +113,7 @@ namespace GitWrapper.Tests.Integration
                         var history = await reader.Commits.QueryByAsync(cancellationToken: token);
                         Assert.Equal(initial.Id, Assert.Single(history).Id);
                     }
-                }, writer => writer.CommitAsync("next", options: new CommitOptions { AllowEmptyCommit = true }, cancellationToken: token));
+                }, (writer, token) => writer.CommitAsync("next", options: new CommitOptions { AllowEmptyCommit = true }, cancellationToken: token));
 
             Assert.Equal(new[] { "show-ref", "log", "write" }, order);
         }
@@ -120,14 +122,12 @@ namespace GitWrapper.Tests.Integration
         public async Task HeadCommit_KeepsQueuedWriterOutsideBothShowRefQueries()
         {
             using var temp = new TempDirectory();
-            await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var token = deadline.Token;
+            await InitializeAsync(temp.Path);
 
             // The first show-ref reads HEAD. A second one tests the unborn branch with --quiet.
             var order = await ReadWithQueuedWriteAsync(temp.Path, request => request.IsCommand("show-ref", "--hash"),
-                async reader => Assert.Null(await reader.GetHeadCommitAsync(token)),
-                writer => writer.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true }, cancellationToken: token));
+                async (reader, token) => Assert.Null(await reader.GetHeadCommitAsync(token)),
+                (writer, token) => writer.CommitAsync("initial", options: new CommitOptions { AllowEmptyCommit = true }, cancellationToken: token));
 
             Assert.Equal(new[] { "show-ref", "symbolic-ref", "show-ref", "write" }, order);
         }
@@ -136,9 +136,9 @@ namespace GitWrapper.Tests.Integration
         public async Task Archive_WaitsForReadersBeforeCreatingTheOutputDirectory()
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var repo = await InitializeAsync(temp.Path);
             await repo.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
-            var writer = new GitRepository(temp.Path);
+            var writer = await _trace.OpenAsync(temp.Path);
             var directory = Path.Combine(temp.Path, "dist");
             var output = Path.Combine(directory, "source.zip");
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -161,17 +161,15 @@ namespace GitWrapper.Tests.Integration
         public async Task FileStatus_KeepsQueuedWriterOutsideTheTrackedFileCheck()
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var repo = await InitializeAsync(temp.Path);
             File.WriteAllText(Path.Combine(temp.Path, "a[1].txt"), "tracked");
             await repo.StageAllAsync();
             await repo.CommitAsync("base");
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var token = deadline.Token;
 
-            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: request => request.CommandName() == "status", async reader =>
+            var order = await ReadWithQueuedWriteAsync(temp.Path, queueAfter: request => request.CommandName() == "status", async (reader, token) =>
             {
                 Assert.Equal(Models.FileStatus.Unaltered, await reader.GetFileStatusAsync("a[1].txt", token));
-            }, writer => writer.Config.SetAsync("test.key", "value", cancellationToken: token));
+            }, (writer, token) => writer.Config.SetAsync("test.key", "value", cancellationToken: token));
 
             Assert.Equal(new[] { "status", "ls-files", "write" }, order);
         }
@@ -186,7 +184,7 @@ namespace GitWrapper.Tests.Integration
         public async Task Snapshot_KeepsQueuedWriterOutsideTheEntireRefresh(SnapshotHead head, bool queueAfterStatus)
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var repo = await InitializeAsync(temp.Path);
             Models.Commit? commit = null;
             if (head != SnapshotHead.Unborn)
             {
@@ -196,83 +194,88 @@ namespace GitWrapper.Tests.Integration
                     await repo.CheckoutAsync(commit.Sha);
                 }
             }
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var token = deadline.Token;
 
             bool QueueAfter(GitCommandRequest request) => queueAfterStatus
                 ? request.CommandName() == "status"
                 : request.IsCommand("rev-parse", "--show-toplevel");
 
-            var order = await ReadWithQueuedWriteAsync(temp.Path, QueueAfter, async reader =>
+            var order = await ReadWithQueuedWriteAsync(temp.Path, QueueAfter, async (reader, token) =>
             {
                 var snapshot = await reader.GetSnapshotAsync(cancellationToken: token);
                 Assert.Equal(head == SnapshotHead.Unborn, snapshot.Info.IsHeadUnborn);
                 Assert.Equal(head == SnapshotHead.Detached, snapshot.Info.IsHeadDetached);
                 Assert.Equal(commit?.Id, snapshot.Head!.TipId);
                 Assert.Equal("Test User", snapshot.DefaultSignature!.Name);
-            }, writer => writer.Config.SetAsync("user.name", "After refresh", cancellationToken: token));
+            }, (writer, token) => writer.Config.SetAsync("user.name", "After refresh", cancellationToken: token));
 
             var expected = head == SnapshotHead.Unborn
                 ? new[] { "rev-parse", "symbolic-ref", "show-ref", "status", "config", "write" }
                 : new[] { "rev-parse", "symbolic-ref", "status", "config", "write" };
             Assert.Equal(expected, order);
-            Assert.Equal("After refresh", await repo.Config.GetAsync("user.name", cancellationToken: token));
+            var name = await _trace.RunAsync("verify configuration", token => repo.Config.GetAsync("user.name", cancellationToken: token));
+            Assert.Equal("After refresh", name);
         }
 
-        private static async Task<string[]> ReadWithQueuedWriteAsync(string path, Func<GitCommandRequest, bool> queueAfter,
-            Func<GitRepository, Task> read, Func<GitRepository, Task> write)
+        private async Task<string[]> ReadWithQueuedWriteAsync(string path, Func<GitCommandRequest, bool> queueAfter,
+            Func<GitRepository, CancellationToken, Task> read, Func<GitRepository, CancellationToken, Task> write)
         {
-            var reads = new ObservedGitCommandExecutor();
-            var writes = new ObservedGitCommandExecutor();
-            var reader = new GitRepository(path, new GitRepositoryOptions { MaxConcurrentReads = 1, CommandExecutor = reads });
-            var writer = new GitRepository(path, new GitRepositoryOptions { MaxConcurrentReads = 1, CommandExecutor = writes });
+            var reads = new ObservedGitCommandExecutor(_trace, "reader");
+            var writes = new ObservedGitCommandExecutor(_trace, "writer");
+            var reader = await _trace.OpenAsync(path, new GitRepositoryOptions { MaxConcurrentReads = 1, CommandExecutor = reads }, "reader");
+            var writer = await _trace.OpenAsync(path, new GitRepositoryOptions { MaxConcurrentReads = 1, CommandExecutor = writes }, "writer");
             var order = new ConcurrentQueue<string>();
-            Task? pending = null;
 
-            // Record every read after discovery, including commands before the writer is queued.
-            reads.Completed = request =>
+            return await _trace.RunAsync("read with queued write", async token =>
             {
-                order.Enqueue(request.CommandName());
-                if (pending == null && queueAfter(request))
+                Task? pending = null;
+                reads.Completed = request =>
                 {
-                    pending = write(writer);
-                }
-                if (pending != null)
+                    order.Enqueue(request.CommandName());
+                    if (pending == null && queueAfter(request))
+                    {
+                        _trace.Record("Queuing writer while the reader holds its lease");
+                        pending = write(writer, token);
+                    }
+                    if (pending != null)
+                    {
+                        Assert.False(pending.IsCompleted);
+                    }
+                };
+                writes.Starting = _ =>
                 {
-                    Assert.False(pending.IsCompleted);
-                }
-            };
-            writes.Starting = _ =>
-            {
-                order.Enqueue("write");
-                writes.Starting = null;
-            };
+                    _trace.Completed("writer lease acquisition");
+                    order.Enqueue("write");
+                    writes.Starting = null;
+                };
 
-            try
-            {
-                await read(reader);
-                Assert.NotNull(pending);
-            }
-            finally
-            {
-                // Never wait for a writer while the reader still owns its slot.
-                if (pending != null)
+                try
                 {
-                    await pending;
+                    await read(reader, token);
+                    _trace.Completed("read and lease release");
+                    Assert.NotNull(pending);
                 }
-            }
-            return order.ToArray();
+                finally
+                {
+                    // Never wait for a writer while the reader still owns its slot.
+                    if (pending != null)
+                    {
+                        await pending;
+                        _trace.Completed("write and lease release");
+                    }
+                }
+                return order.ToArray();
+            });
         }
 
         [Fact]
         public async Task RepositoryQueries_ShareReadSlotsWithActiveHistoryStream()
         {
             using var temp = new TempDirectory();
-            var source = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var source = await InitializeAsync(temp.Path);
             var commit = await source.CommitAsync("base", options: new CommitOptions { AllowEmptyCommit = true });
             var options = new GitRepositoryOptions { MaxConcurrentReads = 2 };
-            var reader = new GitRepository(temp.Path, options);
-            var other = new GitRepository(temp.Path, options);
+            var reader = await _trace.OpenAsync(temp.Path, options);
+            var other = await _trace.OpenAsync(temp.Path, options);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             var token = deadline.Token;
             await using var log = reader.Commits.StreamAsync(cancellationToken: token).GetAsyncEnumerator();
@@ -288,7 +291,7 @@ namespace GitWrapper.Tests.Integration
         public async Task SharedReaderLimit_CoversBlobStreamsAndCancelledWaits()
         {
             using var temp = new TempDirectory();
-            var source = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var source = await InitializeAsync(temp.Path);
             var sig = TempDirectory.DefaultSignature;
             await source.CommitAsync("base", sig, sig, new CommitOptions { AllowEmptyCommit = true });
             File.WriteAllText(Path.Combine(temp.Path, "a.txt"), "value");
@@ -296,8 +299,8 @@ namespace GitWrapper.Tests.Integration
             await source.CommitAsync("next", sig, sig);
             var blob = Assert.Single(await source.Diff.CompareRawAsync("HEAD~", "HEAD")).NewObjectId!;
             var options = new GitRepositoryOptions { MaxConcurrentReads = 2 };
-            var a = new GitRepository(temp.Path, options);
-            var b = new GitRepository(Path.Combine(temp.Path, ".git"), options);
+            var a = await _trace.OpenAsync(temp.Path, options);
+            var b = await _trace.OpenAsync(Path.Combine(temp.Path, ".git"), options);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var first = a.Objects.StreamBlobsAsync(new[] { blob }, deadline.Token).GetAsyncEnumerator();
             var second = b.Objects.StreamBlobsAsync(new[] { blob }, deadline.Token).GetAsyncEnumerator();
@@ -329,12 +332,12 @@ namespace GitWrapper.Tests.Integration
         {
             using var source = new TempDirectory();
             using var target = new TempDirectory();
-            var origin = await TempDirectory.CreateInitializedRepoAsync(source.Path);
+            var origin = await InitializeAsync(source.Path);
             var sig = TempDirectory.DefaultSignature;
             var empty = new CommitOptions { AllowEmptyCommit = true };
             await origin.CommitAsync("base", sig, sig, empty);
             var repo = await GitRepository.CloneAsync(source.Path, target.Path, new CloneOptions { IsBare = true });
-            var other = new GitRepository(target.Path);
+            var other = await _trace.OpenAsync(target.Path);
             var next = await origin.CommitAsync("next", sig, sig, empty);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var log = repo.Commits.StreamAsync(cancellationToken: timeout.Token).GetAsyncEnumerator();
@@ -364,8 +367,8 @@ namespace GitWrapper.Tests.Integration
         public async Task ParallelCommits_ReturnTheirOwnHeadAndLeaveHistoryIntact()
         {
             using var temp = new TempDirectory();
-            var first = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
-            var second = new GitRepository(temp.Path);
+            var first = await InitializeAsync(temp.Path);
+            var second = await _trace.OpenAsync(temp.Path);
             var sig = TempDirectory.DefaultSignature;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var commits = await Task.WhenAll(Enumerable.Range(0, 8).Select(async i =>
@@ -384,7 +387,7 @@ namespace GitWrapper.Tests.Integration
         public async Task ParallelReads_OnSingleGitRepositoryInstance_AreThreadSafeAndConsistent()
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var repo = await InitializeAsync(temp.Path);
             var sig = TempDirectory.DefaultSignature;
 
             File.WriteAllText(Path.Combine(temp.Path, "a.txt"), "alpha\n");
@@ -468,7 +471,7 @@ namespace GitWrapper.Tests.Integration
         public async Task IndexLockFile_ThrowsLockedFileException_AndRecoversAfterRemoval()
         {
             using var temp = new TempDirectory();
-            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var repo = await InitializeAsync(temp.Path);
 
             var filePath = Path.Combine(temp.Path, "hello.txt");
             File.WriteAllText(filePath, "data\n");

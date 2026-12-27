@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using GitWrapper.Models;
 using GitWrapper.Options;
@@ -19,12 +20,13 @@ namespace GitWrapper.Tests.Integration
             Directory.CreateDirectory(Path);
         }
 
-        public static async Task<GitRepository> CreateInitializedRepoAsync(string dirPath, string initialBranch = "main")
+        public static async Task<GitRepository> CreateInitializedRepoAsync(
+            string dirPath, string initialBranch = "main", CancellationToken cancellationToken = default)
         {
-            var repo = await GitRepository.InitAsync(dirPath, new InitOptions { InitialBranchName = initialBranch });
-            await repo.Config.SetAsync("user.name", "Test User");
-            await repo.Config.SetAsync("user.email", "test@example.com");
-            await repo.Config.SetAsync("commit.gpgsign", "false");
+            var repo = await GitRepository.InitAsync(dirPath, new InitOptions { InitialBranchName = initialBranch }, cancellationToken: cancellationToken);
+            await repo.Config.SetAsync("user.name", "Test User", cancellationToken: cancellationToken);
+            await repo.Config.SetAsync("user.email", "test@example.com", cancellationToken: cancellationToken);
+            await repo.Config.SetAsync("commit.gpgsign", "false", cancellationToken: cancellationToken);
             return repo;
         }
 
