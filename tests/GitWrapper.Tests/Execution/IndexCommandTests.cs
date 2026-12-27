@@ -73,6 +73,18 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
+        public async Task RetrieveStatus_IncludesUntrackedFilesWhenRequestingIgnoredMatches()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = new RecordingGitCommandExecutor();
+            var repo = recorder.CreateRepository(temp.Path);
+            await repo.RetrieveStatusAsync(new StatusOptions { IncludeUntracked = false, IncludeIgnored = true });
+            var args = recorder.SingleRequest("status").Arguments;
+            Assert.Contains("--untracked-files=all", args);
+            Assert.Contains("--ignored=matching", args);
+        }
+
+        [Fact]
         public async Task Stage_TreatsLeadingDashAsALiteralPath()
         {
             using var temp = new Integration.TempDirectory();

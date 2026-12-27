@@ -344,7 +344,7 @@ namespace GitWrapper.Tests.Execution
         }
 
         [Fact]
-        public async Task DiscoveryAndStatus_UseExactDirectoryAndCompatibleFlags()
+        public async Task IsValid_QueriesTheExactGitDirectory()
         {
             using var temp = new Integration.TempDirectory();
             Directory.CreateDirectory(Path.Combine(temp.Path, ".git"));
@@ -352,11 +352,6 @@ namespace GitWrapper.Tests.Execution
             var options = new GitRepositoryOptions { CommandExecutor = recorder };
             Assert.True(await GitRepository.IsValidAsync(temp.Path, options));
             Assert.Equal(new[] { "rev-parse", "--git-dir" }, recorder.SingleRequest("rev-parse").Arguments);
-            var repo = recorder.CreateRepository(temp.Path);
-            await repo.RetrieveStatusAsync(new StatusOptions { IncludeUntracked = false, IncludeIgnored = true });
-            var args = recorder.SingleRequest("status").Arguments;
-            Assert.Contains("--untracked-files=all", args);
-            Assert.Contains("--ignored=matching", args);
         }
 
         [Fact]

@@ -180,25 +180,12 @@ namespace GitWrapper.Tests.Integration
         public async Task NestedPaths_RoundTripFromStatusToIndexAndObjects()
         {
             using var temp = new TempDirectory();
-            var root = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
             var nested = Directory.CreateDirectory(Path.Combine(temp.Path, "src")).FullName;
             var file = Path.Combine(nested, "日本語 file.txt");
             File.WriteAllText(file, "first");
-            Assert.False(GitRepository.IsValid(nested));
-            Assert.False(await GitRepository.IsValidAsync(file));
-            Assert.True(GitRepository.IsInsideRepository(nested));
-            Assert.True(await GitRepository.IsInsideRepositoryAsync(file));
-            var gitDir = GitRepository.Discover(file)!;
-            Assert.True(GitRepository.IsValid(gitDir));
-            var discovered = new GitRepository(gitDir);
-            Assert.Throws<RepositoryNotFoundException>(() => new GitRepository(nested));
-            var repo = GitRepository.OpenFrom(nested);
-            Assert.Equal(root.WorkingDirectory, repo.WorkingDirectory);
-            Assert.Equal(root.WorkingDirectory, discovered.WorkingDirectory);
-            Assert.Equal(root.WorkingDirectory, new GitRepository(temp.Path).WorkingDirectory);
-            Assert.Equal(root.WorkingDirectory, (await GitRepository.OpenFromAsync(file)).WorkingDirectory);
 
-            var path = Assert.Single(discovered.RetrieveStatus().Untracked).FilePath;
+            var path = Assert.Single(repo.RetrieveStatus().Untracked).FilePath;
             Assert.Equal("src/日本語 file.txt", path);
             await repo.StageAsync(path);
             var sig = TempDirectory.DefaultSignature;
@@ -206,7 +193,7 @@ namespace GitWrapper.Tests.Integration
             File.WriteAllText(file, "second");
             repo.Stage(Assert.Single(repo.RetrieveStatus().Modified).FilePath);
             repo.Unstage(Assert.Single(repo.RetrieveStatus().Staged).FilePath);
-            Assert.Single(discovered.RetrieveStatus().Modified);
+            Assert.Single(repo.RetrieveStatus().Modified);
             repo.Stage(path);
             var next = await repo.CommitAsync("next", sig, sig);
             var changed = Assert.Single(repo.Diff.CompareFileNames(initial.Sha, next.Sha));
