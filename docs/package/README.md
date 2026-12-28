@@ -8,17 +8,35 @@ Run `git --version` as the application user or set `GitRepositoryOptions.GitExec
 Initial branch selection requires Git 2.28, changed-path commit graphs require 2.27
 and geometric repacks require 2.31.
 
+## Quick start
+
+```powershell
+dotnet add package Masmgr.GitCli
+```
+
+Run the following code inside a Git worktree.
+
 ```csharp
 using System;
 using Masmgr.GitCli;
 
-if (GitRepository.TryOpenFrom(Environment.CurrentDirectory, out var repo))
+class Program
 {
-    var view = repo.GetSnapshot();
-    Console.WriteLine(view.Head?.FriendlyName);
-    Console.WriteLine(view.Status?.IsDirty);
+    static void Main()
+    {
+        if (GitRepository.TryOpenFrom(Environment.CurrentDirectory, out var repo))
+        {
+            var view = repo.GetSnapshot();
+            Console.WriteLine(view.Head?.FriendlyName);
+            Console.WriteLine(view.Status?.IsDirty);
+        }
+    }
 }
 ```
+
+For .NET Framework 4.8, keep the pinned CliWrap 3.10.1 dependency to avoid
+hangs under parallel load. See the [installation guide](https://github.com/masmgr/Masmgr.GitCli/blob/main/docs/installation.md)
+and [samples](https://github.com/masmgr/Masmgr.GitCli/tree/main/samples).
 
 ## Migrating from LibGit2Sharp
 

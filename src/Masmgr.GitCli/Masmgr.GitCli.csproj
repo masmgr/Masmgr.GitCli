@@ -5,6 +5,10 @@
     <RootNamespace>Masmgr.GitCli</RootNamespace>
     <AssemblyName>Masmgr.GitCli</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>Masmgr.GitCli</PackageId>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <PackageProjectUrl>https://github.com/masmgr/Masmgr.GitCli</PackageProjectUrl>
+    <RepositoryUrl>$(PackageProjectUrl)</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Authors>Masaki Ikeda</Authors>
     <Copyright>Copyright (c) 2026 Masaki Ikeda</Copyright>
@@ -18,7 +22,7 @@
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <EnableSourceControlManagerQueries Condition="'$(ContinuousIntegrationBuild)' != 'true'">false</EnableSourceControlManagerQueries>
     <EnableSourceLink Condition="'$(ContinuousIntegrationBuild)' != 'true'">false</EnableSourceLink>
-    <Description>A .NET Standard 2.0 / .NET Framework 4.8 compatible Git CLI wrapper library powered by CliWrap, designed as a LibGit2Sharp replacement.</Description>
+    <Description>Run Git from C# with synchronous and asynchronous APIs for status, history, diffs, commits, branches and remotes. Targets .NET 10 and .NET Standard 2.0, including .NET Framework 4.8. Requires Git 2.23 or later on the host.</Description>
   </PropertyGroup>
 
   <ItemGroup>

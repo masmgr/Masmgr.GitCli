@@ -20,8 +20,14 @@ welcome. I prioritize changes based on my own needs.
 ## Installation
 
 Install [Git](https://git-scm.com/downloads) **2.23 or later** on the application
-host. Verify `git --version` under the application account. From this checkout,
-replace the example project path and add a reference.
+host. Verify `git --version` under the application account. Once the first release
+is available on NuGet.org, run this in your application project directory.
+
+```powershell
+dotnet add package Masmgr.GitCli
+```
+
+To use this checkout directly, replace the example project path and add a reference.
 
 ```powershell
 dotnet add ../MyApp/MyApp.csproj reference ./src/Masmgr.GitCli/Masmgr.GitCli.csproj

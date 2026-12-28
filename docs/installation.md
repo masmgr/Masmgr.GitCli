@@ -14,7 +14,10 @@ Install the [Git CLI](https://git-scm.com/downloads) on each machine that runs t
 On Windows, install Git for Windows and restart the terminal or application so it picks up the new `PATH`.
 Run `git --version` under the account that will run your app. The library does not bundle Git.
 
-Run the commands below from the repository root with the .NET SDK. Replace
+After the first release on **NuGet.org**, open your application directory and run
+`dotnet add package Masmgr.GitCli`.
+
+For a source build, run the commands below from the repository root with the .NET SDK. Replace
 `../MyApp/MyApp.csproj` with your application's project file. Choose one installation method.
 
 **Project reference** works directly from this checkout.

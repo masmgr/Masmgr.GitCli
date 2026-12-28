@@ -1,7 +1,9 @@
 # Versioning and compatibility policy
 
-A first published package ID, release version and public repository URL are pending.
-Local package versions are for testing. A successful pack does not publish a release.
+The first NuGet release of `Masmgr.GitCli` will use version `0.1.0`.
+The [library project](../src/Masmgr.GitCli/Masmgr.GitCli.csproj) defines the package
+ID, version prefix and [repository URL](https://github.com/masmgr/Masmgr.GitCli).
+Use a [local version](installation.md#installation) for development builds.
 
 ## Changes consumers can expect
 
@@ -17,6 +19,28 @@ Local package versions are for testing. A successful pack does not publish a rel
 2. Run formatting, the Release build, both test frameworks and the [migration checks](libgit2sharp-migration.md). Record the SDK and Git versions used.
 3. For a published release, move released entries into `PublicAPI.Shipped.txt` and keep pending entries separate. Confirm authorship, MIT license, approved package ID, version, project URL and repository URL.
 4. Pack locally and inspect the manifest, standalone README, icon, license, XML docs, target assemblies and symbols. Restore the package in a clean consumer before distribution.
+
+### Prepare the NuGet artifacts
+
+From a clean checkout of the release commit, run the following commands with the
+.NET SDK and Git available. Keep `ContinuousIntegrationBuild` enabled during the
+build so the symbols reference the release commit through Source Link.
+
+```powershell
+dotnet build Masmgr.GitCli.sln -c Release -p:ContinuousIntegrationBuild=true
+dotnet pack src/Masmgr.GitCli/Masmgr.GitCli.csproj -c Release --no-build -p:ContinuousIntegrationBuild=true -o artifacts/nuget
+```
+
+The Windows CI job also saves both files as `nuget-packages` on `main`.
+Wait for all jobs to pass and match the repository commit in the package manifest
+to the reviewed commit. Test the [package example](package/README.md#quick-start)
+on .NET 10 and .NET Framework 4.8 using the local feed and an empty package cache.
+
+Publication is manual. Confirm the owner, package ID and version on
+[NuGet.org](https://www.nuget.org/packages/manage/upload) before submitting the
+`.nupkg`. Publish its matching `.snupkg` for debugging. Neither CI nor the
+commands above publish packages. After the first publication, update the
+installation instructions to indicate availability.
 
 ## Building, Testing, and Coverage
 
