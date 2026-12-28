@@ -36,11 +36,30 @@ Wait for all jobs to pass and match the repository commit in the package manifes
 to the reviewed commit. Test the [package example](package/README.md#quick-start)
 on .NET 10 and .NET Framework 4.8 using the local feed and an empty package cache.
 
-Publication is manual. Confirm the owner, package ID and version on
-[NuGet.org](https://www.nuget.org/packages/manage/upload) before submitting the
-`.nupkg`. Publish its matching `.snupkg` for debugging. Neither CI nor the
-commands above publish packages. After the first publication, update the
-installation instructions to indicate availability.
+### Configure Trusted Publishing once
+
+1. In GitHub, restrict the `nuget` environment to tags matching `v*`. Set its
+   `NUGET_USER` secret to the NuGet.org profile name of the publishing user.
+2. On NuGet.org, open [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
+   from the account menu. Select the intended package owner and allow new packages
+   and versions with the exact package pattern `Masmgr.GitCli`.
+3. Set repository owner to `masmgr`, repository to `Masmgr.GitCli`, workflow file
+   to `publish.yml` and environment to `nuget`. Confirm the policy is active.
+   The workflow exchanges GitHub OIDC credentials for a temporary key at release time.
+
+### Publish a stable release
+
+After reviewing the green CI run, create a GitHub release targeting the reviewed
+commit. Use a tag matching the project version, such as `v0.1.0`. **Publishing
+the release triggers publication to NuGet.org.** Drafts, prereleases, tag pushes
+and regular CI runs do not publish packages.
+
+The [publish workflow](../.github/workflows/publish.yml) runs CI again on the tag.
+Both OS jobs must pass. The publish job checks for the matching package and
+symbols from that run before signing in. The .NET CLI pushes the package and
+its adjacent symbol package together. Check the Actions log and NuGet.org
+validation status for both files before announcing the release. If publication
+fails, check which files NuGet.org accepted before retrying.
 
 ## Building, Testing, and Coverage
 
