@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/masmgr/Masmgr.GitCli/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/masmgr/Masmgr.GitCli/actions/workflows/ci.yml)
 [![NuGet version](https://img.shields.io/nuget/v/Masmgr.GitCli.svg)](https://www.nuget.org/packages/Masmgr.GitCli)
+[![NuGet downloads](https://img.shields.io/nuget/dt/Masmgr.GitCli.svg)](https://www.nuget.org/packages/Masmgr.GitCli)
+[![MIT License](https://img.shields.io/github/license/masmgr/Masmgr.GitCli.svg)](LICENSE)
 
 Masmgr.GitCli lets C# applications use the installed Git CLI through synchronous and
 asynchronous APIs. It targets .NET 10 and .NET Standard 2.0, with tests on .NET 10
@@ -12,11 +14,6 @@ and has no runtime dependency on LibGit2Sharp.
 - Stage selected paths, commit, merge, fetch, pull and push.
 - Stream history and binary content or read multiple blobs in one Git process.
 - Pass cancellation tokens, configure timeouts and trace command durations.
-
-## Project scope
-
-I maintain Masmgr.GitCli as a personal project. Feedback and contributions are
-welcome. I prioritize changes based on my own needs.
 
 ## Installation
 
@@ -95,6 +92,11 @@ and differences such as commit ordering for tied timestamps.
 | Trace a command through the library or add an operation | [Architecture](docs/architecture.md) |
 | Diagnose Git errors and deployment issues | [Troubleshooting](docs/troubleshooting.md) |
 | Build, test and review breaking changes | [Versioning and release policy](docs/versioning.md) |
+
+## Project scope
+
+I maintain Masmgr.GitCli as a personal project. Feedback and contributions are
+welcome. I prioritize changes based on my own needs.
 
 ## License
 
