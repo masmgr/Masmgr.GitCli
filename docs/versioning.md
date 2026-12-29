@@ -1,9 +1,9 @@
 # Versioning and compatibility policy
 
-The first NuGet release of `Masmgr.GitCli` will use version `0.1.0`.
+[Masmgr.GitCli 0.1.0](https://www.nuget.org/packages/Masmgr.GitCli/0.1.0) was the first NuGet release.
 The [library project](../src/Masmgr.GitCli/Masmgr.GitCli.csproj) defines the package
 ID, version prefix and [repository URL](https://github.com/masmgr/Masmgr.GitCli).
-Use a [local version](installation.md#installation) for development builds.
+Use a [local version](installation.md#build-from-source) for development builds.
 
 ## Changes consumers can expect
 

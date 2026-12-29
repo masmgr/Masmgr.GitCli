@@ -1,6 +1,7 @@
 # Masmgr.GitCli
 
 [![CI](https://github.com/masmgr/Masmgr.GitCli/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/masmgr/Masmgr.GitCli/actions/workflows/ci.yml)
+[![NuGet version](https://img.shields.io/nuget/v/Masmgr.GitCli.svg)](https://www.nuget.org/packages/Masmgr.GitCli)
 
 Masmgr.GitCli lets C# applications use the installed Git CLI through synchronous and
 asynchronous APIs. It targets .NET 10 and .NET Standard 2.0, with tests on .NET 10
@@ -20,21 +21,16 @@ welcome. I prioritize changes based on my own needs.
 ## Installation
 
 Install [Git](https://git-scm.com/downloads) **2.23 or later** on the application
-host. Verify `git --version` under the application account. Once the first release
-is available on NuGet.org, run this in your application project directory.
+host. Verify `git --version` under the application account. To install
+[Masmgr.GitCli from NuGet.org](https://www.nuget.org/packages/Masmgr.GitCli),
+run the following command in your application project directory.
 
 ```powershell
 dotnet add package Masmgr.GitCli
 ```
 
-To use this checkout directly, replace the example project path and add a reference.
-
-```powershell
-dotnet add ../MyApp/MyApp.csproj reference ./src/Masmgr.GitCli/Masmgr.GitCli.csproj
-```
-
-See [installation](docs/installation.md) for local NuGet builds, explicit Git paths
-and features that require newer Git versions.
+See the [installation guide](docs/installation.md) for project references, local
+packages, explicit Git paths and features that require newer Git versions.
 
 ## Quick start
 

@@ -1,1 +1,1115 @@
 #nullable enable
+const Masmgr.GitCli.Parsers.LogParser.FormatString = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%cn%x1f%ce%x1f%cI%x1f%s%x1f%B" -> string!
+const Masmgr.GitCli.Parsers.RefParser.BranchFormat = "%(refname)%09%(refname:short)%09%(objectname)%09%(HEAD)%09%(upstream:short)%09%(upstream:track,nobracket)" -> string!
+const Masmgr.GitCli.Parsers.RefParser.TagFormat = "%(refname)%1f%(refname:short)%1f%(objecttype)%1f%(objectname)%1f%(*objectname)%1f%(taggername)%1f%(taggeremail)%1f%(taggerdate:iso-strict)%1f%(contents)%1e" -> string!
+const Masmgr.GitCli.Parsers.StashParser.FormatString = "%gd%x1f%H%x1f%aI%x1f%gs" -> string!
+Masmgr.GitCli.Credentials.GitAskPassScope
+Masmgr.GitCli.Credentials.GitAskPassScope.Dispose() -> void
+Masmgr.GitCli.Credentials.GitAskPassScope.ScriptPath.get -> string!
+Masmgr.GitCli.Credentials.GitCredentials
+Masmgr.GitCli.Credentials.GitCredentials.GitCredentials() -> void
+Masmgr.GitCli.Credentials.SshKeyCredentials
+Masmgr.GitCli.Credentials.SshKeyCredentials.KnownHostsFilePath.get -> string?
+Masmgr.GitCli.Credentials.SshKeyCredentials.PrivateKeyPath.get -> string!
+Masmgr.GitCli.Credentials.SshKeyCredentials.SshKeyCredentials(string! privateKeyPath, bool strictHostKeyChecking = true, string? knownHostsFilePath = null) -> void
+Masmgr.GitCli.Credentials.SshKeyCredentials.StrictHostKeyChecking.get -> bool
+Masmgr.GitCli.Credentials.UsernamePasswordCredentials
+Masmgr.GitCli.Credentials.UsernamePasswordCredentials.Password.get -> string!
+Masmgr.GitCli.Credentials.UsernamePasswordCredentials.Username.get -> string!
+Masmgr.GitCli.Credentials.UsernamePasswordCredentials.UsernamePasswordCredentials(string! username, string! password) -> void
+Masmgr.GitCli.Exceptions.EmptyCommitException
+Masmgr.GitCli.Exceptions.EmptyCommitException.EmptyCommitException(string! message, int exitCode = 1, string? standardOutput = null, string? standardError = null, string? command = null) -> void
+Masmgr.GitCli.Exceptions.GitAuthenticationException
+Masmgr.GitCli.Exceptions.GitAuthenticationException.GitAuthenticationException(string! message, int exitCode = 128, string? standardOutput = null, string? standardError = null, string? command = null) -> void
+Masmgr.GitCli.Exceptions.GitException
+Masmgr.GitCli.Exceptions.GitException.Command.get -> string?
+Masmgr.GitCli.Exceptions.GitException.ExitCode.get -> int
+Masmgr.GitCli.Exceptions.GitException.GitException(string! message, int exitCode = -1, string? standardOutput = null, string? standardError = null, string? command = null, System.Exception? innerException = null) -> void
+Masmgr.GitCli.Exceptions.GitException.StandardError.get -> string!
+Masmgr.GitCli.Exceptions.GitException.StandardOutput.get -> string!
+Masmgr.GitCli.Exceptions.GitExceptionClassifier
+Masmgr.GitCli.Exceptions.GitNotFoundException
+Masmgr.GitCli.Exceptions.GitNotFoundException.GitNotFoundException(string! message, System.Exception? innerException = null) -> void
+Masmgr.GitCli.Exceptions.LockedFileException
+Masmgr.GitCli.Exceptions.LockedFileException.LockedFileException(string! message, int exitCode = 128, string? standardOutput = null, string? standardError = null, string? command = null) -> void
+Masmgr.GitCli.Exceptions.MergeConflictException
+Masmgr.GitCli.Exceptions.MergeConflictException.ConflictedFiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Masmgr.GitCli.Exceptions.MergeConflictException.MergeConflictException(string! message, System.Collections.Generic.IReadOnlyList<string!>? conflictedFiles = null, int exitCode = 1, string? standardOutput = null, string? standardError = null, string? command = null) -> void
+Masmgr.GitCli.Exceptions.NonFastForwardException
+Masmgr.GitCli.Exceptions.NonFastForwardException.NonFastForwardException(string! message, int exitCode = 1, string? standardOutput = null, string? standardError = null, string? command = null) -> void
+Masmgr.GitCli.Exceptions.RepositoryNotFoundException
+Masmgr.GitCli.Exceptions.RepositoryNotFoundException.RepositoryNotFoundException(string! message, int exitCode = 128, string? standardOutput = null, string? standardError = null, string? command = null) -> void
+Masmgr.GitCli.Execution.CliWrapGitCommandExecutor
+Masmgr.GitCli.Execution.CliWrapGitCommandExecutor.CliWrapGitCommandExecutor(string? gitExecutablePath = null, System.TimeSpan? defaultTimeout = null, System.Action<Masmgr.GitCli.Execution.GitCommandTrace!>? commandTracer = null) -> void
+Masmgr.GitCli.Execution.CliWrapGitCommandExecutor.CommandTracer.get -> System.Action<Masmgr.GitCli.Execution.GitCommandTrace!>?
+Masmgr.GitCli.Execution.CliWrapGitCommandExecutor.DefaultTimeout.get -> System.TimeSpan?
+Masmgr.GitCli.Execution.CliWrapGitCommandExecutor.ExecuteAsync(Masmgr.GitCli.Execution.GitCommandRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Execution.GitCommandResult!>!
+Masmgr.GitCli.Execution.CliWrapGitCommandExecutor.ExecuteBinaryAsync(Masmgr.GitCli.Execution.GitCommandRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Execution.GitBinaryCommandResult!>!
+Masmgr.GitCli.Execution.CliWrapGitCommandExecutor.ExecuteToStreamAsync(Masmgr.GitCli.Execution.GitCommandRequest! request, System.IO.Stream! standardOutputDestination, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Execution.GitCommandResult!>!
+Masmgr.GitCli.Execution.CliWrapGitCommandExecutor.GitExecutablePath.get -> string!
+Masmgr.GitCli.Execution.CliWrapGitCommandExecutor.StreamLinesAsync(Masmgr.GitCli.Execution.GitCommandRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<string!>!
+Masmgr.GitCli.Execution.GitBinaryCommandResult
+Masmgr.GitCli.Execution.GitBinaryCommandResult.Duration.get -> System.TimeSpan
+Masmgr.GitCli.Execution.GitBinaryCommandResult.ExitCode.get -> int
+Masmgr.GitCli.Execution.GitBinaryCommandResult.GitBinaryCommandResult(int exitCode, byte[]! standardOutput, string! standardError, System.TimeSpan duration) -> void
+Masmgr.GitCli.Execution.GitBinaryCommandResult.IsSuccess.get -> bool
+Masmgr.GitCli.Execution.GitBinaryCommandResult.StandardError.get -> string!
+Masmgr.GitCli.Execution.GitBinaryCommandResult.StandardOutput.get -> byte[]!
+Masmgr.GitCli.Execution.GitCommandRequest
+Masmgr.GitCli.Execution.GitCommandRequest.Arguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Masmgr.GitCli.Execution.GitCommandRequest.Credentials.get -> Masmgr.GitCli.Credentials.GitCredentials?
+Masmgr.GitCli.Execution.GitCommandRequest.EnvironmentVariables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string?>?
+Masmgr.GitCli.Execution.GitCommandRequest.GitCommandRequest(System.Collections.Generic.IReadOnlyList<string!>! arguments, string? workingDirectory = null, string? standardInput = null, System.Collections.Generic.IReadOnlyDictionary<string!, string?>? environmentVariables = null, Masmgr.GitCli.Credentials.GitCredentials? credentials = null, bool throwOnNonZeroExitCode = true, System.TimeSpan? timeout = null, System.IProgress<Masmgr.GitCli.Execution.GitProgress!>? progress = null) -> void
+Masmgr.GitCli.Execution.GitCommandRequest.Progress.get -> System.IProgress<Masmgr.GitCli.Execution.GitProgress!>?
+Masmgr.GitCli.Execution.GitCommandRequest.StandardInput.get -> string?
+Masmgr.GitCli.Execution.GitCommandRequest.ThrowOnNonZeroExitCode.get -> bool
+Masmgr.GitCli.Execution.GitCommandRequest.Timeout.get -> System.TimeSpan?
+Masmgr.GitCli.Execution.GitCommandRequest.WorkingDirectory.get -> string?
+Masmgr.GitCli.Execution.GitCommandResult
+Masmgr.GitCli.Execution.GitCommandResult.Duration.get -> System.TimeSpan
+Masmgr.GitCli.Execution.GitCommandResult.ExitCode.get -> int
+Masmgr.GitCli.Execution.GitCommandResult.GitCommandResult(int exitCode, string! standardOutput, string! standardError, System.TimeSpan duration) -> void
+Masmgr.GitCli.Execution.GitCommandResult.IsSuccess.get -> bool
+Masmgr.GitCli.Execution.GitCommandResult.StandardError.get -> string!
+Masmgr.GitCli.Execution.GitCommandResult.StandardOutput.get -> string!
+Masmgr.GitCli.Execution.GitCommandTrace
+Masmgr.GitCli.Execution.GitCommandTrace.Command.get -> string!
+Masmgr.GitCli.Execution.GitCommandTrace.Duration.get -> System.TimeSpan
+Masmgr.GitCli.Execution.GitCommandTrace.ExitCode.get -> int
+Masmgr.GitCli.Execution.GitCommandTrace.GitCommandTrace(string! command, string? workingDirectory, int exitCode, System.TimeSpan duration) -> void
+Masmgr.GitCli.Execution.GitCommandTrace.IsSuccess.get -> bool
+Masmgr.GitCli.Execution.GitCommandTrace.WorkingDirectory.get -> string?
+Masmgr.GitCli.Execution.GitExecutableResolver
+Masmgr.GitCli.Execution.GitProgress
+Masmgr.GitCli.Execution.GitProgress.Current.get -> long?
+Masmgr.GitCli.Execution.GitProgress.GitProgress(string! phase, int? percentage, long? current, long? total, string! rawLine) -> void
+Masmgr.GitCli.Execution.GitProgress.Percentage.get -> int?
+Masmgr.GitCli.Execution.GitProgress.Phase.get -> string!
+Masmgr.GitCli.Execution.GitProgress.RawLine.get -> string!
+Masmgr.GitCli.Execution.GitProgress.Total.get -> long?
+Masmgr.GitCli.Execution.IGitCommandExecutor
+Masmgr.GitCli.Execution.IGitCommandExecutor.ExecuteAsync(Masmgr.GitCli.Execution.GitCommandRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Execution.GitCommandResult!>!
+Masmgr.GitCli.Execution.IGitCommandExecutor.ExecuteBinaryAsync(Masmgr.GitCli.Execution.GitCommandRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Execution.GitBinaryCommandResult!>!
+Masmgr.GitCli.Execution.IGitCommandExecutor.ExecuteToStreamAsync(Masmgr.GitCli.Execution.GitCommandRequest! request, System.IO.Stream! standardOutputDestination, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Execution.GitCommandResult!>!
+Masmgr.GitCli.Execution.IGitCommandExecutor.StreamLinesAsync(Masmgr.GitCli.Execution.GitCommandRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<string!>!
+Masmgr.GitCli.GitEnvironment
+Masmgr.GitCli.GitRepository
+Masmgr.GitCli.GitRepository.AbortCherryPick() -> void
+Masmgr.GitCli.GitRepository.AbortCherryPickAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.AbortMerge() -> void
+Masmgr.GitCli.GitRepository.AbortMergeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.AbortRebase() -> void
+Masmgr.GitCli.GitRepository.AbortRebaseAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.AbortRevert() -> void
+Masmgr.GitCli.GitRepository.AbortRevertAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.Blame(string! filePath, Masmgr.GitCli.Options.BlameOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.BlameLine!>!
+Masmgr.GitCli.GitRepository.BlameAsync(string! filePath, Masmgr.GitCli.Options.BlameOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.BlameLine!>!>!
+Masmgr.GitCli.GitRepository.Branches.get -> Masmgr.GitCli.Operations.BranchOperations!
+Masmgr.GitCli.GitRepository.Checkout(string! branchOrCommit, Masmgr.GitCli.Options.CheckoutOptions? options = null) -> void
+Masmgr.GitCli.GitRepository.CheckoutAsync(string! branchOrCommit, Masmgr.GitCli.Options.CheckoutOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.CheckoutPaths(string! committishOrBranchSpec, System.Collections.Generic.IEnumerable<string!>! paths) -> void
+Masmgr.GitCli.GitRepository.CheckoutPathsAsync(string! committishOrBranchSpec, System.Collections.Generic.IEnumerable<string!>! paths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.CherryPick(string! committish, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CherryPickOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.GitRepository.CherryPickAsync(string! committish, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CherryPickOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.GitRepository.Commit(string! message, Masmgr.GitCli.Models.Signature? author = null, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CommitOptions? options = null) -> Masmgr.GitCli.Models.Commit!
+Masmgr.GitCli.GitRepository.CommitAsync(string! message, Masmgr.GitCli.Models.Signature? author = null, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CommitOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Commit!>!
+Masmgr.GitCli.GitRepository.Commits.get -> Masmgr.GitCli.Operations.CommitOperations!
+Masmgr.GitCli.GitRepository.Config.get -> Masmgr.GitCli.Operations.ConfigOperations!
+Masmgr.GitCli.GitRepository.ContinueCherryPick() -> void
+Masmgr.GitCli.GitRepository.ContinueCherryPickAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.ContinueRebase() -> void
+Masmgr.GitCli.GitRepository.ContinueRebaseAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.ContinueRevert() -> void
+Masmgr.GitCli.GitRepository.ContinueRevertAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.Diff.get -> Masmgr.GitCli.Operations.DiffOperations!
+Masmgr.GitCli.GitRepository.ExecuteRaw(System.Collections.Generic.IReadOnlyList<string!>! arguments, bool throwOnNonZeroExitCode = true) -> Masmgr.GitCli.Execution.GitCommandResult!
+Masmgr.GitCli.GitRepository.ExecuteRawAsync(System.Collections.Generic.IReadOnlyList<string!>! arguments, bool throwOnNonZeroExitCode = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Execution.GitCommandResult!>!
+Masmgr.GitCli.GitRepository.GetHead() -> Masmgr.GitCli.Models.Branch?
+Masmgr.GitCli.GitRepository.GetHeadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Branch?>!
+Masmgr.GitCli.GitRepository.GetInfo() -> Masmgr.GitCli.Models.RepositoryInformation!
+Masmgr.GitCli.GitRepository.GetInfoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.RepositoryInformation!>!
+Masmgr.GitCli.GitRepository.GetSnapshot(Masmgr.GitCli.Options.StatusOptions? options = null) -> Masmgr.GitCli.Models.RepositorySnapshot!
+Masmgr.GitCli.GitRepository.GetSnapshotAsync(Masmgr.GitCli.Options.StatusOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.RepositorySnapshot!>!
+Masmgr.GitCli.GitRepository.GitRepository(string! repositoryPath, Masmgr.GitCli.Options.GitRepositoryOptions? options = null) -> void
+Masmgr.GitCli.GitRepository.Index.get -> Masmgr.GitCli.Operations.IndexOperations!
+Masmgr.GitCli.GitRepository.Maintenance.get -> Masmgr.GitCli.Operations.MaintenanceOperations!
+Masmgr.GitCli.GitRepository.Merge(string! branchOrCommit, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.MergeOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.GitRepository.MergeAsync(string! branchOrCommit, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.MergeOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.GitRepository.Network.get -> Masmgr.GitCli.Operations.NetworkOperations!
+Masmgr.GitCli.GitRepository.Objects.get -> Masmgr.GitCli.Operations.ObjectOperations!
+Masmgr.GitCli.GitRepository.Rebase(string! upstream, Masmgr.GitCli.Options.RebaseOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.GitRepository.RebaseAsync(string! upstream, Masmgr.GitCli.Options.RebaseOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.GitRepository.Remotes.get -> Masmgr.GitCli.Operations.RemoteOperations!
+Masmgr.GitCli.GitRepository.Reset(Masmgr.GitCli.Options.ResetMode resetMode, string? committish = null) -> void
+Masmgr.GitCli.GitRepository.ResetAsync(Masmgr.GitCli.Options.ResetMode resetMode, string? committish = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.RetrieveStatus(Masmgr.GitCli.Options.StatusOptions? options = null) -> Masmgr.GitCli.Models.RepositoryStatus!
+Masmgr.GitCli.GitRepository.RetrieveStatusAsync(Masmgr.GitCli.Options.StatusOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.RepositoryStatus!>!
+Masmgr.GitCli.GitRepository.Revert(string! committish, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.RevertOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.GitRepository.RevertAsync(string! committish, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.RevertOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.GitRepository.Stage(string! path, Masmgr.GitCli.Options.StageOptions? options = null) -> void
+Masmgr.GitCli.GitRepository.Stage(System.Collections.Generic.IEnumerable<string!>! paths, Masmgr.GitCli.Options.StageOptions? options = null) -> void
+Masmgr.GitCli.GitRepository.StageAll() -> void
+Masmgr.GitCli.GitRepository.StageAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.StageAsync(string! path, Masmgr.GitCli.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.StageAsync(System.Collections.Generic.IEnumerable<string!>! paths, Masmgr.GitCli.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.Stashes.get -> Masmgr.GitCli.Operations.StashOperations!
+Masmgr.GitCli.GitRepository.Submodules.get -> Masmgr.GitCli.Operations.SubmoduleOperations!
+Masmgr.GitCli.GitRepository.Tags.get -> Masmgr.GitCli.Operations.TagOperations!
+Masmgr.GitCli.GitRepository.Unstage(string! path) -> void
+Masmgr.GitCli.GitRepository.Unstage(System.Collections.Generic.IEnumerable<string!>! paths) -> void
+Masmgr.GitCli.GitRepository.UnstageAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.UnstageAsync(System.Collections.Generic.IEnumerable<string!>! paths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.GitRepository.WorkingDirectory.get -> string!
+Masmgr.GitCli.GitRepository.Worktrees.get -> Masmgr.GitCli.Operations.WorktreeManagementOperations!
+Masmgr.GitCli.IGitRepository
+Masmgr.GitCli.IGitRepository.AbortCherryPick() -> void
+Masmgr.GitCli.IGitRepository.AbortCherryPickAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.AbortMerge() -> void
+Masmgr.GitCli.IGitRepository.AbortMergeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.AbortRebase() -> void
+Masmgr.GitCli.IGitRepository.AbortRebaseAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.AbortRevert() -> void
+Masmgr.GitCli.IGitRepository.AbortRevertAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.Blame(string! filePath, Masmgr.GitCli.Options.BlameOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.BlameLine!>!
+Masmgr.GitCli.IGitRepository.BlameAsync(string! filePath, Masmgr.GitCli.Options.BlameOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.BlameLine!>!>!
+Masmgr.GitCli.IGitRepository.Branches.get -> Masmgr.GitCli.Operations.BranchOperations!
+Masmgr.GitCli.IGitRepository.Checkout(string! branchOrCommit, Masmgr.GitCli.Options.CheckoutOptions? options = null) -> void
+Masmgr.GitCli.IGitRepository.CheckoutAsync(string! branchOrCommit, Masmgr.GitCli.Options.CheckoutOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.CheckoutPaths(string! committishOrBranchSpec, System.Collections.Generic.IEnumerable<string!>! paths) -> void
+Masmgr.GitCli.IGitRepository.CheckoutPathsAsync(string! committishOrBranchSpec, System.Collections.Generic.IEnumerable<string!>! paths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.CherryPick(string! committish, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CherryPickOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.IGitRepository.CherryPickAsync(string! committish, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CherryPickOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.IGitRepository.Commit(string! message, Masmgr.GitCli.Models.Signature? author = null, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CommitOptions? options = null) -> Masmgr.GitCli.Models.Commit!
+Masmgr.GitCli.IGitRepository.CommitAsync(string! message, Masmgr.GitCli.Models.Signature? author = null, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CommitOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Commit!>!
+Masmgr.GitCli.IGitRepository.Commits.get -> Masmgr.GitCli.Operations.CommitOperations!
+Masmgr.GitCli.IGitRepository.Config.get -> Masmgr.GitCli.Operations.ConfigOperations!
+Masmgr.GitCli.IGitRepository.ContinueCherryPick() -> void
+Masmgr.GitCli.IGitRepository.ContinueCherryPickAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.ContinueRebase() -> void
+Masmgr.GitCli.IGitRepository.ContinueRebaseAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.ContinueRevert() -> void
+Masmgr.GitCli.IGitRepository.ContinueRevertAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.Diff.get -> Masmgr.GitCli.Operations.DiffOperations!
+Masmgr.GitCli.IGitRepository.ExecuteRaw(System.Collections.Generic.IReadOnlyList<string!>! arguments, bool throwOnNonZeroExitCode = true) -> Masmgr.GitCli.Execution.GitCommandResult!
+Masmgr.GitCli.IGitRepository.ExecuteRawAsync(System.Collections.Generic.IReadOnlyList<string!>! arguments, bool throwOnNonZeroExitCode = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Execution.GitCommandResult!>!
+Masmgr.GitCli.IGitRepository.GetHead() -> Masmgr.GitCli.Models.Branch?
+Masmgr.GitCli.IGitRepository.GetHeadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Branch?>!
+Masmgr.GitCli.IGitRepository.GetInfo() -> Masmgr.GitCli.Models.RepositoryInformation!
+Masmgr.GitCli.IGitRepository.GetInfoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.RepositoryInformation!>!
+Masmgr.GitCli.IGitRepository.Index.get -> Masmgr.GitCli.Operations.IndexOperations!
+Masmgr.GitCli.IGitRepository.Maintenance.get -> Masmgr.GitCli.Operations.MaintenanceOperations!
+Masmgr.GitCli.IGitRepository.Merge(string! branchOrCommit, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.MergeOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.IGitRepository.MergeAsync(string! branchOrCommit, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.MergeOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.IGitRepository.Network.get -> Masmgr.GitCli.Operations.NetworkOperations!
+Masmgr.GitCli.IGitRepository.Objects.get -> Masmgr.GitCli.Operations.ObjectOperations!
+Masmgr.GitCli.IGitRepository.Rebase(string! upstream, Masmgr.GitCli.Options.RebaseOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.IGitRepository.RebaseAsync(string! upstream, Masmgr.GitCli.Options.RebaseOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.IGitRepository.Remotes.get -> Masmgr.GitCli.Operations.RemoteOperations!
+Masmgr.GitCli.IGitRepository.Reset(Masmgr.GitCli.Options.ResetMode resetMode, string? committish = null) -> void
+Masmgr.GitCli.IGitRepository.ResetAsync(Masmgr.GitCli.Options.ResetMode resetMode, string? committish = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.RetrieveStatus(Masmgr.GitCli.Options.StatusOptions? options = null) -> Masmgr.GitCli.Models.RepositoryStatus!
+Masmgr.GitCli.IGitRepository.RetrieveStatusAsync(Masmgr.GitCli.Options.StatusOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.RepositoryStatus!>!
+Masmgr.GitCli.IGitRepository.Revert(string! committish, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.RevertOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.IGitRepository.RevertAsync(string! committish, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.RevertOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.IGitRepository.Stage(string! path, Masmgr.GitCli.Options.StageOptions? options = null) -> void
+Masmgr.GitCli.IGitRepository.Stage(System.Collections.Generic.IEnumerable<string!>! paths, Masmgr.GitCli.Options.StageOptions? options = null) -> void
+Masmgr.GitCli.IGitRepository.StageAll() -> void
+Masmgr.GitCli.IGitRepository.StageAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.StageAsync(string! path, Masmgr.GitCli.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.StageAsync(System.Collections.Generic.IEnumerable<string!>! paths, Masmgr.GitCli.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.Stashes.get -> Masmgr.GitCli.Operations.StashOperations!
+Masmgr.GitCli.IGitRepository.Submodules.get -> Masmgr.GitCli.Operations.SubmoduleOperations!
+Masmgr.GitCli.IGitRepository.Tags.get -> Masmgr.GitCli.Operations.TagOperations!
+Masmgr.GitCli.IGitRepository.Unstage(string! path) -> void
+Masmgr.GitCli.IGitRepository.Unstage(System.Collections.Generic.IEnumerable<string!>! paths) -> void
+Masmgr.GitCli.IGitRepository.UnstageAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.UnstageAsync(System.Collections.Generic.IEnumerable<string!>! paths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.IGitRepository.WorkingDirectory.get -> string!
+Masmgr.GitCli.IGitRepository.Worktrees.get -> Masmgr.GitCli.Operations.WorktreeManagementOperations!
+Masmgr.GitCli.IRepositorySnapshotProvider
+Masmgr.GitCli.IRepositorySnapshotProvider.GetSnapshot(Masmgr.GitCli.Options.StatusOptions? options = null) -> Masmgr.GitCli.Models.RepositorySnapshot!
+Masmgr.GitCli.IRepositorySnapshotProvider.GetSnapshotAsync(Masmgr.GitCli.Options.StatusOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.RepositorySnapshot!>!
+Masmgr.GitCli.Models.BlameLine
+Masmgr.GitCli.Models.BlameLine.Author.get -> Masmgr.GitCli.Models.Signature!
+Masmgr.GitCli.Models.BlameLine.BlameLine(Masmgr.GitCli.Models.ObjectId! commitId, int originalLineNumber, int finalLineNumber, Masmgr.GitCli.Models.Signature! author, Masmgr.GitCli.Models.Signature! committer, string! summary, string! fileName, string! lineContent) -> void
+Masmgr.GitCli.Models.BlameLine.CommitId.get -> Masmgr.GitCli.Models.ObjectId!
+Masmgr.GitCli.Models.BlameLine.Committer.get -> Masmgr.GitCli.Models.Signature!
+Masmgr.GitCli.Models.BlameLine.FileName.get -> string!
+Masmgr.GitCli.Models.BlameLine.FinalLineNumber.get -> int
+Masmgr.GitCli.Models.BlameLine.LineContent.get -> string!
+Masmgr.GitCli.Models.BlameLine.OriginalLineNumber.get -> int
+Masmgr.GitCli.Models.BlameLine.Summary.get -> string!
+Masmgr.GitCli.Models.Branch
+Masmgr.GitCli.Models.Branch.AheadBy.get -> int?
+Masmgr.GitCli.Models.Branch.BehindBy.get -> int?
+Masmgr.GitCli.Models.Branch.Branch(string! friendlyName, string! canonicalName, Masmgr.GitCli.Models.ObjectId? tipId, bool isRemote, bool isCurrentRepositoryHead, string? trackedBranchName = null, int? aheadBy = null, int? behindBy = null) -> void
+Masmgr.GitCli.Models.Branch.CanonicalName.get -> string!
+Masmgr.GitCli.Models.Branch.FriendlyName.get -> string!
+Masmgr.GitCli.Models.Branch.IsCurrentRepositoryHead.get -> bool
+Masmgr.GitCli.Models.Branch.IsRemote.get -> bool
+Masmgr.GitCli.Models.Branch.TipId.get -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Models.Branch.TrackedBranchName.get -> string?
+Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Added = 1 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Conflicted = 10 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Copied = 5 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Deleted = 2 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Ignored = 6 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Modified = 3 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Renamed = 4 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.TypeChanged = 8 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Unmodified = 0 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Unreadable = 9 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.ChangeKind.Untracked = 7 -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.Commit
+Masmgr.GitCli.Models.Commit.Author.get -> Masmgr.GitCli.Models.Signature!
+Masmgr.GitCli.Models.Commit.Commit(Masmgr.GitCli.Models.ObjectId! id, System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.ObjectId!>! parents, Masmgr.GitCli.Models.Signature! author, Masmgr.GitCli.Models.Signature! committer, string! messageShort, string! message) -> void
+Masmgr.GitCli.Models.Commit.Committer.get -> Masmgr.GitCli.Models.Signature!
+Masmgr.GitCli.Models.Commit.Id.get -> Masmgr.GitCli.Models.ObjectId!
+Masmgr.GitCli.Models.Commit.Message.get -> string!
+Masmgr.GitCli.Models.Commit.MessageShort.get -> string!
+Masmgr.GitCli.Models.Commit.Parents.get -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.ObjectId!>!
+Masmgr.GitCli.Models.Commit.Sha.get -> string!
+Masmgr.GitCli.Models.CommitSummary
+Masmgr.GitCli.Models.CommitSummary.AuthorDate.get -> System.DateTimeOffset
+Masmgr.GitCli.Models.CommitSummary.AuthorName.get -> string!
+Masmgr.GitCli.Models.CommitSummary.Id.get -> Masmgr.GitCli.Models.ObjectId!
+Masmgr.GitCli.Models.CommitSummary.Subject.get -> string!
+Masmgr.GitCli.Models.ConfigurationEntry
+Masmgr.GitCli.Models.ConfigurationEntry.ConfigurationEntry(string! key, string! value, Masmgr.GitCli.Models.ConfigurationLevel? level = null) -> void
+Masmgr.GitCli.Models.ConfigurationEntry.Key.get -> string!
+Masmgr.GitCli.Models.ConfigurationEntry.Level.get -> Masmgr.GitCli.Models.ConfigurationLevel?
+Masmgr.GitCli.Models.ConfigurationEntry.Value.get -> string!
+Masmgr.GitCli.Models.ConfigurationLevel
+Masmgr.GitCli.Models.ConfigurationLevel.Global = 1 -> Masmgr.GitCli.Models.ConfigurationLevel
+Masmgr.GitCli.Models.ConfigurationLevel.Local = 0 -> Masmgr.GitCli.Models.ConfigurationLevel
+Masmgr.GitCli.Models.ConfigurationLevel.System = 2 -> Masmgr.GitCli.Models.ConfigurationLevel
+Masmgr.GitCli.Models.DiffEntry
+Masmgr.GitCli.Models.DiffEntry.DiffEntry(string! path, Masmgr.GitCli.Models.ChangeKind status, string? oldPath = null, int? similarityPercentage = null, int linesAdded = 0, int linesDeleted = 0, bool isBinary = false) -> void
+Masmgr.GitCli.Models.DiffEntry.IsBinary.get -> bool
+Masmgr.GitCli.Models.DiffEntry.LinesAdded.get -> int
+Masmgr.GitCli.Models.DiffEntry.LinesDeleted.get -> int
+Masmgr.GitCli.Models.DiffEntry.NewObjectId.get -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Models.DiffEntry.OldObjectId.get -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Models.DiffEntry.OldPath.get -> string?
+Masmgr.GitCli.Models.DiffEntry.Path.get -> string!
+Masmgr.GitCli.Models.DiffEntry.SimilarityPercentage.get -> int?
+Masmgr.GitCli.Models.DiffEntry.Status.get -> Masmgr.GitCli.Models.ChangeKind
+Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.Conflicted = 32768 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.DeletedFromIndex = 4 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.DeletedFromWorkdir = 512 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.Ignored = 16384 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.ModifiedInIndex = 2 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.ModifiedInWorkdir = 256 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.NewInIndex = 1 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.NewInWorkdir = 128 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.Nonexistent = -2147483648 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.RenamedInIndex = 8 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.RenamedInWorkdir = 2048 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.TypeChangeInIndex = 16 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.TypeChangeInWorkdir = 1024 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FileStatus.Unaltered = 0 -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.FsckResult
+Masmgr.GitCli.Models.FsckResult.Findings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Masmgr.GitCli.Models.FsckResult.FsckResult(bool isHealthy, System.Collections.Generic.IReadOnlyList<string!>! findings, string! rawOutput) -> void
+Masmgr.GitCli.Models.FsckResult.IsHealthy.get -> bool
+Masmgr.GitCli.Models.FsckResult.RawOutput.get -> string!
+Masmgr.GitCli.Models.GitEnvironmentInfo
+Masmgr.GitCli.Models.GitEnvironmentInfo.ExecutablePath.get -> string?
+Masmgr.GitCli.Models.GitEnvironmentInfo.IsSupported.get -> bool
+Masmgr.GitCli.Models.GitEnvironmentInfo.Version.get -> System.Version!
+Masmgr.GitCli.Models.MergeResult
+Masmgr.GitCli.Models.MergeResult.CommitId.get -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Models.MergeResult.ConflictedFiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Masmgr.GitCli.Models.MergeResult.MergeResult(Masmgr.GitCli.Models.MergeStatus status, Masmgr.GitCli.Models.ObjectId? commitId = null, System.Collections.Generic.IReadOnlyList<string!>? conflictedFiles = null, string? output = null) -> void
+Masmgr.GitCli.Models.MergeResult.Output.get -> string!
+Masmgr.GitCli.Models.MergeResult.Status.get -> Masmgr.GitCli.Models.MergeStatus
+Masmgr.GitCli.Models.MergeResult.HasConflicts.get -> bool
+Masmgr.GitCli.Models.MergeResult.RequiresCommit.get -> bool
+Masmgr.GitCli.Models.MergeResult.PreviousHeadId.get -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Models.MergeResult.ResultingHeadId.get -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Models.MergeStatus
+Masmgr.GitCli.Models.MergeStatus.Conflicts = 3 -> Masmgr.GitCli.Models.MergeStatus
+Masmgr.GitCli.Models.MergeStatus.FastForward = 1 -> Masmgr.GitCli.Models.MergeStatus
+Masmgr.GitCli.Models.MergeStatus.NonFastForward = 2 -> Masmgr.GitCli.Models.MergeStatus
+Masmgr.GitCli.Models.MergeStatus.UpToDate = 0 -> Masmgr.GitCli.Models.MergeStatus
+Masmgr.GitCli.Models.MergeStatus.PendingCommit = 4 -> Masmgr.GitCli.Models.MergeStatus
+Masmgr.GitCli.Models.MergeStatus.Committed = 5 -> Masmgr.GitCli.Models.MergeStatus
+Masmgr.GitCli.Models.MergeStatus.Rebased = 6 -> Masmgr.GitCli.Models.MergeStatus
+Masmgr.GitCli.Models.ObjectId
+Masmgr.GitCli.Models.ObjectId.Equals(Masmgr.GitCli.Models.ObjectId? other) -> bool
+Masmgr.GitCli.Models.ObjectId.ObjectId(string! sha) -> void
+Masmgr.GitCli.Models.ObjectId.Sha.get -> string!
+Masmgr.GitCli.Models.ObjectId.ShortSha.get -> string!
+Masmgr.GitCli.Models.ObjectStorageStats
+Masmgr.GitCli.Models.ObjectStorageStats.GarbageCount.get -> long
+Masmgr.GitCli.Models.ObjectStorageStats.GarbageSizeKilobytes.get -> long
+Masmgr.GitCli.Models.ObjectStorageStats.LooseObjectCount.get -> long
+Masmgr.GitCli.Models.ObjectStorageStats.LooseSizeKilobytes.get -> long
+Masmgr.GitCli.Models.ObjectStorageStats.ObjectStorageStats(long looseObjectCount, long looseSizeKilobytes, long packedObjectCount, long packCount, long packSizeKilobytes, long prunePackableCount, long garbageCount, long garbageSizeKilobytes) -> void
+Masmgr.GitCli.Models.ObjectStorageStats.PackCount.get -> long
+Masmgr.GitCli.Models.ObjectStorageStats.PackedObjectCount.get -> long
+Masmgr.GitCli.Models.ObjectStorageStats.PackSizeKilobytes.get -> long
+Masmgr.GitCli.Models.ObjectStorageStats.PrunePackableCount.get -> long
+Masmgr.GitCli.Models.PatchStats
+Masmgr.GitCli.Models.PatchStats.Files.get -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+Masmgr.GitCli.Models.PatchStats.PatchStats(System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>! files) -> void
+Masmgr.GitCli.Models.PatchStats.TotalLinesAdded.get -> int
+Masmgr.GitCli.Models.PatchStats.TotalLinesDeleted.get -> int
+Masmgr.GitCli.Models.Remote
+Masmgr.GitCli.Models.Remote.Name.get -> string!
+Masmgr.GitCli.Models.Remote.PushUrl.get -> string!
+Masmgr.GitCli.Models.Remote.Remote(string! name, string! url, string? pushUrl = null) -> void
+Masmgr.GitCli.Models.Remote.Url.get -> string!
+Masmgr.GitCli.Models.RepositoryInformation
+Masmgr.GitCli.Models.RepositoryInformation.IsBare.get -> bool
+Masmgr.GitCli.Models.RepositoryInformation.IsHeadDetached.get -> bool
+Masmgr.GitCli.Models.RepositoryInformation.IsHeadUnborn.get -> bool
+Masmgr.GitCli.Models.RepositoryInformation.Path.get -> string!
+Masmgr.GitCli.Models.RepositoryInformation.RepositoryInformation(string! path, string? workingDirectory, bool isBare, bool isHeadDetached, bool isHeadUnborn) -> void
+Masmgr.GitCli.Models.RepositoryInformation.WorkingDirectory.get -> string?
+Masmgr.GitCli.Models.RepositorySnapshot
+Masmgr.GitCli.Models.RepositorySnapshot.DefaultSignature.get -> Masmgr.GitCli.Models.Signature?
+Masmgr.GitCli.Models.RepositorySnapshot.Head.get -> Masmgr.GitCli.Models.Branch?
+Masmgr.GitCli.Models.RepositorySnapshot.Info.get -> Masmgr.GitCli.Models.RepositoryInformation!
+Masmgr.GitCli.Models.RepositorySnapshot.RepositorySnapshot(Masmgr.GitCli.Models.RepositoryInformation! info, Masmgr.GitCli.Models.Branch? head, Masmgr.GitCli.Models.RepositoryStatus? status, Masmgr.GitCli.Models.Signature? defaultSignature) -> void
+Masmgr.GitCli.Models.RepositorySnapshot.Status.get -> Masmgr.GitCli.Models.RepositoryStatus?
+Masmgr.GitCli.Models.RepositoryStatus
+Masmgr.GitCli.Models.RepositoryStatus.Added.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.AheadBy.get -> int?
+Masmgr.GitCli.Models.RepositoryStatus.BehindBy.get -> int?
+Masmgr.GitCli.Models.RepositoryStatus.BranchName.get -> string?
+Masmgr.GitCli.Models.RepositoryStatus.Conflicted.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.Entries.get -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.GetEnumerator() -> System.Collections.Generic.IEnumerator<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.HeadCommitId.get -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Models.RepositoryStatus.Ignored.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.IsDirty.get -> bool
+Masmgr.GitCli.Models.RepositoryStatus.Missing.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.Modified.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.Removed.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.RenamedInIndex.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.RenamedInWorkDir.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.RepositoryStatus(System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.StatusEntry!>! entries, string? branchName = null, Masmgr.GitCli.Models.ObjectId? headCommitId = null, string? upstreamBranchName = null, int? aheadBy = null, int? behindBy = null) -> void
+Masmgr.GitCli.Models.RepositoryStatus.AllStaged.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.Staged.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.Untracked.get -> System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.StatusEntry!>!
+Masmgr.GitCli.Models.RepositoryStatus.UpstreamBranchName.get -> string?
+Masmgr.GitCli.Models.Signature
+Masmgr.GitCli.Models.Signature.Email.get -> string!
+Masmgr.GitCli.Models.Signature.Equals(Masmgr.GitCli.Models.Signature? other) -> bool
+Masmgr.GitCli.Models.Signature.Name.get -> string!
+Masmgr.GitCli.Models.Signature.Signature(string! name, string! email, System.DateTimeOffset when) -> void
+Masmgr.GitCli.Models.Signature.When.get -> System.DateTimeOffset
+Masmgr.GitCli.Models.Stash
+Masmgr.GitCli.Models.Stash.Date.get -> System.DateTimeOffset
+Masmgr.GitCli.Models.Stash.Id.get -> Masmgr.GitCli.Models.ObjectId!
+Masmgr.GitCli.Models.Stash.Index.get -> int
+Masmgr.GitCli.Models.Stash.Message.get -> string!
+Masmgr.GitCli.Models.Stash.RefName.get -> string!
+Masmgr.GitCli.Models.Stash.Stash(int index, Masmgr.GitCli.Models.ObjectId! id, string! message, System.DateTimeOffset date) -> void
+Masmgr.GitCli.Models.StatusEntry
+Masmgr.GitCli.Models.StatusEntry.FilePath.get -> string!
+Masmgr.GitCli.Models.StatusEntry.OldFilePath.get -> string?
+Masmgr.GitCli.Models.StatusEntry.State.get -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Models.StatusEntry.StatusEntry(string! filePath, Masmgr.GitCli.Models.FileStatus state, string? oldFilePath = null) -> void
+Masmgr.GitCli.Models.SubmoduleInfo
+Masmgr.GitCli.Models.SubmoduleInfo.CommitId.get -> Masmgr.GitCli.Models.ObjectId!
+Masmgr.GitCli.Models.SubmoduleInfo.Describe.get -> string?
+Masmgr.GitCli.Models.SubmoduleInfo.Path.get -> string!
+Masmgr.GitCli.Models.SubmoduleInfo.Status.get -> Masmgr.GitCli.Models.SubmoduleStatus
+Masmgr.GitCli.Models.SubmoduleInfo.SubmoduleInfo(string! path, Masmgr.GitCli.Models.ObjectId! commitId, Masmgr.GitCli.Models.SubmoduleStatus status, string? describe = null) -> void
+Masmgr.GitCli.Models.SubmoduleStatus
+Masmgr.GitCli.Models.SubmoduleStatus.Initialized = 0 -> Masmgr.GitCli.Models.SubmoduleStatus
+Masmgr.GitCli.Models.SubmoduleStatus.MergeConflict = 3 -> Masmgr.GitCli.Models.SubmoduleStatus
+Masmgr.GitCli.Models.SubmoduleStatus.Modified = 2 -> Masmgr.GitCli.Models.SubmoduleStatus
+Masmgr.GitCli.Models.SubmoduleStatus.Uninitialized = 1 -> Masmgr.GitCli.Models.SubmoduleStatus
+Masmgr.GitCli.Models.Tag
+Masmgr.GitCli.Models.Tag.AnnotationMessage.get -> string?
+Masmgr.GitCli.Models.Tag.CanonicalName.get -> string!
+Masmgr.GitCli.Models.Tag.FriendlyName.get -> string!
+Masmgr.GitCli.Models.Tag.IsAnnotated.get -> bool
+Masmgr.GitCli.Models.Tag.Tag(string! friendlyName, string! canonicalName, Masmgr.GitCli.Models.ObjectId! targetId, bool isAnnotated = false, Masmgr.GitCli.Models.ObjectId? tagObjectId = null, string? annotationMessage = null, Masmgr.GitCli.Models.Signature? tagger = null) -> void
+Masmgr.GitCli.Models.Tag.Tagger.get -> Masmgr.GitCli.Models.Signature?
+Masmgr.GitCli.Models.Tag.TagObjectId.get -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Models.Tag.TargetId.get -> Masmgr.GitCli.Models.ObjectId!
+Masmgr.GitCli.Models.WorktreeInfo
+Masmgr.GitCli.Models.WorktreeInfo.BranchName.get -> string?
+Masmgr.GitCli.Models.WorktreeInfo.HeadId.get -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Models.WorktreeInfo.IsBare.get -> bool
+Masmgr.GitCli.Models.WorktreeInfo.IsDetached.get -> bool
+Masmgr.GitCli.Models.WorktreeInfo.IsLocked.get -> bool
+Masmgr.GitCli.Models.WorktreeInfo.IsPrunable.get -> bool
+Masmgr.GitCli.Models.WorktreeInfo.Path.get -> string!
+Masmgr.GitCli.Models.WorktreeInfo.WorktreeInfo(string! path, Masmgr.GitCli.Models.ObjectId? headId, string? branchName, bool isBare, bool isDetached, bool isLocked, bool isPrunable) -> void
+Masmgr.GitCli.Operations.BranchOperations
+Masmgr.GitCli.Operations.BranchOperations.Add(string! name, string? committish = null, bool allowOverwrite = false) -> Masmgr.GitCli.Models.Branch!
+Masmgr.GitCli.Operations.BranchOperations.AddAsync(string! name, string? committish = null, bool allowOverwrite = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Branch!>!
+Masmgr.GitCli.Operations.BranchOperations.Get(string! branchName) -> Masmgr.GitCli.Models.Branch?
+Masmgr.GitCli.Operations.BranchOperations.GetAsync(string! branchName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Branch?>!
+Masmgr.GitCli.Operations.BranchOperations.List(bool includeRemote = true) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Branch!>!
+Masmgr.GitCli.Operations.BranchOperations.ListAsync(bool includeRemote = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Branch!>!>!
+Masmgr.GitCli.Operations.BranchOperations.Remove(string! name, bool force = false) -> void
+Masmgr.GitCli.Operations.BranchOperations.RemoveAsync(string! name, bool force = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.BranchOperations.Rename(string! currentName, string! newName, bool allowOverwrite = false) -> Masmgr.GitCli.Models.Branch!
+Masmgr.GitCli.Operations.BranchOperations.RenameAsync(string! currentName, string! newName, bool allowOverwrite = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Branch!>!
+Masmgr.GitCli.Operations.BranchOperations.SetUpstream(string! localBranchName, string! upstreamBranchName) -> void
+Masmgr.GitCli.Operations.BranchOperations.SetUpstreamAsync(string! localBranchName, string! upstreamBranchName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.CommitOperations
+Masmgr.GitCli.Operations.CommitOperations.Commit(string! message, Masmgr.GitCli.Models.Signature? author = null, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CommitOptions? options = null) -> Masmgr.GitCli.Models.Commit!
+Masmgr.GitCli.Operations.CommitOperations.CommitAsync(string! message, Masmgr.GitCli.Models.Signature? author = null, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CommitOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Commit!>!
+Masmgr.GitCli.Operations.CommitOperations.Lookup(string! revisionSpec) -> Masmgr.GitCli.Models.Commit?
+Masmgr.GitCli.Operations.CommitOperations.LookupAsync(string! revisionSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Commit?>!
+Masmgr.GitCli.Operations.CommitOperations.QueryBy(Masmgr.GitCli.Options.LogOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!
+Masmgr.GitCli.Operations.CommitOperations.QueryByAsync(Masmgr.GitCli.Options.LogOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!>!
+Masmgr.GitCli.Operations.CommitOperations.QuerySummaries(Masmgr.GitCli.Options.LogOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.CommitSummary!>!
+Masmgr.GitCli.Operations.CommitOperations.QuerySummariesAsync(Masmgr.GitCli.Options.LogOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.CommitSummary!>!>!
+Masmgr.GitCli.Operations.CommitOperations.ResolveId(string! revisionSpec) -> Masmgr.GitCli.Models.ObjectId?
+Masmgr.GitCli.Operations.CommitOperations.ResolveIdAsync(string! revisionSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.ObjectId?>!
+Masmgr.GitCli.Operations.CommitOperations.StreamAsync(Masmgr.GitCli.Options.LogOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Masmgr.GitCli.Models.Commit!>!
+Masmgr.GitCli.Operations.ConfigOperations
+Masmgr.GitCli.Operations.ConfigOperations.Get(string! key, Masmgr.GitCli.Models.ConfigurationLevel? level = null) -> string?
+Masmgr.GitCli.Operations.ConfigOperations.GetAsync(string! key, Masmgr.GitCli.Models.ConfigurationLevel? level = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+Masmgr.GitCli.Operations.ConfigOperations.List(Masmgr.GitCli.Models.ConfigurationLevel? level = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.ConfigurationEntry!>!
+Masmgr.GitCli.Operations.ConfigOperations.ListAsync(Masmgr.GitCli.Models.ConfigurationLevel? level = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.ConfigurationEntry!>!>!
+Masmgr.GitCli.Operations.ConfigOperations.Set(string! key, string! value, Masmgr.GitCli.Models.ConfigurationLevel level = Masmgr.GitCli.Models.ConfigurationLevel.Local) -> void
+Masmgr.GitCli.Operations.ConfigOperations.SetAsync(string! key, string! value, Masmgr.GitCli.Models.ConfigurationLevel level = Masmgr.GitCli.Models.ConfigurationLevel.Local, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.ConfigOperations.Unset(string! key, Masmgr.GitCli.Models.ConfigurationLevel level = Masmgr.GitCli.Models.ConfigurationLevel.Local) -> void
+Masmgr.GitCli.Operations.ConfigOperations.UnsetAsync(string! key, Masmgr.GitCli.Models.ConfigurationLevel level = Masmgr.GitCli.Models.ConfigurationLevel.Local, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.DiffOperations
+Masmgr.GitCli.Operations.DiffOperations.Compare(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> Masmgr.GitCli.Models.PatchStats!
+Masmgr.GitCli.Operations.DiffOperations.CompareAsync(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.PatchStats!>!
+Masmgr.GitCli.Operations.DiffOperations.CompareFileChanges(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+Masmgr.GitCli.Operations.DiffOperations.CompareFileChangesAsync(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!>!
+Masmgr.GitCli.Operations.DiffOperations.CompareFileNames(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> System.Collections.Generic.IReadOnlyList<string!>!
+Masmgr.GitCli.Operations.DiffOperations.CompareFileNamesAsync(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
+Masmgr.GitCli.Operations.DiffOperations.ComparePatch(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> string!
+Masmgr.GitCli.Operations.DiffOperations.ComparePatchAsync(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+Masmgr.GitCli.Operations.DiffOperations.CompareRaw(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+Masmgr.GitCli.Operations.DiffOperations.CompareRawAsync(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!>!
+Masmgr.GitCli.Operations.IBranchOperations
+Masmgr.GitCli.Operations.IBranchOperations.Get(string! branchName) -> Masmgr.GitCli.Models.Branch?
+Masmgr.GitCli.Operations.IBranchOperations.GetAsync(string! branchName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Branch?>!
+Masmgr.GitCli.Operations.IBranchOperations.List(bool includeRemote = true) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Branch!>!
+Masmgr.GitCli.Operations.IBranchOperations.ListAsync(bool includeRemote = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Branch!>!>!
+Masmgr.GitCli.Operations.ICommitOperations
+Masmgr.GitCli.Operations.ICommitOperations.GetRecent(int count) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!
+Masmgr.GitCli.Operations.ICommitOperations.GetRecentAsync(int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!>!
+Masmgr.GitCli.Operations.ICommitOperations.Lookup(string! revisionSpec) -> Masmgr.GitCli.Models.Commit?
+Masmgr.GitCli.Operations.ICommitOperations.LookupAsync(string! revisionSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Commit?>!
+Masmgr.GitCli.Operations.IDiffOperations
+Masmgr.GitCli.Operations.IDiffOperations.Compare(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> Masmgr.GitCli.Models.PatchStats!
+Masmgr.GitCli.Operations.IDiffOperations.CompareAsync(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.PatchStats!>!
+Masmgr.GitCli.Operations.IDiffOperations.CompareRaw(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+Masmgr.GitCli.Operations.IDiffOperations.CompareRawAsync(string? fromCommittish = null, string? toCommittish = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!>!
+Masmgr.GitCli.Operations.IIndexOperations
+Masmgr.GitCli.Operations.IIndexOperations.GetFileStatus(string! path) -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Operations.IIndexOperations.GetFileStatusAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.FileStatus>!
+Masmgr.GitCli.Operations.IIndexOperations.RetrieveStatus(Masmgr.GitCli.Options.StatusOptions? options = null) -> Masmgr.GitCli.Models.RepositoryStatus!
+Masmgr.GitCli.Operations.IIndexOperations.RetrieveStatusAsync(Masmgr.GitCli.Options.StatusOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.RepositoryStatus!>!
+Masmgr.GitCli.Operations.IndexOperations
+Masmgr.GitCli.Operations.IndexOperations.GetFileStatus(string! path) -> Masmgr.GitCli.Models.FileStatus
+Masmgr.GitCli.Operations.IndexOperations.GetFileStatusAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.FileStatus>!
+Masmgr.GitCli.Operations.IndexOperations.Move(string! sourcePath, string! destinationPath, bool force = false) -> void
+Masmgr.GitCli.Operations.IndexOperations.MoveAsync(string! sourcePath, string! destinationPath, bool force = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.IndexOperations.Remove(System.Collections.Generic.IEnumerable<string!>! paths, bool removeFromWorkingDirectory = true, bool force = false) -> void
+Masmgr.GitCli.Operations.IndexOperations.RemoveAsync(System.Collections.Generic.IEnumerable<string!>! paths, bool removeFromWorkingDirectory = true, bool force = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.IndexOperations.RetrieveStatus(Masmgr.GitCli.Options.StatusOptions? options = null) -> Masmgr.GitCli.Models.RepositoryStatus!
+Masmgr.GitCli.Operations.IndexOperations.RetrieveStatusAsync(Masmgr.GitCli.Options.StatusOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.RepositoryStatus!>!
+Masmgr.GitCli.Operations.IndexOperations.Stage(string! path, Masmgr.GitCli.Options.StageOptions? options = null) -> void
+Masmgr.GitCli.Operations.IndexOperations.Stage(System.Collections.Generic.IEnumerable<string!>! paths, Masmgr.GitCli.Options.StageOptions? options = null) -> void
+Masmgr.GitCli.Operations.IndexOperations.StageAll() -> void
+Masmgr.GitCli.Operations.IndexOperations.StageAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.IndexOperations.StageAsync(string! path, Masmgr.GitCli.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.IndexOperations.StageAsync(System.Collections.Generic.IEnumerable<string!>! paths, Masmgr.GitCli.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.IndexOperations.StageByPathSpec(string! pathSpec, Masmgr.GitCli.Options.StageOptions? options = null) -> void
+Masmgr.GitCli.Operations.IndexOperations.StageByPathSpecAsync(string! pathSpec, Masmgr.GitCli.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.IndexOperations.Unstage(string! path) -> void
+Masmgr.GitCli.Operations.IndexOperations.Unstage(System.Collections.Generic.IEnumerable<string!>! paths) -> void
+Masmgr.GitCli.Operations.IndexOperations.UnstageAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.IndexOperations.UnstageAsync(System.Collections.Generic.IEnumerable<string!>! paths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.IndexOperations.UnstageByPathSpec(string! pathSpec) -> void
+Masmgr.GitCli.Operations.IndexOperations.UnstageByPathSpecAsync(string! pathSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.INetworkOperations
+Masmgr.GitCli.Operations.INetworkOperations.FetchAll(Masmgr.GitCli.Options.FetchOptions? options = null) -> void
+Masmgr.GitCli.Operations.INetworkOperations.FetchAllAsync(Masmgr.GitCli.Options.FetchOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.INetworkOperations.PullCurrentBranch(Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.PullOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.Operations.INetworkOperations.PullCurrentBranchAsync(Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.PullOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.Operations.INetworkOperations.PushCurrentBranch(string? remoteName = null, Masmgr.GitCli.Options.PushOptions? options = null) -> void
+Masmgr.GitCli.Operations.INetworkOperations.PushCurrentBranchAsync(string? remoteName = null, Masmgr.GitCli.Options.PushOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.MaintenanceOperations
+Masmgr.GitCli.Operations.MaintenanceOperations.Clean(Masmgr.GitCli.Options.CleanOptions? options = null) -> System.Collections.Generic.IReadOnlyList<string!>!
+Masmgr.GitCli.Operations.MaintenanceOperations.CleanAsync(Masmgr.GitCli.Options.CleanOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
+Masmgr.GitCli.Operations.MaintenanceOperations.CountObjects() -> Masmgr.GitCli.Models.ObjectStorageStats!
+Masmgr.GitCli.Operations.MaintenanceOperations.CountObjectsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.ObjectStorageStats!>!
+Masmgr.GitCli.Operations.MaintenanceOperations.Fsck(Masmgr.GitCli.Options.FsckOptions? options = null) -> Masmgr.GitCli.Models.FsckResult!
+Masmgr.GitCli.Operations.MaintenanceOperations.FsckAsync(Masmgr.GitCli.Options.FsckOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.FsckResult!>!
+Masmgr.GitCli.Operations.MaintenanceOperations.Gc(Masmgr.GitCli.Options.GcOptions? options = null) -> void
+Masmgr.GitCli.Operations.MaintenanceOperations.GcAsync(Masmgr.GitCli.Options.GcOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.MaintenanceOperations.GetGitVersion() -> System.Version!
+Masmgr.GitCli.Operations.MaintenanceOperations.GetGitVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Version!>!
+Masmgr.GitCli.Operations.MaintenanceOperations.Prune(Masmgr.GitCli.Options.PruneOptions? options = null) -> void
+Masmgr.GitCli.Operations.MaintenanceOperations.PruneAsync(Masmgr.GitCli.Options.PruneOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.MaintenanceOperations.Repack(Masmgr.GitCli.Options.RepackOptions? options = null) -> void
+Masmgr.GitCli.Operations.MaintenanceOperations.RepackAsync(Masmgr.GitCli.Options.RepackOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.MaintenanceOperations.RunAuto() -> void
+Masmgr.GitCli.Operations.MaintenanceOperations.RunAutoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.MaintenanceOperations.WriteCommitGraph() -> void
+Masmgr.GitCli.Operations.MaintenanceOperations.WriteCommitGraphAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.MaintenanceOperations.WriteMultiPackIndex() -> void
+Masmgr.GitCli.Operations.MaintenanceOperations.WriteMultiPackIndexAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.NetworkOperations
+Masmgr.GitCli.Operations.NetworkOperations.Fetch(string? remoteName = "origin", Masmgr.GitCli.Options.FetchOptions? options = null) -> void
+Masmgr.GitCli.Operations.NetworkOperations.FetchAll(Masmgr.GitCli.Options.FetchOptions? options = null) -> void
+Masmgr.GitCli.Operations.NetworkOperations.FetchAllAsync(Masmgr.GitCli.Options.FetchOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.NetworkOperations.FetchAsync(string? remoteName = "origin", Masmgr.GitCli.Options.FetchOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.NetworkOperations.ListReferences(string! remoteOrUrl, Masmgr.GitCli.Credentials.GitCredentials? credentials = null) -> System.Collections.Generic.IReadOnlyDictionary<string!, Masmgr.GitCli.Models.ObjectId!>!
+Masmgr.GitCli.Operations.NetworkOperations.ListReferencesAsync(string! remoteOrUrl, Masmgr.GitCli.Credentials.GitCredentials? credentials = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, Masmgr.GitCli.Models.ObjectId!>!>!
+Masmgr.GitCli.Operations.NetworkOperations.Pull(string? remoteName = null, string? branchName = null, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.PullOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.Operations.NetworkOperations.PullAsync(string? remoteName = null, string? branchName = null, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.PullOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.Operations.NetworkOperations.PullCurrentBranch(Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.PullOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+Masmgr.GitCli.Operations.NetworkOperations.PullCurrentBranchAsync(Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.PullOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+Masmgr.GitCli.Operations.NetworkOperations.Push(Masmgr.GitCli.Models.Branch! branch, Masmgr.GitCli.Options.PushOptions? options = null) -> void
+Masmgr.GitCli.Operations.NetworkOperations.Push(string! remoteName = "origin", string? refSpec = null, Masmgr.GitCli.Options.PushOptions? options = null) -> void
+Masmgr.GitCli.Operations.NetworkOperations.PushAsync(Masmgr.GitCli.Models.Branch! branch, Masmgr.GitCli.Options.PushOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.NetworkOperations.PushAsync(string! remoteName = "origin", string? refSpec = null, Masmgr.GitCli.Options.PushOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.NetworkOperations.PushCurrentBranch(string? remoteName = null, Masmgr.GitCli.Options.PushOptions? options = null) -> void
+Masmgr.GitCli.Operations.NetworkOperations.PushCurrentBranchAsync(string? remoteName = null, Masmgr.GitCli.Options.PushOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.NetworkOperations.Remotes.get -> Masmgr.GitCli.Operations.RemoteOperations!
+Masmgr.GitCli.Operations.ObjectOperations
+Masmgr.GitCli.Operations.ObjectOperations.CopyFileToStream(string! revisionSpec, string! filePath, System.IO.Stream! destination) -> bool
+Masmgr.GitCli.Operations.ObjectOperations.CopyFileToStreamAsync(string! revisionSpec, string! filePath, System.IO.Stream! destination, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Masmgr.GitCli.Operations.ObjectOperations.ExportArchive(string! revisionSpec, string! outputFilePath, Masmgr.GitCli.Options.ArchiveOptions? options = null) -> void
+Masmgr.GitCli.Operations.ObjectOperations.ExportArchiveAsync(string! revisionSpec, string! outputFilePath, Masmgr.GitCli.Options.ArchiveOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.ObjectOperations.ListTree(string! revisionSpec, string? subPath = null) -> System.Collections.Generic.IReadOnlyList<string!>!
+Masmgr.GitCli.Operations.ObjectOperations.ListTreeAsync(string! revisionSpec, string? subPath = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
+Masmgr.GitCli.Operations.ObjectOperations.ProcessBlobs(System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.ObjectId!>! objectIds, System.Action<Masmgr.GitCli.Models.ObjectId!, System.IO.Stream?>! process) -> void
+Masmgr.GitCli.Operations.ObjectOperations.ProcessBlobsAsync(System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.ObjectId!>! objectIds, System.Func<Masmgr.GitCli.Models.ObjectId!, System.IO.Stream?, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! process, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.ObjectOperations.ReadBlobsBatch(System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.ObjectId!>! objectIds) -> System.Collections.Generic.IReadOnlyDictionary<Masmgr.GitCli.Models.ObjectId!, byte[]?>!
+Masmgr.GitCli.Operations.ObjectOperations.ReadBlobsBatchAsync(System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.ObjectId!>! objectIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<Masmgr.GitCli.Models.ObjectId!, byte[]?>!>!
+Masmgr.GitCli.Operations.ObjectOperations.ReadFileBytes(string! revisionSpec, string! filePath) -> byte[]?
+Masmgr.GitCli.Operations.ObjectOperations.ReadFileBytesAsync(string! revisionSpec, string! filePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]?>!
+Masmgr.GitCli.Operations.ObjectOperations.ReadFilesBatch(string! revisionSpec, System.Collections.Generic.IEnumerable<string!>! filePaths) -> System.Collections.Generic.IReadOnlyDictionary<string!, byte[]?>!
+Masmgr.GitCli.Operations.ObjectOperations.ReadFilesBatchAsync(string! revisionSpec, System.Collections.Generic.IEnumerable<string!>! filePaths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, byte[]?>!>!
+Masmgr.GitCli.Operations.ObjectOperations.ReadFileText(string! revisionSpec, string! filePath, System.Text.Encoding? encoding = null) -> string?
+Masmgr.GitCli.Operations.ObjectOperations.ReadFileTextAsync(string! revisionSpec, string! filePath, System.Text.Encoding? encoding = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+Masmgr.GitCli.Operations.ObjectOperations.StreamBlobs(System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.ObjectId!>! objectIds) -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<Masmgr.GitCli.Models.ObjectId!, byte[]?>>!
+Masmgr.GitCli.Operations.ObjectOperations.StreamBlobsAsync(System.Collections.Generic.IEnumerable<Masmgr.GitCli.Models.ObjectId!>! objectIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<System.Collections.Generic.KeyValuePair<Masmgr.GitCli.Models.ObjectId!, byte[]?>>!
+Masmgr.GitCli.Operations.RemoteOperations
+Masmgr.GitCli.Operations.RemoteOperations.Add(string! name, string! url) -> Masmgr.GitCli.Models.Remote!
+Masmgr.GitCli.Operations.RemoteOperations.AddAsync(string! name, string! url, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Remote!>!
+Masmgr.GitCli.Operations.RemoteOperations.Get(string! name) -> Masmgr.GitCli.Models.Remote?
+Masmgr.GitCli.Operations.RemoteOperations.GetAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Remote?>!
+Masmgr.GitCli.Operations.RemoteOperations.List() -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Remote!>!
+Masmgr.GitCli.Operations.RemoteOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Remote!>!>!
+Masmgr.GitCli.Operations.RemoteOperations.Remove(string! name) -> void
+Masmgr.GitCli.Operations.RemoteOperations.RemoveAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.RemoteOperations.UpdateUrl(string! name, string! newUrl, bool pushUrlOnly = false) -> void
+Masmgr.GitCli.Operations.RemoteOperations.UpdateUrlAsync(string! name, string! newUrl, bool pushUrlOnly = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.StashOperations
+Masmgr.GitCli.Operations.StashOperations.Add(string? message = null, Masmgr.GitCli.Options.StashOptions? options = null) -> Masmgr.GitCli.Models.Stash?
+Masmgr.GitCli.Operations.StashOperations.AddAsync(string? message = null, Masmgr.GitCli.Options.StashOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Stash?>!
+Masmgr.GitCli.Operations.StashOperations.Apply(int index = 0, bool restoreIndex = false) -> void
+Masmgr.GitCli.Operations.StashOperations.ApplyAsync(int index = 0, bool restoreIndex = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.StashOperations.Clear() -> void
+Masmgr.GitCli.Operations.StashOperations.ClearAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.StashOperations.List() -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Stash!>!
+Masmgr.GitCli.Operations.StashOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Stash!>!>!
+Masmgr.GitCli.Operations.StashOperations.Pop(int index = 0, bool restoreIndex = false) -> void
+Masmgr.GitCli.Operations.StashOperations.PopAsync(int index = 0, bool restoreIndex = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.StashOperations.Remove(int index = 0) -> void
+Masmgr.GitCli.Operations.StashOperations.RemoveAsync(int index = 0, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.SubmoduleOperations
+Masmgr.GitCli.Operations.SubmoduleOperations.List(bool recursive = false) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.SubmoduleInfo!>!
+Masmgr.GitCli.Operations.SubmoduleOperations.ListAsync(bool recursive = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.SubmoduleInfo!>!>!
+Masmgr.GitCli.Operations.SubmoduleOperations.Sync(bool recursive = false) -> void
+Masmgr.GitCli.Operations.SubmoduleOperations.SyncAsync(bool recursive = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.SubmoduleOperations.Update(Masmgr.GitCli.Options.SubmoduleUpdateOptions? options = null) -> void
+Masmgr.GitCli.Operations.SubmoduleOperations.UpdateAsync(Masmgr.GitCli.Options.SubmoduleUpdateOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.TagOperations
+Masmgr.GitCli.Operations.TagOperations.Add(string! tagName, Masmgr.GitCli.Options.TagOptions? options = null) -> Masmgr.GitCli.Models.Tag!
+Masmgr.GitCli.Operations.TagOperations.AddAnnotated(string! tagName, string! message, Masmgr.GitCli.Models.Signature? tagger = null, Masmgr.GitCli.Options.TagOptions? options = null) -> Masmgr.GitCli.Models.Tag!
+Masmgr.GitCli.Operations.TagOperations.AddAnnotatedAsync(string! tagName, string! message, Masmgr.GitCli.Models.Signature? tagger = null, Masmgr.GitCli.Options.TagOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Tag!>!
+Masmgr.GitCli.Operations.TagOperations.AddAsync(string! tagName, Masmgr.GitCli.Options.TagOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Tag!>!
+Masmgr.GitCli.Operations.TagOperations.Get(string! tagName) -> Masmgr.GitCli.Models.Tag?
+Masmgr.GitCli.Operations.TagOperations.GetAsync(string! tagName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Tag?>!
+Masmgr.GitCli.Operations.TagOperations.List() -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Tag!>!
+Masmgr.GitCli.Operations.TagOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Tag!>!>!
+Masmgr.GitCli.Operations.TagOperations.Remove(string! tagName) -> void
+Masmgr.GitCli.Operations.TagOperations.RemoveAsync(string! tagName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.WorktreeManagementOperations
+Masmgr.GitCli.Operations.WorktreeManagementOperations.Add(string! worktreePath, string? committish = null, Masmgr.GitCli.Options.WorktreeAddOptions? options = null) -> void
+Masmgr.GitCli.Operations.WorktreeManagementOperations.AddAsync(string! worktreePath, string? committish = null, Masmgr.GitCli.Options.WorktreeAddOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.WorktreeManagementOperations.List() -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.WorktreeInfo!>!
+Masmgr.GitCli.Operations.WorktreeManagementOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.WorktreeInfo!>!>!
+Masmgr.GitCli.Operations.WorktreeManagementOperations.Prune() -> void
+Masmgr.GitCli.Operations.WorktreeManagementOperations.PruneAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Operations.WorktreeManagementOperations.Remove(string! worktreePath, bool force = false) -> void
+Masmgr.GitCli.Operations.WorktreeManagementOperations.RemoveAsync(string! worktreePath, bool force = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Masmgr.GitCli.Options.ArchiveFormat
+Masmgr.GitCli.Options.ArchiveFormat.Tar = 1 -> Masmgr.GitCli.Options.ArchiveFormat
+Masmgr.GitCli.Options.ArchiveFormat.Zip = 0 -> Masmgr.GitCli.Options.ArchiveFormat
+Masmgr.GitCli.Options.ArchiveOptions
+Masmgr.GitCli.Options.ArchiveOptions.ArchiveOptions() -> void
+Masmgr.GitCli.Options.ArchiveOptions.Format.get -> Masmgr.GitCli.Options.ArchiveFormat
+Masmgr.GitCli.Options.ArchiveOptions.Format.set -> void
+Masmgr.GitCli.Options.ArchiveOptions.PathSpec.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Masmgr.GitCli.Options.ArchiveOptions.PathSpec.set -> void
+Masmgr.GitCli.Options.ArchiveOptions.Prefix.get -> string?
+Masmgr.GitCli.Options.ArchiveOptions.Prefix.set -> void
+Masmgr.GitCli.Options.BlameOptions
+Masmgr.GitCli.Options.BlameOptions.BlameOptions() -> void
+Masmgr.GitCli.Options.BlameOptions.EndLine.get -> int?
+Masmgr.GitCli.Options.BlameOptions.EndLine.set -> void
+Masmgr.GitCli.Options.BlameOptions.IgnoreWhitespace.get -> bool
+Masmgr.GitCli.Options.BlameOptions.IgnoreWhitespace.set -> void
+Masmgr.GitCli.Options.BlameOptions.RevisionSpec.get -> string?
+Masmgr.GitCli.Options.BlameOptions.RevisionSpec.set -> void
+Masmgr.GitCli.Options.BlameOptions.StartLine.get -> int?
+Masmgr.GitCli.Options.BlameOptions.StartLine.set -> void
+Masmgr.GitCli.Options.CheckoutOptions
+Masmgr.GitCli.Options.CheckoutOptions.CheckoutOptions() -> void
+Masmgr.GitCli.Options.CheckoutOptions.CreateBranch.get -> bool
+Masmgr.GitCli.Options.CheckoutOptions.CreateBranch.set -> void
+Masmgr.GitCli.Options.CheckoutOptions.Force.get -> bool
+Masmgr.GitCli.Options.CheckoutOptions.Force.set -> void
+Masmgr.GitCli.Options.CheckoutOptions.StartPoint.get -> string?
+Masmgr.GitCli.Options.CheckoutOptions.StartPoint.set -> void
+Masmgr.GitCli.Options.CherryPickOptions
+Masmgr.GitCli.Options.CherryPickOptions.CherryPickOptions() -> void
+Masmgr.GitCli.Options.CherryPickOptions.MainlineParentNumber.get -> int?
+Masmgr.GitCli.Options.CherryPickOptions.MainlineParentNumber.set -> void
+Masmgr.GitCli.Options.CherryPickOptions.NoCommit.get -> bool
+Masmgr.GitCli.Options.CherryPickOptions.NoCommit.set -> void
+Masmgr.GitCli.Options.CleanOptions
+Masmgr.GitCli.Options.CleanOptions.CleanOptions() -> void
+Masmgr.GitCli.Options.CleanOptions.DryRun.get -> bool
+Masmgr.GitCli.Options.CleanOptions.DryRun.set -> void
+Masmgr.GitCli.Options.CleanOptions.IncludeDirectories.get -> bool
+Masmgr.GitCli.Options.CleanOptions.IncludeDirectories.set -> void
+Masmgr.GitCli.Options.CleanOptions.IncludeIgnored.get -> bool
+Masmgr.GitCli.Options.CleanOptions.IncludeIgnored.set -> void
+Masmgr.GitCli.Options.CleanOptions.OnlyIgnored.get -> bool
+Masmgr.GitCli.Options.CleanOptions.OnlyIgnored.set -> void
+Masmgr.GitCli.Options.CleanOptions.PathSpec.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Masmgr.GitCli.Options.CleanOptions.PathSpec.set -> void
+Masmgr.GitCli.Options.CloneOptions
+Masmgr.GitCli.Options.CloneOptions.BranchName.get -> string?
+Masmgr.GitCli.Options.CloneOptions.BranchName.set -> void
+Masmgr.GitCli.Options.CloneOptions.CloneOptions() -> void
+Masmgr.GitCli.Options.CloneOptions.Credentials.get -> Masmgr.GitCli.Credentials.GitCredentials?
+Masmgr.GitCli.Options.CloneOptions.Credentials.set -> void
+Masmgr.GitCli.Options.CloneOptions.Depth.get -> int?
+Masmgr.GitCli.Options.CloneOptions.Depth.set -> void
+Masmgr.GitCli.Options.CloneOptions.IsBare.get -> bool
+Masmgr.GitCli.Options.CloneOptions.IsBare.set -> void
+Masmgr.GitCli.Options.CloneOptions.Progress.get -> System.IProgress<Masmgr.GitCli.Execution.GitProgress!>?
+Masmgr.GitCli.Options.CloneOptions.Progress.set -> void
+Masmgr.GitCli.Options.CloneOptions.RecurseSubmodules.get -> bool
+Masmgr.GitCli.Options.CloneOptions.RecurseSubmodules.set -> void
+Masmgr.GitCli.Options.CloneOptions.SingleBranch.get -> bool
+Masmgr.GitCli.Options.CloneOptions.SingleBranch.set -> void
+Masmgr.GitCli.Options.CommitOptions
+Masmgr.GitCli.Options.CommitOptions.AllowEmptyCommit.get -> bool
+Masmgr.GitCli.Options.CommitOptions.AllowEmptyCommit.set -> void
+Masmgr.GitCli.Options.CommitOptions.AmendPreviousCommit.get -> bool
+Masmgr.GitCli.Options.CommitOptions.AmendPreviousCommit.set -> void
+Masmgr.GitCli.Options.CommitOptions.CommitOptions() -> void
+Masmgr.GitCli.Options.CommitOptions.PrettifyMessage.get -> bool
+Masmgr.GitCli.Options.CommitOptions.PrettifyMessage.set -> void
+Masmgr.GitCli.Options.DiffOptions
+Masmgr.GitCli.Options.DiffOptions.ContextLines.get -> int?
+Masmgr.GitCli.Options.DiffOptions.ContextLines.set -> void
+Masmgr.GitCli.Options.DiffOptions.DiffFilter.get -> string?
+Masmgr.GitCli.Options.DiffOptions.DiffFilter.set -> void
+Masmgr.GitCli.Options.DiffOptions.DiffOptions() -> void
+Masmgr.GitCli.Options.DiffOptions.IgnoreWhitespace.get -> bool
+Masmgr.GitCli.Options.DiffOptions.IgnoreWhitespace.set -> void
+Masmgr.GitCli.Options.DiffOptions.PathSpec.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Masmgr.GitCli.Options.DiffOptions.PathSpec.set -> void
+Masmgr.GitCli.Options.DiffOptions.RenameDetection.get -> Masmgr.GitCli.Options.RenameDetectionMode
+Masmgr.GitCli.Options.DiffOptions.RenameDetection.set -> void
+Masmgr.GitCli.Options.DiffOptions.RenameSimilarityThreshold.get -> int?
+Masmgr.GitCli.Options.DiffOptions.RenameSimilarityThreshold.set -> void
+Masmgr.GitCli.Options.DiffOptions.Staged.get -> bool
+Masmgr.GitCli.Options.DiffOptions.Staged.set -> void
+Masmgr.GitCli.Options.DiffOptions.UseMergeBase.get -> bool
+Masmgr.GitCli.Options.DiffOptions.UseMergeBase.set -> void
+Masmgr.GitCli.Options.FastForwardStrategy
+Masmgr.GitCli.Options.FastForwardStrategy.Default = 0 -> Masmgr.GitCli.Options.FastForwardStrategy
+Masmgr.GitCli.Options.FastForwardStrategy.FastForwardOnly = 2 -> Masmgr.GitCli.Options.FastForwardStrategy
+Masmgr.GitCli.Options.FastForwardStrategy.NoFastForward = 1 -> Masmgr.GitCli.Options.FastForwardStrategy
+Masmgr.GitCli.Options.FetchOptions
+Masmgr.GitCli.Options.FetchOptions.AllRemotes.get -> bool
+Masmgr.GitCli.Options.FetchOptions.AllRemotes.set -> void
+Masmgr.GitCli.Options.FetchOptions.Credentials.get -> Masmgr.GitCli.Credentials.GitCredentials?
+Masmgr.GitCli.Options.FetchOptions.Credentials.set -> void
+Masmgr.GitCli.Options.FetchOptions.Depth.get -> int?
+Masmgr.GitCli.Options.FetchOptions.Depth.set -> void
+Masmgr.GitCli.Options.FetchOptions.FetchOptions() -> void
+Masmgr.GitCli.Options.FetchOptions.FetchTags.get -> bool
+Masmgr.GitCli.Options.FetchOptions.FetchTags.set -> void
+Masmgr.GitCli.Options.FetchOptions.Progress.get -> System.IProgress<Masmgr.GitCli.Execution.GitProgress!>?
+Masmgr.GitCli.Options.FetchOptions.Progress.set -> void
+Masmgr.GitCli.Options.FetchOptions.Prune.get -> bool
+Masmgr.GitCli.Options.FetchOptions.Prune.set -> void
+Masmgr.GitCli.Options.FetchOptions.RefSpecs.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Masmgr.GitCli.Options.FetchOptions.RefSpecs.set -> void
+Masmgr.GitCli.Options.FsckOptions
+Masmgr.GitCli.Options.FsckOptions.ConnectivityOnly.get -> bool
+Masmgr.GitCli.Options.FsckOptions.ConnectivityOnly.set -> void
+Masmgr.GitCli.Options.FsckOptions.FsckOptions() -> void
+Masmgr.GitCli.Options.FsckOptions.Full.get -> bool
+Masmgr.GitCli.Options.FsckOptions.Full.set -> void
+Masmgr.GitCli.Options.FsckOptions.NoDangling.get -> bool
+Masmgr.GitCli.Options.FsckOptions.NoDangling.set -> void
+Masmgr.GitCli.Options.FsckOptions.Strict.get -> bool
+Masmgr.GitCli.Options.FsckOptions.Strict.set -> void
+Masmgr.GitCli.Options.GcOptions
+Masmgr.GitCli.Options.GcOptions.Aggressive.get -> bool
+Masmgr.GitCli.Options.GcOptions.Aggressive.set -> void
+Masmgr.GitCli.Options.GcOptions.Auto.get -> bool
+Masmgr.GitCli.Options.GcOptions.Auto.set -> void
+Masmgr.GitCli.Options.GcOptions.GcOptions() -> void
+Masmgr.GitCli.Options.GcOptions.NoPrune.get -> bool
+Masmgr.GitCli.Options.GcOptions.NoPrune.set -> void
+Masmgr.GitCli.Options.GcOptions.Progress.get -> System.IProgress<Masmgr.GitCli.Execution.GitProgress!>?
+Masmgr.GitCli.Options.GcOptions.Progress.set -> void
+Masmgr.GitCli.Options.GcOptions.PruneExpire.get -> string?
+Masmgr.GitCli.Options.GcOptions.PruneExpire.set -> void
+Masmgr.GitCli.Options.GitRepositoryOptions
+Masmgr.GitCli.Options.GitRepositoryOptions.CommandExecutor.get -> Masmgr.GitCli.Execution.IGitCommandExecutor?
+Masmgr.GitCli.Options.GitRepositoryOptions.CommandExecutor.set -> void
+Masmgr.GitCli.Options.GitRepositoryOptions.CommandTracer.get -> System.Action<Masmgr.GitCli.Execution.GitCommandTrace!>?
+Masmgr.GitCli.Options.GitRepositoryOptions.CommandTracer.set -> void
+Masmgr.GitCli.Options.GitRepositoryOptions.DefaultCredentials.get -> Masmgr.GitCli.Credentials.GitCredentials?
+Masmgr.GitCli.Options.GitRepositoryOptions.DefaultCredentials.set -> void
+Masmgr.GitCli.Options.GitRepositoryOptions.DefaultTimeout.get -> System.TimeSpan?
+Masmgr.GitCli.Options.GitRepositoryOptions.DefaultTimeout.set -> void
+Masmgr.GitCli.Options.GitRepositoryOptions.GitExecutablePath.get -> string?
+Masmgr.GitCli.Options.GitRepositoryOptions.GitExecutablePath.set -> void
+Masmgr.GitCli.Options.GitRepositoryOptions.GitRepositoryOptions() -> void
+Masmgr.GitCli.Options.GitRepositoryOptions.MaxBatchSizeBytes.get -> long?
+Masmgr.GitCli.Options.GitRepositoryOptions.MaxBatchSizeBytes.set -> void
+Masmgr.GitCli.Options.GitRepositoryOptions.MaxBlobSizeBytes.get -> long?
+Masmgr.GitCli.Options.GitRepositoryOptions.MaxBlobSizeBytes.set -> void
+Masmgr.GitCli.Options.GitRepositoryOptions.MaxConcurrentReads.get -> int
+Masmgr.GitCli.Options.GitRepositoryOptions.MaxConcurrentReads.set -> void
+Masmgr.GitCli.Options.InitOptions
+Masmgr.GitCli.Options.InitOptions.InitialBranchName.get -> string?
+Masmgr.GitCli.Options.InitOptions.InitialBranchName.set -> void
+Masmgr.GitCli.Options.InitOptions.InitOptions() -> void
+Masmgr.GitCli.Options.InitOptions.IsBare.get -> bool
+Masmgr.GitCli.Options.InitOptions.IsBare.set -> void
+Masmgr.GitCli.Options.LogOptions
+Masmgr.GitCli.Options.LogOptions.AuthorPattern.get -> string?
+Masmgr.GitCli.Options.LogOptions.AuthorPattern.set -> void
+Masmgr.GitCli.Options.LogOptions.ExcludeReachableFrom.get -> string?
+Masmgr.GitCli.Options.LogOptions.ExcludeReachableFrom.set -> void
+Masmgr.GitCli.Options.LogOptions.FirstParentOnly.get -> bool
+Masmgr.GitCli.Options.LogOptions.FirstParentOnly.set -> void
+Masmgr.GitCli.Options.LogOptions.IncludeReachableFrom.get -> string?
+Masmgr.GitCli.Options.LogOptions.IncludeReachableFrom.set -> void
+Masmgr.GitCli.Options.LogOptions.LogOptions() -> void
+Masmgr.GitCli.Options.LogOptions.MaxCount.get -> int?
+Masmgr.GitCli.Options.LogOptions.MaxCount.set -> void
+Masmgr.GitCli.Options.LogOptions.PathSpec.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Masmgr.GitCli.Options.LogOptions.PathSpec.set -> void
+Masmgr.GitCli.Options.LogOptions.Since.get -> System.DateTimeOffset?
+Masmgr.GitCli.Options.LogOptions.Since.set -> void
+Masmgr.GitCli.Options.LogOptions.Skip.get -> int?
+Masmgr.GitCli.Options.LogOptions.Skip.set -> void
+Masmgr.GitCli.Options.LogOptions.Until.get -> System.DateTimeOffset?
+Masmgr.GitCli.Options.LogOptions.Until.set -> void
+Masmgr.GitCli.Options.MergeOptions
+Masmgr.GitCli.Options.MergeOptions.CommitOnSuccess.get -> bool
+Masmgr.GitCli.Options.MergeOptions.CommitOnSuccess.set -> void
+Masmgr.GitCli.Options.MergeOptions.FastForwardStrategy.get -> Masmgr.GitCli.Options.FastForwardStrategy
+Masmgr.GitCli.Options.MergeOptions.FastForwardStrategy.set -> void
+Masmgr.GitCli.Options.MergeOptions.MergeOptions() -> void
+Masmgr.GitCli.Options.MergeOptions.Message.get -> string?
+Masmgr.GitCli.Options.MergeOptions.Message.set -> void
+Masmgr.GitCli.Options.MergeOptions.Squash.get -> bool
+Masmgr.GitCli.Options.MergeOptions.Squash.set -> void
+Masmgr.GitCli.Options.PruneOptions
+Masmgr.GitCli.Options.PruneOptions.DryRun.get -> bool
+Masmgr.GitCli.Options.PruneOptions.DryRun.set -> void
+Masmgr.GitCli.Options.PruneOptions.Expire.get -> string?
+Masmgr.GitCli.Options.PruneOptions.Expire.set -> void
+Masmgr.GitCli.Options.PruneOptions.PruneOptions() -> void
+Masmgr.GitCli.Options.PullOptions
+Masmgr.GitCli.Options.PullOptions.Credentials.get -> Masmgr.GitCli.Credentials.GitCredentials?
+Masmgr.GitCli.Options.PullOptions.Credentials.set -> void
+Masmgr.GitCli.Options.PullOptions.FastForwardStrategy.get -> Masmgr.GitCli.Options.FastForwardStrategy
+Masmgr.GitCli.Options.PullOptions.FastForwardStrategy.set -> void
+Masmgr.GitCli.Options.PullOptions.Prune.get -> bool
+Masmgr.GitCli.Options.PullOptions.Prune.set -> void
+Masmgr.GitCli.Options.PullOptions.PullOptions() -> void
+Masmgr.GitCli.Options.PullOptions.Rebase.get -> bool
+Masmgr.GitCli.Options.PullOptions.Rebase.set -> void
+Masmgr.GitCli.Options.PushOptions
+Masmgr.GitCli.Options.PushOptions.Credentials.get -> Masmgr.GitCli.Credentials.GitCredentials?
+Masmgr.GitCli.Options.PushOptions.Credentials.set -> void
+Masmgr.GitCli.Options.PushOptions.Delete.get -> bool
+Masmgr.GitCli.Options.PushOptions.Delete.set -> void
+Masmgr.GitCli.Options.PushOptions.Force.get -> bool
+Masmgr.GitCli.Options.PushOptions.Force.set -> void
+Masmgr.GitCli.Options.PushOptions.ForceWithLease.get -> bool
+Masmgr.GitCli.Options.PushOptions.ForceWithLease.set -> void
+Masmgr.GitCli.Options.PushOptions.Progress.get -> System.IProgress<Masmgr.GitCli.Execution.GitProgress!>?
+Masmgr.GitCli.Options.PushOptions.Progress.set -> void
+Masmgr.GitCli.Options.PushOptions.PushOptions() -> void
+Masmgr.GitCli.Options.PushOptions.PushTags.get -> bool
+Masmgr.GitCli.Options.PushOptions.PushTags.set -> void
+Masmgr.GitCli.Options.PushOptions.SetUpstream.get -> bool
+Masmgr.GitCli.Options.PushOptions.SetUpstream.set -> void
+Masmgr.GitCli.Options.RebaseOptions
+Masmgr.GitCli.Options.RebaseOptions.AutoStash.get -> bool
+Masmgr.GitCli.Options.RebaseOptions.AutoStash.set -> void
+Masmgr.GitCli.Options.RebaseOptions.Onto.get -> string?
+Masmgr.GitCli.Options.RebaseOptions.Onto.set -> void
+Masmgr.GitCli.Options.RebaseOptions.RebaseOptions() -> void
+Masmgr.GitCli.Options.RenameDetectionMode
+Masmgr.GitCli.Options.RenameDetectionMode.Copies = 3 -> Masmgr.GitCli.Options.RenameDetectionMode
+Masmgr.GitCli.Options.RenameDetectionMode.Default = 0 -> Masmgr.GitCli.Options.RenameDetectionMode
+Masmgr.GitCli.Options.RenameDetectionMode.Disabled = 1 -> Masmgr.GitCli.Options.RenameDetectionMode
+Masmgr.GitCli.Options.RenameDetectionMode.Renames = 2 -> Masmgr.GitCli.Options.RenameDetectionMode
+Masmgr.GitCli.Options.RepackOptions
+Masmgr.GitCli.Options.RepackOptions.All.get -> bool
+Masmgr.GitCli.Options.RepackOptions.All.set -> void
+Masmgr.GitCli.Options.RepackOptions.DeleteRedundantPacks.get -> bool
+Masmgr.GitCli.Options.RepackOptions.DeleteRedundantPacks.set -> void
+Masmgr.GitCli.Options.RepackOptions.Geometric.get -> bool
+Masmgr.GitCli.Options.RepackOptions.Geometric.set -> void
+Masmgr.GitCli.Options.RepackOptions.RepackOptions() -> void
+Masmgr.GitCli.Options.RepackOptions.WriteBitmapIndex.get -> bool
+Masmgr.GitCli.Options.RepackOptions.WriteBitmapIndex.set -> void
+Masmgr.GitCli.Options.ResetMode
+Masmgr.GitCli.Options.ResetMode.Hard = 2 -> Masmgr.GitCli.Options.ResetMode
+Masmgr.GitCli.Options.ResetMode.Mixed = 1 -> Masmgr.GitCli.Options.ResetMode
+Masmgr.GitCli.Options.ResetMode.Soft = 0 -> Masmgr.GitCli.Options.ResetMode
+Masmgr.GitCli.Options.RevertOptions
+Masmgr.GitCli.Options.RevertOptions.MainlineParentNumber.get -> int?
+Masmgr.GitCli.Options.RevertOptions.MainlineParentNumber.set -> void
+Masmgr.GitCli.Options.RevertOptions.NoCommit.get -> bool
+Masmgr.GitCli.Options.RevertOptions.NoCommit.set -> void
+Masmgr.GitCli.Options.RevertOptions.RevertOptions() -> void
+Masmgr.GitCli.Options.StageOptions
+Masmgr.GitCli.Options.StageOptions.IncludeIgnored.get -> bool
+Masmgr.GitCli.Options.StageOptions.IncludeIgnored.set -> void
+Masmgr.GitCli.Options.StageOptions.StageOptions() -> void
+Masmgr.GitCli.Options.StageOptions.UpdateOnly.get -> bool
+Masmgr.GitCli.Options.StageOptions.UpdateOnly.set -> void
+Masmgr.GitCli.Options.StashOptions
+Masmgr.GitCli.Options.StashOptions.IncludeIgnored.get -> bool
+Masmgr.GitCli.Options.StashOptions.IncludeIgnored.set -> void
+Masmgr.GitCli.Options.StashOptions.IncludeUntracked.get -> bool
+Masmgr.GitCli.Options.StashOptions.IncludeUntracked.set -> void
+Masmgr.GitCli.Options.StashOptions.KeepIndex.get -> bool
+Masmgr.GitCli.Options.StashOptions.KeepIndex.set -> void
+Masmgr.GitCli.Options.StashOptions.StashOptions() -> void
+Masmgr.GitCli.Options.StatusOptions
+Masmgr.GitCli.Options.StatusOptions.IncludeIgnored.get -> bool
+Masmgr.GitCli.Options.StatusOptions.IncludeIgnored.set -> void
+Masmgr.GitCli.Options.StatusOptions.IncludeUntracked.get -> bool
+Masmgr.GitCli.Options.StatusOptions.IncludeUntracked.set -> void
+Masmgr.GitCli.Options.StatusOptions.PathSpec.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Masmgr.GitCli.Options.StatusOptions.PathSpec.set -> void
+Masmgr.GitCli.Options.StatusOptions.StatusOptions() -> void
+Masmgr.GitCli.Options.SubmoduleUpdateOptions
+Masmgr.GitCli.Options.SubmoduleUpdateOptions.Credentials.get -> Masmgr.GitCli.Credentials.GitCredentials?
+Masmgr.GitCli.Options.SubmoduleUpdateOptions.Credentials.set -> void
+Masmgr.GitCli.Options.SubmoduleUpdateOptions.Init.get -> bool
+Masmgr.GitCli.Options.SubmoduleUpdateOptions.Init.set -> void
+Masmgr.GitCli.Options.SubmoduleUpdateOptions.Recursive.get -> bool
+Masmgr.GitCli.Options.SubmoduleUpdateOptions.Recursive.set -> void
+Masmgr.GitCli.Options.SubmoduleUpdateOptions.Remote.get -> bool
+Masmgr.GitCli.Options.SubmoduleUpdateOptions.Remote.set -> void
+Masmgr.GitCli.Options.SubmoduleUpdateOptions.SubmoduleUpdateOptions() -> void
+Masmgr.GitCli.Options.TagOptions
+Masmgr.GitCli.Options.TagOptions.Force.get -> bool
+Masmgr.GitCli.Options.TagOptions.Force.set -> void
+Masmgr.GitCli.Options.TagOptions.TagOptions() -> void
+Masmgr.GitCli.Options.TagOptions.Target.get -> string?
+Masmgr.GitCli.Options.TagOptions.Target.set -> void
+Masmgr.GitCli.Options.WorktreeAddOptions
+Masmgr.GitCli.Options.WorktreeAddOptions.Detach.get -> bool
+Masmgr.GitCli.Options.WorktreeAddOptions.Detach.set -> void
+Masmgr.GitCli.Options.WorktreeAddOptions.Force.get -> bool
+Masmgr.GitCli.Options.WorktreeAddOptions.Force.set -> void
+Masmgr.GitCli.Options.WorktreeAddOptions.NewBranchName.get -> string?
+Masmgr.GitCli.Options.WorktreeAddOptions.NewBranchName.set -> void
+Masmgr.GitCli.Options.WorktreeAddOptions.WorktreeAddOptions() -> void
+Masmgr.GitCli.Parsers.BlameParser
+Masmgr.GitCli.Parsers.CatFileBatchParser
+Masmgr.GitCli.Parsers.ConfigParser
+Masmgr.GitCli.Parsers.CountObjectsParser
+Masmgr.GitCli.Parsers.DiffParser
+Masmgr.GitCli.Parsers.GitProgressParser
+Masmgr.GitCli.Parsers.LogParser
+Masmgr.GitCli.Parsers.RefParser
+Masmgr.GitCli.Parsers.RemoteParser
+Masmgr.GitCli.Parsers.StashParser
+Masmgr.GitCli.Parsers.StatusPorcelainV2Parser
+Masmgr.GitCli.Parsers.SubmoduleParser
+Masmgr.GitCli.Parsers.WorktreeParser
+override Masmgr.GitCli.Models.BlameLine.ToString() -> string!
+override Masmgr.GitCli.Models.Branch.ToString() -> string!
+override Masmgr.GitCli.Models.Commit.ToString() -> string!
+override Masmgr.GitCli.Models.ConfigurationEntry.ToString() -> string!
+override Masmgr.GitCli.Models.DiffEntry.ToString() -> string!
+override Masmgr.GitCli.Models.ObjectId.Equals(object? obj) -> bool
+override Masmgr.GitCli.Models.ObjectId.GetHashCode() -> int
+override Masmgr.GitCli.Models.ObjectId.ToString() -> string!
+override Masmgr.GitCli.Models.Remote.ToString() -> string!
+override Masmgr.GitCli.Models.Signature.Equals(object? obj) -> bool
+override Masmgr.GitCli.Models.Signature.GetHashCode() -> int
+override Masmgr.GitCli.Models.Signature.ToString() -> string!
+override Masmgr.GitCli.Models.Stash.ToString() -> string!
+override Masmgr.GitCli.Models.StatusEntry.ToString() -> string!
+override Masmgr.GitCli.Models.SubmoduleInfo.ToString() -> string!
+override Masmgr.GitCli.Models.Tag.ToString() -> string!
+override Masmgr.GitCli.Models.WorktreeInfo.ToString() -> string!
+static Masmgr.GitCli.Credentials.GitAskPassScope.Create(string! username, string! password, System.Collections.Generic.IDictionary<string!, string?>! environment) -> Masmgr.GitCli.Credentials.GitAskPassScope!
+static Masmgr.GitCli.Exceptions.GitExceptionClassifier.Classify(int exitCode, string! standardOutput, string! standardError, string? commandDisplay) -> Masmgr.GitCli.Exceptions.GitException!
+static Masmgr.GitCli.Execution.GitExecutableResolver.Resolve(string? explicitPath = null) -> string!
+static Masmgr.GitCli.GitEnvironment.GetInfo(Masmgr.GitCli.Options.GitRepositoryOptions? options = null) -> Masmgr.GitCli.Models.GitEnvironmentInfo!
+static Masmgr.GitCli.GitEnvironment.GetInfoAsync(Masmgr.GitCli.Options.GitRepositoryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.GitEnvironmentInfo!>!
+static Masmgr.GitCli.GitEnvironment.IsAvailable(Masmgr.GitCli.Options.GitRepositoryOptions? options = null) -> bool
+static Masmgr.GitCli.GitEnvironment.IsAvailableAsync(Masmgr.GitCli.Options.GitRepositoryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static Masmgr.GitCli.GitEnvironment.MinimumSupportedVersion.get -> System.Version!
+static Masmgr.GitCli.GitRepository.Clone(string! sourceUrl, string! workdirPath, Masmgr.GitCli.Options.CloneOptions? cloneOptions = null, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null) -> Masmgr.GitCli.GitRepository!
+static Masmgr.GitCli.GitRepository.CloneAsync(string! sourceUrl, string! workdirPath, Masmgr.GitCli.Options.CloneOptions? cloneOptions = null, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.GitRepository!>!
+static Masmgr.GitCli.GitRepository.Discover(string! startingPath, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null) -> string?
+static Masmgr.GitCli.GitRepository.DiscoverAsync(string! startingPath, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+static Masmgr.GitCli.GitRepository.Init(string! path, Masmgr.GitCli.Options.InitOptions? initOptions = null, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null) -> Masmgr.GitCli.GitRepository!
+static Masmgr.GitCli.GitRepository.InitAsync(string! path, Masmgr.GitCli.Options.InitOptions? initOptions = null, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.GitRepository!>!
+static Masmgr.GitCli.GitRepository.IsValid(string! path, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null) -> bool
+static Masmgr.GitCli.GitRepository.IsInsideRepository(string! path, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null) -> bool
+static Masmgr.GitCli.GitRepository.IsInsideRepositoryAsync(string! path, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static Masmgr.GitCli.GitRepository.OpenFrom(string! startingPath, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null) -> Masmgr.GitCli.GitRepository!
+static Masmgr.GitCli.GitRepository.OpenFromAsync(string! startingPath, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.GitRepository!>!
+static Masmgr.GitCli.GitRepository.IsValidAsync(string! path, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static Masmgr.GitCli.GitRepository.TryOpenFrom(string! startingPath, out Masmgr.GitCli.GitRepository? repository, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null) -> bool
+static Masmgr.GitCli.GitRepository.TryOpenFromAsync(string! startingPath, Masmgr.GitCli.Options.GitRepositoryOptions? repositoryOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.GitRepository?>!
+static Masmgr.GitCli.Models.ObjectId.operator !=(Masmgr.GitCli.Models.ObjectId? left, Masmgr.GitCli.Models.ObjectId? right) -> bool
+static Masmgr.GitCli.Models.ObjectId.operator ==(Masmgr.GitCli.Models.ObjectId? left, Masmgr.GitCli.Models.ObjectId? right) -> bool
+static Masmgr.GitCli.Models.ObjectId.TryParse(string? value, out Masmgr.GitCli.Models.ObjectId? id) -> bool
+static Masmgr.GitCli.Parsers.BlameParser.Parse(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.BlameLine!>!
+static Masmgr.GitCli.Parsers.CatFileBatchParser.Parse(byte[]! rawOutput, System.Collections.Generic.IReadOnlyList<string!>! requestedKeys) -> System.Collections.Generic.IReadOnlyDictionary<string!, byte[]?>!
+static Masmgr.GitCli.Parsers.ConfigParser.ParseNullDelimited(string! output, Masmgr.GitCli.Models.ConfigurationLevel? level = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.ConfigurationEntry!>!
+static Masmgr.GitCli.Parsers.CountObjectsParser.Parse(string! output) -> Masmgr.GitCli.Models.ObjectStorageStats!
+static Masmgr.GitCli.Parsers.DiffParser.Merge(System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>! nameStatusEntries, System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>! numStatEntries) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+static Masmgr.GitCli.Parsers.DiffParser.ParseNameStatusZ(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+static Masmgr.GitCli.Parsers.DiffParser.ParseNumStatZ(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+static Masmgr.GitCli.Parsers.DiffParser.ParseRawZ(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+static Masmgr.GitCli.Parsers.GitProgressParser.TryParse(string? line, out Masmgr.GitCli.Execution.GitProgress? progress) -> bool
+static Masmgr.GitCli.Parsers.LogParser.Parse(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!
+static Masmgr.GitCli.Parsers.LogParser.ParseRecord(string! record) -> Masmgr.GitCli.Models.Commit?
+static Masmgr.GitCli.Parsers.RefParser.ParseBranches(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Branch!>!
+static Masmgr.GitCli.Parsers.RefParser.ParseTags(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Tag!>!
+static Masmgr.GitCli.Parsers.RemoteParser.Parse(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Remote!>!
+static Masmgr.GitCli.Parsers.StashParser.Parse(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Stash!>!
+static Masmgr.GitCli.Parsers.StatusPorcelainV2Parser.Parse(string! output) -> Masmgr.GitCli.Models.RepositoryStatus!
+static Masmgr.GitCli.Parsers.SubmoduleParser.Parse(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.SubmoduleInfo!>!
+static Masmgr.GitCli.Parsers.WorktreeParser.Parse(string! output) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.WorktreeInfo!>!
+Masmgr.GitCli.DiffExtensions
+Masmgr.GitCli.IndexExtensions
+Masmgr.GitCli.Models.CommitSummary.Sha.get -> string!
+Masmgr.GitCli.Models.ICommitReference
+Masmgr.GitCli.Models.ICommitReference.Sha.get -> string!
+Masmgr.GitCli.ObjectExtensions
+Masmgr.GitCli.Operations.CommitOperations.GetFileHistory(string! filePath) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!
+Masmgr.GitCli.Operations.CommitOperations.GetFileHistoryAsync(string! filePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!>!
+Masmgr.GitCli.Operations.CommitOperations.GetRange(string! from, string! to) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!
+Masmgr.GitCli.Operations.CommitOperations.GetRangeAsync(string! from, string! to, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!>!
+Masmgr.GitCli.Operations.CommitOperations.GetRecent(int count) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!
+Masmgr.GitCli.Operations.CommitOperations.GetRecentAsync(int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!>!
+Masmgr.GitCli.Operations.ConfigOperations.BuildSignature(System.DateTimeOffset when) -> Masmgr.GitCli.Models.Signature?
+Masmgr.GitCli.Operations.ConfigOperations.BuildSignatureAsync(System.DateTimeOffset when, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Signature?>!
+Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.Added = 1 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.Broken = 256 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.Copied = 2 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.Deleted = 4 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.Modified = 8 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.None = 0 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.Renamed = 16 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.TypeChanged = 32 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.Unknown = 128 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffFilter.Unmerged = 64 -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffOptions.ChangeKinds.get -> Masmgr.GitCli.Options.DiffFilter
+Masmgr.GitCli.Options.DiffOptions.ChangeKinds.set -> void
+Masmgr.GitCli.RepositoryExtensions
+Masmgr.GitCli.RevisionExtensions
+static Masmgr.GitCli.DiffExtensions.Compare(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> Masmgr.GitCli.Models.PatchStats!
+static Masmgr.GitCli.DiffExtensions.CompareAsync(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.PatchStats!>!
+static Masmgr.GitCli.DiffExtensions.CompareFileChanges(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+static Masmgr.GitCli.DiffExtensions.CompareFileChangesAsync(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!>!
+static Masmgr.GitCli.DiffExtensions.CompareFileNames(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Masmgr.GitCli.DiffExtensions.CompareFileNamesAsync(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
+static Masmgr.GitCli.DiffExtensions.ComparePatch(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> string!
+static Masmgr.GitCli.DiffExtensions.ComparePatchAsync(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+static Masmgr.GitCli.DiffExtensions.CompareRaw(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!
+static Masmgr.GitCli.DiffExtensions.CompareRawAsync(this Masmgr.GitCli.Operations.DiffOperations! diff, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference? to = null, Masmgr.GitCli.Options.DiffOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.DiffEntry!>!>!
+static Masmgr.GitCli.IndexExtensions.Remove(this Masmgr.GitCli.Operations.IndexOperations! index, params string![]! paths) -> void
+static Masmgr.GitCli.IndexExtensions.Remove(this Masmgr.GitCli.Operations.IndexOperations! index, string! path, bool removeFromWorkingDirectory = true, bool force = false) -> void
+static Masmgr.GitCli.IndexExtensions.RemoveAsync(this Masmgr.GitCli.Operations.IndexOperations! index, params string![]! paths) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.IndexExtensions.RemoveAsync(this Masmgr.GitCli.Operations.IndexOperations! index, string! path, bool removeFromWorkingDirectory = true, bool force = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.IndexExtensions.Stage(this Masmgr.GitCli.IGitRepository! repo, params string![]! paths) -> void
+static Masmgr.GitCli.IndexExtensions.Stage(this Masmgr.GitCli.Operations.IndexOperations! index, params string![]! paths) -> void
+static Masmgr.GitCli.IndexExtensions.StageAsync(this Masmgr.GitCli.IGitRepository! repo, params string![]! paths) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.IndexExtensions.StageAsync(this Masmgr.GitCli.Operations.IndexOperations! index, params string![]! paths) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.IndexExtensions.Unstage(this Masmgr.GitCli.IGitRepository! repo, params string![]! paths) -> void
+static Masmgr.GitCli.IndexExtensions.Unstage(this Masmgr.GitCli.Operations.IndexOperations! index, params string![]! paths) -> void
+static Masmgr.GitCli.IndexExtensions.UnstageAsync(this Masmgr.GitCli.IGitRepository! repo, params string![]! paths) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.IndexExtensions.UnstageAsync(this Masmgr.GitCli.Operations.IndexOperations! index, params string![]! paths) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.ObjectExtensions.CopyFileToStream(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string! filePath, System.IO.Stream! destination) -> bool
+static Masmgr.GitCli.ObjectExtensions.CopyFileToStreamAsync(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string! filePath, System.IO.Stream! destination, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static Masmgr.GitCli.ObjectExtensions.ExportArchive(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string! outputFilePath, Masmgr.GitCli.Options.ArchiveOptions? options = null) -> void
+static Masmgr.GitCli.ObjectExtensions.ExportArchiveAsync(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string! outputFilePath, Masmgr.GitCli.Options.ArchiveOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.ObjectExtensions.ListTree(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string? subPath = null) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Masmgr.GitCli.ObjectExtensions.ListTreeAsync(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string? subPath = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
+static Masmgr.GitCli.ObjectExtensions.ReadFileBytes(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string! filePath) -> byte[]?
+static Masmgr.GitCli.ObjectExtensions.ReadFileBytesAsync(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string! filePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]?>!
+static Masmgr.GitCli.ObjectExtensions.ReadFileText(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string! filePath, System.Text.Encoding? encoding = null) -> string?
+static Masmgr.GitCli.ObjectExtensions.ReadFileTextAsync(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, string! filePath, System.Text.Encoding? encoding = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+static Masmgr.GitCli.ObjectExtensions.ReadFilesBatch(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, System.Collections.Generic.IEnumerable<string!>! filePaths) -> System.Collections.Generic.IReadOnlyDictionary<string!, byte[]?>!
+static Masmgr.GitCli.ObjectExtensions.ReadFilesBatchAsync(this Masmgr.GitCli.Operations.ObjectOperations! objects, Masmgr.GitCli.Models.ICommitReference! commit, System.Collections.Generic.IEnumerable<string!>! filePaths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, byte[]?>!>!
+static Masmgr.GitCli.RepositoryExtensions.GetCurrentBranchName(this Masmgr.GitCli.IGitRepository! repo) -> string?
+static Masmgr.GitCli.RepositoryExtensions.GetCurrentBranchNameAsync(this Masmgr.GitCli.IGitRepository! repo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+static Masmgr.GitCli.RepositoryExtensions.GetDefaultSignature(this Masmgr.GitCli.IGitRepository! repo) -> Masmgr.GitCli.Models.Signature?
+static Masmgr.GitCli.RepositoryExtensions.GetDefaultSignatureAsync(this Masmgr.GitCli.IGitRepository! repo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Signature?>!
+static Masmgr.GitCli.RepositoryExtensions.GetFileStatus(this Masmgr.GitCli.IGitRepository! repo, string! path) -> Masmgr.GitCli.Models.FileStatus
+static Masmgr.GitCli.RepositoryExtensions.GetFileStatusAsync(this Masmgr.GitCli.IGitRepository! repo, string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.FileStatus>!
+static Masmgr.GitCli.RepositoryExtensions.GetHeadCommit(this Masmgr.GitCli.IGitRepository! repo) -> Masmgr.GitCli.Models.Commit?
+static Masmgr.GitCli.RepositoryExtensions.GetHeadCommitAsync(this Masmgr.GitCli.IGitRepository! repo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Commit?>!
+static Masmgr.GitCli.RepositoryExtensions.LookupCommit(this Masmgr.GitCli.IGitRepository! repo, string! revisionSpec) -> Masmgr.GitCli.Models.Commit?
+static Masmgr.GitCli.RepositoryExtensions.LookupCommitAsync(this Masmgr.GitCli.IGitRepository! repo, string! revisionSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Commit?>!
+static Masmgr.GitCli.RepositoryExtensions.StageByPathSpec(this Masmgr.GitCli.IGitRepository! repo, string! pathSpec, Masmgr.GitCli.Options.StageOptions? options = null) -> void
+static Masmgr.GitCli.RepositoryExtensions.StageByPathSpecAsync(this Masmgr.GitCli.IGitRepository! repo, string! pathSpec, Masmgr.GitCli.Options.StageOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.RepositoryExtensions.UnstageByPathSpec(this Masmgr.GitCli.IGitRepository! repo, string! pathSpec) -> void
+static Masmgr.GitCli.RepositoryExtensions.UnstageByPathSpecAsync(this Masmgr.GitCli.IGitRepository! repo, string! pathSpec, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.RevisionExtensions.Add(this Masmgr.GitCli.Operations.BranchOperations! branches, string! name, Masmgr.GitCli.Models.ICommitReference! commit, bool allowOverwrite = false) -> Masmgr.GitCli.Models.Branch!
+static Masmgr.GitCli.RevisionExtensions.Add(this Masmgr.GitCli.Operations.TagOperations! tags, string! tagName, Masmgr.GitCli.Models.ICommitReference! commit, bool force = false) -> Masmgr.GitCli.Models.Tag!
+static Masmgr.GitCli.RevisionExtensions.AddAnnotated(this Masmgr.GitCli.Operations.TagOperations! tags, string! tagName, string! message, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Models.Signature? tagger = null, bool force = false) -> Masmgr.GitCli.Models.Tag!
+static Masmgr.GitCli.RevisionExtensions.AddAnnotatedAsync(this Masmgr.GitCli.Operations.TagOperations! tags, string! tagName, string! message, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Models.Signature? tagger = null, bool force = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Tag!>!
+static Masmgr.GitCli.RevisionExtensions.AddAsync(this Masmgr.GitCli.Operations.BranchOperations! branches, string! name, Masmgr.GitCli.Models.ICommitReference! commit, bool allowOverwrite = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Branch!>!
+static Masmgr.GitCli.RevisionExtensions.AddAsync(this Masmgr.GitCli.Operations.TagOperations! tags, string! tagName, Masmgr.GitCli.Models.ICommitReference! commit, bool force = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.Tag!>!
+static Masmgr.GitCli.RevisionExtensions.Checkout(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.Branch! branch, Masmgr.GitCli.Options.CheckoutOptions? options = null) -> void
+static Masmgr.GitCli.RevisionExtensions.Checkout(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Options.CheckoutOptions? options = null) -> void
+static Masmgr.GitCli.RevisionExtensions.CheckoutAsync(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.Branch! branch, Masmgr.GitCli.Options.CheckoutOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.RevisionExtensions.CheckoutAsync(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Options.CheckoutOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.RevisionExtensions.CherryPick(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CherryPickOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+static Masmgr.GitCli.RevisionExtensions.CherryPickAsync(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.CherryPickOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+static Masmgr.GitCli.RevisionExtensions.GetRange(this Masmgr.GitCli.Operations.CommitOperations! commits, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference! to) -> System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!
+static Masmgr.GitCli.RevisionExtensions.GetRangeAsync(this Masmgr.GitCli.Operations.CommitOperations! commits, Masmgr.GitCli.Models.ICommitReference! from, Masmgr.GitCli.Models.ICommitReference! to, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Masmgr.GitCli.Models.Commit!>!>!
+static Masmgr.GitCli.RevisionExtensions.Merge(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.Branch! branch, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.MergeOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+static Masmgr.GitCli.RevisionExtensions.Merge(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.MergeOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+static Masmgr.GitCli.RevisionExtensions.MergeAsync(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.Branch! branch, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.MergeOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+static Masmgr.GitCli.RevisionExtensions.MergeAsync(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Models.Signature? merger = null, Masmgr.GitCli.Options.MergeOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!
+static Masmgr.GitCli.RevisionExtensions.Reset(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Options.ResetMode resetMode, Masmgr.GitCli.Models.ICommitReference! commit) -> void
+static Masmgr.GitCli.RevisionExtensions.ResetAsync(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Options.ResetMode resetMode, Masmgr.GitCli.Models.ICommitReference! commit, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Masmgr.GitCli.RevisionExtensions.Revert(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.RevertOptions? options = null) -> Masmgr.GitCli.Models.MergeResult!
+static Masmgr.GitCli.RevisionExtensions.RevertAsync(this Masmgr.GitCli.IGitRepository! repo, Masmgr.GitCli.Models.ICommitReference! commit, Masmgr.GitCli.Models.Signature? committer = null, Masmgr.GitCli.Options.RevertOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Masmgr.GitCli.Models.MergeResult!>!

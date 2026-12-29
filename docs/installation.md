@@ -14,8 +14,19 @@ Install the [Git CLI](https://git-scm.com/downloads) on each machine that runs t
 On Windows, install Git for Windows and restart the terminal or application so it picks up the new `PATH`.
 Run `git --version` under the account that will run your app. The library does not bundle Git.
 
-After the first release on **NuGet.org**, open your application directory and run
-`dotnet add package Masmgr.GitCli`.
+### Install from NuGet.org
+
+Run the following command in the directory containing your application's project file.
+
+```powershell
+dotnet add package Masmgr.GitCli
+```
+
+In Visual Studio, open **Manage NuGet Packages** for the project, select
+**nuget.org** as the source and install [Masmgr.GitCli](https://www.nuget.org/packages/Masmgr.GitCli).
+NuGet selects the `netstandard2.0` assembly for .NET Framework 4.8.
+
+### Build from source
 
 For a source build, run the commands below from the repository root with the .NET SDK. Replace
 `../MyApp/MyApp.csproj` with your application's project file. Choose one installation method.
@@ -37,10 +48,13 @@ dotnet restore ../MyApp/MyApp.csproj -p:RestoreAdditionalProjectSources="$((Reso
 ```
 
 For repeatable builds, add the local feed to your solution's NuGet sources.
-For .NET Framework 4.8, use the package's `netstandard2.0` build. In Visual Studio,
-select the local feed in Manage NuGet Packages, enable prerelease versions and install
-the version you packed. The examples use modern C# syntax. You can use the synchronous
-methods inside existing .NET Framework applications.
+In Visual Studio, select the local feed in Manage NuGet Packages, enable prerelease
+versions and install the version you packed.
+
+### .NET Framework compatibility
+
+The examples use modern C# syntax. You can use the synchronous methods inside
+existing .NET Framework applications.
 
 The `netstandard2.0` build pins CliWrap to 3.10.1. This version uses
 `Task.WhenAll` for pipe completion and registers the exit handler before
