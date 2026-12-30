@@ -29,6 +29,14 @@ namespace Masmgr.GitCli.Tests.Properties
         public override string ToString() => Value;
     }
 
+    public sealed class DamagedObjectId(string original, string damaged)
+    {
+        public string Original { get; } = original;
+        public string Damaged { get; } = damaged;
+
+        public override string ToString() => $"{Original} -> {Damaged}";
+    }
+
     public sealed class GitRelativePath
     {
         public string Value { get; }
@@ -110,6 +118,16 @@ namespace Masmgr.GitCli.Tests.Properties
                .ArrayOf(64)
                .Select(chars => new ValidSha256(new string(chars)))
                .ToArbitrary();
+
+        // Keep the surrounding Git record valid and damage exactly one hex digit.
+        public static Arbitrary<DamagedObjectId> DamagedObjectId() =>
+            (from width in Gen.Elements(40, 64)
+             from digits in Gen.Elements(HexChars).ArrayOf(width)
+             from index in Gen.Choose(0, width - 1)
+             from replacement in Gen.Elements("", "g")
+             let original = new string(digits).ToLowerInvariant()
+             select new DamagedObjectId(original, original.Remove(index, 1).Insert(index, replacement)))
+            .ToArbitrary();
 
         private static Gen<string> RelativePath(string[] segments) =>
             Gen.Choose(1, 4)

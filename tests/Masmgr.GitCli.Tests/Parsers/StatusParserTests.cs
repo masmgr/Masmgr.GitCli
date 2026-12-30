@@ -7,6 +7,48 @@ namespace Masmgr.GitCli.Tests.Parsers
 {
     public class StatusParserTests
     {
+        [Fact]
+        public void Status_DetachedHeadKeepsCommitIdWithoutBranchName()
+        {
+            var status = StatusPorcelainV2Parser.Parse($"# branch.oid {Sha1A}\0# branch.head (detached)\0");
+            Assert.Null(status.BranchName);
+            Assert.Equal(new ObjectId(Sha1A), status.HeadCommitId);
+        }
+
+        [Fact]
+        public void Status_IgnoresUnsignedAndMalformedTrackingCounts()
+        {
+            var status = StatusPorcelainV2Parser.Parse("# branch.ab +12 -3 x7 +? -?\0");
+            Assert.Equal(12, status.AheadBy);
+            Assert.Equal(3, status.BehindBy);
+        }
+
+        [Theory]
+        [InlineData("? ")]
+        [InlineData("! ")]
+        [InlineData("1 M")]
+        [InlineData("1 M. N...")]
+        [InlineData("2 R. N...")]
+        [InlineData("u UU N...")]
+        [InlineData("1XM. N... 100644 100644 100644 " + Sha1A + " " + Sha1B + " bad path")]
+        public void Status_SkipsMalformedEntriesWithoutConsumingNextRecord(string malformed)
+        {
+            var status = StatusPorcelainV2Parser.Parse($"{malformed}\0? kept.txt\0");
+            var entry = Assert.Single(status);
+            Assert.Equal("kept.txt", entry.FilePath);
+            Assert.Equal(FileStatus.NewInWorkdir, entry.State);
+        }
+
+        [Fact]
+        public void Status_RenameWithoutOriginalPathKeepsDestination()
+        {
+            var output = $"2 R. N... 100644 100644 100644 {Sha1A} {Sha1B} R100 new name.txt";
+            var entry = Assert.Single(StatusPorcelainV2Parser.Parse(output));
+            Assert.Equal("new name.txt", entry.FilePath);
+            Assert.Equal(FileStatus.RenamedInIndex, entry.State);
+            Assert.Null(entry.OldFilePath);
+        }
+
         [Theory]
         [InlineData("(NULL)")]
         [InlineData("(null)")]

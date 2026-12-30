@@ -88,3 +88,40 @@ It covers repository discovery, snapshot metadata, single-file and aggregate sta
 pathspec staging, upstream tracking, push and pull, renames, diffs, commit messages,
 signatures, annotated tags, detached HEAD, binary content and conflicts.
 The Masmgr.GitCli library and its NuGet package have no dependency on LibGit2Sharp.
+
+### Parser mutation tests
+
+The [Parser mutation tests workflow](../.github/workflows/mutation.yml) runs on
+Sundays at 19:17 UTC (Monday 04:17 JST). To start a run manually, select
+**Actions → Parser mutation tests → Run workflow**. Download the
+`parser-mutation-reports` artifact within 14 days for the HTML and JSON reports.
+The score is informational. A failing initial test run fails the job.
+
+The job summary shows the score, changes in mutation counts, a trend chart
+and the five parser files with the most surviving or uncovered mutations.
+The chart includes the current run and up to seven earlier successful runs
+on the same branch. Run numbers link to the corresponding Actions runs.
+The score includes timeouts as detections and excludes compile errors and
+ignored mutations. Compare the timeout counts when reviewing a score change.
+
+The workflow saves the six outcome counts in `parser-mutation-metrics` for
+90 days. It uses the read-only Actions token to retrieve prior counts.
+The first run establishes a baseline. Missing or expired metrics are skipped,
+and a history lookup failure leaves the current results available.
+Run `node --test .github/scripts/mutation-summary.test.mjs` from the repository
+root to check the summary logic without GitHub credentials.
+
+[Stryker.NET](../tests/Masmgr.GitCli.Tests/stryker-config.json) mutates files in
+`src/Masmgr.GitCli/Parsers` and runs .NET 10 tests in the
+`Masmgr.GitCli.Tests.Parsers` namespace and classes ending in
+`ParserPropertyTests`. To reproduce the run from the repository root, install
+the .NET 8 runtime for the pinned tool alongside the build and test SDKs.
+
+```powershell
+dotnet tool restore
+Set-Location tests/Masmgr.GitCli.Tests
+dotnet tool run dotnet-stryker -- --skip-version-check
+```
+
+Open the HTML report under `StrykerOutput/<timestamp>/reports/` and check
+surviving mutations, uncovered code and compile errors before comparing scores.

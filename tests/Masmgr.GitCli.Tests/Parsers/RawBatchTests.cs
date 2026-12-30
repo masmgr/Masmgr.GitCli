@@ -12,6 +12,201 @@ namespace Masmgr.GitCli.Tests.Parsers
 {
     public class RawBatchTests
     {
+#pragma warning disable CA1835 // Exercise the byte[] overload independently of the Memory<byte> overload.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task BlobStream_BoundsReadsAndLeavesNextRecordIntact(bool buffered)
+        {
+            using var source = new MemoryStream(Encoding.ASCII.GetBytes("abcd\nnext\n"));
+            var input = new BatchInput(source, 16);
+            if (buffered)
+            {
+                await input.EnsurePrefixAsync(4, default);
+            }
+            using var blob = new BlobStream(input, 4);
+            var buffer = new byte[8];
+            Assert.True(blob.CanRead);
+            Assert.False(blob.CanSeek);
+            Assert.False(blob.CanWrite);
+            Assert.Equal(0, blob.Read(buffer, 0, 0));
+            Assert.Equal(0, await blob.ReadAsync(buffer, 0, 0, default));
+            Assert.Equal(1, blob.Read(buffer, 1, 1));
+            Assert.Equal(3, await blob.ReadAsync(buffer, 2, 6, default));
+            Assert.Equal(4, blob.Position);
+            Assert.Equal("\0abcd\0\0\0", Encoding.ASCII.GetString(buffer));
+            Assert.Equal(0, blob.Read(buffer, 0, 1));
+            Assert.Equal(0, await blob.ReadAsync(buffer, 0, 1, default));
+            await input.ExpectTerminatorAsync(default);
+            Assert.Equal("next", await input.ReadHeaderAsync(16, default));
+        }
+
+        [Fact]
+        public async Task BlobStream_SynchronousReadStopsAtPayloadBoundary()
+        {
+            using var source = new MemoryStream(Encoding.ASCII.GetBytes("x\n"));
+            var input = new BatchInput(source, 8);
+            using (var blob = new BlobStream(input, 1))
+            {
+                var buffer = new byte[4];
+                Assert.Equal(1, blob.Read(buffer, 2, 2));
+                Assert.Equal((byte)'x', buffer[2]);
+            }
+            await input.ExpectTerminatorAsync(default);
+        }
+
+        [Fact]
+        public async Task BlobStream_RejectsReadsAfterDisposal()
+        {
+            using var source = new MemoryStream(new byte[4]);
+            var blob = new BlobStream(new BatchInput(source, 8), 4);
+            blob.Dispose();
+            Assert.False(blob.CanRead);
+            var buffer = new byte[1];
+            Assert.Throws<ObjectDisposedException>(() => blob.Read(buffer, 0, 1));
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => blob.ReadAsync(buffer, 0, 1, default));
+#if NET10_0_OR_GREATER
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => blob.ReadAsync(buffer.AsMemory()).AsTask());
+#endif
+        }
+
+        [Fact]
+        public async Task BlobStream_ByteArrayReadCollectsFragmentedBom()
+        {
+            var bom = Encoding.UTF32.GetPreamble();
+            using var source = new FragmentedInput(1, 1);
+            source.Write(bom, 0, bom.Length);
+            source.WriteByte(10);
+            source.Position = 0;
+            var input = new BatchInput(source, 8);
+            using var blob = new BlobStream(input, bom.Length);
+            var buffer = new byte[8];
+            Assert.Equal(bom.Length, await blob.ReadAsync(buffer, 0, buffer.Length, default));
+            Assert.Equal<byte>(bom, new ArraySegment<byte>(buffer, 0, bom.Length));
+            await input.ExpectTerminatorAsync(default);
+        }
+
+        [Fact]
+        public async Task BufferAsync_RejectsEarlyEofAndIncompletePrefix()
+        {
+            using var source = new MemoryStream(new byte[1]);
+            source.Position = 1;
+            await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.BufferAsync(source,
+                new Internal.BlobReadBudget(null, null), default));
+            using var blob = new BlobStream(new BatchInput(source, 8), 2);
+            await Assert.ThrowsAsync<InvalidDataException>(() => blob.ReadAsync(new byte[2], 0, 2, default));
+        }
+
+#pragma warning restore CA1835
+
+        [Theory]
+        [InlineData(" blob 2\nx")]
+        [InlineData(" blob 1\nx")]
+        [InlineData(" blob 1\nx!")]
+        [InlineData(" blob -1\n")]
+        [InlineData(" blob bad\n")]
+        [InlineData(" blob 1")]
+        [InlineData(" 0\n\n")]
+        public void PublicBatchParser_ReturnsNullForIncompleteOrMalformedRecord(string suffix)
+        {
+            var bytes = Encoding.ASCII.GetBytes(ParserTestIds.Sha1A + suffix);
+            var results = CatFileBatchParser.Parse(bytes, new[] { "file" });
+            Assert.Null(results["file"]);
+        }
+
+        [Fact]
+        public void PublicBatchParser_PreservesBinaryBoundariesAndMissingKeys()
+        {
+            var id = ParserTestIds.Sha1A;
+            var bytes = Encoding.ASCII.GetBytes($"{id} blob 3\r\nx\0\n\nbad missing\nother ambiguous\n{id} blob 0\n\n");
+            var results = CatFileBatchParser.Parse(bytes, new[] { "first", "bad", "other", "empty", "absent" });
+            Assert.Equal(new byte[] { 120, 0, 10 }, results["first"]);
+            Assert.Null(results["bad"]);
+            Assert.Null(results["other"]);
+            Assert.Empty(results["empty"]!);
+            Assert.Null(results["absent"]);
+        }
+
+        [Theory]
+        [InlineData("x\r\n", 3, "x")]
+        [InlineData("\n", 1, "")]
+        [InlineData("abc", 4, null)]
+        public async Task BatchInput_RecognizesHeaderBoundaries(string text, int limit, string? expected)
+        {
+            using var source = new MemoryStream(Encoding.ASCII.GetBytes(text));
+            var input = new BatchInput(source, 8);
+            Assert.Equal(expected, await input.ReadHeaderAsync(limit, default));
+        }
+
+        [Fact]
+        public async Task BatchInput_RejectsNewlineBeyondLimitEvenWhenBuffered()
+        {
+            using var source = new MemoryStream(Encoding.ASCII.GetBytes("abc\n"));
+            var input = new BatchInput(source, 8);
+            await Assert.ThrowsAsync<InvalidDataException>(() => input.ReadHeaderAsync(3, default).AsTask());
+        }
+
+        [Fact]
+        public async Task IdBatch_DrainsUnreadBytesBeforeMissingAndEmptyObjects()
+        {
+            var first = new ObjectId(ParserTestIds.Sha1A);
+            var missing = new ObjectId(ParserTestIds.Sha1B);
+            var empty = new ObjectId(ParserTestIds.Sha1C);
+            var ids = new List<ObjectId> { first, missing, empty };
+            var data = $"{first.Sha} blob 9001\nx{new string('y', 9000)}\n{missing.Sha} missing\n{empty.Sha} blob 0\n\n";
+            using var source = new MemoryStream(Encoding.ASCII.GetBytes(data));
+            var seen = new List<ObjectId>();
+            Stream? retained = null;
+            Assert.True(await BlobBatchReader.ReadAsync(source, ids, (id, blob, _) =>
+            {
+                seen.Add(id);
+                if (id.Equals(first))
+                {
+                    retained = blob;
+                    Assert.Equal((int)'x', blob!.ReadByte());
+                    Assert.Equal(1, blob.Position);
+                }
+                else if (id.Equals(missing))
+                {
+                    Assert.Null(blob);
+                    Assert.False(retained!.CanRead);
+                }
+                else
+                {
+                    Assert.Equal(0, blob!.Length);
+                    Assert.Equal(-1, blob.ReadByte());
+                }
+                return Task.CompletedTask;
+            }, default));
+            Assert.Equal(ids, seen);
+            Assert.Throws<ObjectDisposedException>(() => retained!.ReadByte());
+        }
+
+        [Fact]
+        public async Task BatchReaders_ReturnFalseOnPrematureHeaderEof()
+        {
+            using var source = new MemoryStream();
+            Assert.False(await BlobBatchReader.ReadAsync(source, new List<ObjectId> { new ObjectId(ParserTestIds.Sha1A) },
+                (_, _, _) => throw new InvalidOperationException(), default));
+            Assert.False(await BlobBatchReader.ProcessPathsAsync(source, new[] { "HEAD:a" },
+                (_, _, _) => throw new InvalidOperationException(), default));
+        }
+
+        [Fact]
+        public async Task PathBatch_ReportsAmbiguityAndRejectsUnreadPayload()
+        {
+            using var source = new MemoryStream(Encoding.ASCII.GetBytes($"HEAD:a ambiguous\n{ParserTestIds.Sha1A} blob 1\nx\n"));
+            var seen = new List<int>();
+            await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ProcessPathsAsync(source,
+                new[] { "HEAD:a", "HEAD:b" }, (index, blob, _) =>
+                {
+                    seen.Add(index);
+                    Assert.Equal(index == 0, blob == null);
+                    return Task.CompletedTask;
+                }, default));
+            Assert.Equal(new[] { 0, 1 }, seen);
+        }
+
         [Theory]
         [InlineData(40)]
         [InlineData(64)]
@@ -104,14 +299,14 @@ namespace Masmgr.GitCli.Tests.Parsers
             }
         }
 
-        private sealed class FragmentedInput(int firstRead) : MemoryStream
+        private sealed class FragmentedInput(int firstRead, int subsequentRead = 8192) : MemoryStream
         {
             internal int LargestRequest { get; private set; }
 
             private int Limit(int count)
             {
                 LargestRequest = Math.Max(LargestRequest, count);
-                return Math.Min(count, Position == 0 ? firstRead : 8192);
+                return Math.Min(count, Position == 0 ? firstRead : subsequentRead);
             }
 
             public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>

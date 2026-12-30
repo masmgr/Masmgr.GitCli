@@ -8,6 +8,45 @@ namespace Masmgr.GitCli.Tests.Parsers
 {
     public class RefParserTests
     {
+        [Theory]
+        [InlineData("refs/heads/topic", "", "topic")]
+        [InlineData("refs/remotes/origin/main", "\t", "origin/main")]
+        [InlineData("refs/custom/other", "\t\t", "fallback")]
+        public void Branches_PreferCanonicalNamesAndAllowMissingTrackingFields(string canonical, string suffix, string expected)
+        {
+            var branch = Assert.Single(RefParser.ParseBranches($"{canonical}\tfallback\t{Sha1A}\t*{suffix}"));
+            Assert.Equal(expected, branch.FriendlyName);
+            Assert.Null(branch.TrackedBranchName);
+            Assert.Null(branch.AheadBy);
+            Assert.Null(branch.BehindBy);
+        }
+
+        [Theory]
+        [InlineData("Alice", "")]
+        [InlineData("", "alice@example.com")]
+        public void AnnotatedTag_UsesOwnIdWithoutPeeledTargetAndKeepsPartialTagger(string name, string email)
+        {
+            var record = $"refs/tags/v1\0tags/v1\0tag\0{Sha1A}\0\0{name}\0<{email}>\0\0message\0";
+            var tag = Assert.Single(RefParser.ParseTagWire(record));
+            Assert.Equal("v1", tag.FriendlyName);
+            Assert.Equal(Sha1A, tag.TagObjectId!.Sha);
+            Assert.Equal(tag.TagObjectId, tag.TargetId);
+            Assert.Equal(name, tag.Tagger!.Name);
+            Assert.Equal(email, tag.Tagger.Email);
+        }
+
+        [Theory]
+        [InlineData("tag")]
+        [InlineData("commit")]
+        public void TagWire_SkipsInvalidObjectIdsAndContinues(string type)
+        {
+            var invalid = $"refs/tags/bad\0bad\0{type}\0invalid\0{Sha1A}\0\0\0\0message\0";
+            var valid = $"refs/tags/good\0good\0commit\0{Sha1B}\0\0\0\0\0\0";
+            var tag = Assert.Single(RefParser.ParseTagWire(invalid + "\n" + valid));
+            Assert.Equal(Sha1B, tag.TargetId.Sha);
+            Assert.Null(tag.TagObjectId);
+        }
+
         [Fact]
         public void RemoteReferences_KeepDistinctNamesEndingInUnicodeSpace()
         {
@@ -106,6 +145,40 @@ namespace Masmgr.GitCli.Tests.Parsers
             var item = Assert.Single(refs);
             Assert.Equal("refs/heads/main", item.Key);
             Assert.Equal(Sha1A, item.Value.Sha);
+        }
+
+        [Fact]
+        public void RemoteParser_PreservesOrderAndCombinesPushBeforeFilteredFetch()
+        {
+            const string output = "origin\tgit@example.com:repo.git (push)\r\n" +
+                "mirror\thttps://example.com/mirror (fetch)\r\n" +
+                "origin\thttps://example.com/repo (fetch) [blob:none]\r\n";
+            var remotes = RemoteParser.Parse(output);
+
+            Assert.Equal(new[] { "origin", "mirror" }, remotes.Select(remote => remote.Name));
+            Assert.Equal("https://example.com/repo", remotes[0].Url);
+            Assert.Equal("git@example.com:repo.git", remotes[0].PushUrl);
+            Assert.Equal("https://example.com/mirror", remotes[1].Url);
+            Assert.Equal(remotes[1].Url, remotes[1].PushUrl);
+        }
+
+        [Fact]
+        public void RemoteParser_UsesPushOnlyUrlAndSkipsMissingNames()
+        {
+            var remote = Assert.Single(RemoteParser.Parse(
+                "\thttps://example.com/invalid (fetch)\ninvalid\npublish\tgit@example.com:repo.git (push)\n"));
+            Assert.Equal("publish", remote.Name);
+            Assert.Equal("git@example.com:repo.git", remote.Url);
+            Assert.Equal(remote.Url, remote.PushUrl);
+        }
+
+        [Fact]
+        public void RemoteParser_OnlyStripsTrailingFetchFilter()
+        {
+            const string url = "file:///path (fetch) [archive]/repo";
+            var remote = Assert.Single(RemoteParser.Parse($"origin\t{url} (fetch) [tree:0]\n"));
+            Assert.Equal(url, remote.Url);
+            Assert.Equal(url, remote.PushUrl);
         }
 
         [Fact]

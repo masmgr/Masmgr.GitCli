@@ -7,6 +7,50 @@ namespace Masmgr.GitCli.Tests.Parsers
 {
     public class DiffParserTests
     {
+        [Theory]
+        [InlineData("R095\0old")]
+        [InlineData("C100")]
+        [InlineData("M")]
+        public void NameStatus_IgnoresIncompleteTrailingRecord(string tail)
+        {
+            var entry = Assert.Single(DiffParser.ParseNameStatusZ("A\0kept\0" + tail));
+            Assert.Equal("kept", entry.Path);
+            Assert.Equal(ChangeKind.Added, entry.Status);
+        }
+
+        [Theory]
+        [InlineData("from-name", "from-stat", "from-name")]
+        [InlineData(null, "from-stat", "from-stat")]
+        public void Merge_PrefersNameStatusOldPathWithStatisticsFallback(string? name, string stat, string expected)
+        {
+            var names = new[] { new DiffEntry("new", ChangeKind.Renamed, name) };
+            var stats = new[] { new DiffEntry("new", ChangeKind.Modified, stat) };
+            Assert.Equal(expected, Assert.Single(DiffParser.Merge(names, stats)).OldPath);
+        }
+
+        [Theory]
+        [InlineData(40)]
+        [InlineData(64)]
+        public void RawDiff_RejectsMalformedHeadersAndIncompleteCopies(int width)
+        {
+            var id = new string('a', width);
+            var header = $":100644 100644 {id} {id} ";
+            Assert.Empty(DiffParser.ParseRawZ(header + "\0file\0"));
+            Assert.Empty(DiffParser.ParseRawZ(header + "C100\0old\0"));
+            Assert.Empty(DiffParser.ParseRawZ($":100644 100644 {id} short M\0file\0"));
+            Assert.Empty(DiffParser.ParseRawZ($":100644 100644 {id.Substring(1)} {id.Substring(1)} M\0file\0"));
+            foreach (var index in new[] { 0, 7, 14, header.Length - 1 })
+            {
+                var malformed = header.Remove(index, 1).Insert(index, "!");
+                Assert.Empty(DiffParser.ParseRawZ(malformed + "M\0file\0"));
+            }
+            var copy = Assert.Single(DiffParser.ParseRawZ(header + "C100\0old\0new\0"));
+            Assert.Equal(ChangeKind.Copied, copy.Status);
+            Assert.Equal("old", copy.OldPath);
+            Assert.Equal("new", copy.Path);
+            Assert.Equal(100, copy.SimilarityPercentage);
+        }
+
         [Fact]
         public void Merge_ConsumesEachStatisticOnceWhenPathsRepeatOrArriveOutOfOrder()
         {

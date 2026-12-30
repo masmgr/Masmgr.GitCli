@@ -1,0 +1,10 @@
+{
+  "stryker-config": {
+    "target-framework": "net10.0",
+    "configuration": "Release",
+    "mutate": [ "**/Parsers/**/*.cs" ],
+    "reporters": [ "dots", "html", "json" ],
+    "break-on-initial-test-failure": true,
+    "test-case-filter": "FullyQualifiedName~Masmgr.GitCli.Tests.Parsers.|FullyQualifiedName~ParserPropertyTests."
+  }
+}
