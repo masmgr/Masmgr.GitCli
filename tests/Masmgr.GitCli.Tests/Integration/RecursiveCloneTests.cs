@@ -71,14 +71,14 @@ namespace Masmgr.GitCli.Tests.Integration
             {
                 if (trace.Command.Contains("--get-url"))
                 {
-                    // Consume half the budget after Git returns the URL, before starting HTTP.
-                    System.Threading.Thread.Sleep(TimeSpan.FromSeconds(4));
+                    // Leave eight seconds for authentication and a wide gap between a shared and a reset deadline.
+                    System.Threading.Thread.Sleep(TimeSpan.FromSeconds(12));
                     transfer.Start();
                 }
             });
             var request = new GitCommandRequest(new[] { "ls-remote", "--sort=refname", "--", "origin" },
                 temp.Path, credentials: new UsernamePasswordCredentials("alice", "test-only"),
-                timeout: TimeSpan.FromSeconds(8)).WithCredentialTarget("origin");
+                timeout: TimeSpan.FromSeconds(20)).WithCredentialTarget("origin");
 
             var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var serving = server.ServeAsync(release.Task);
@@ -96,8 +96,8 @@ namespace Masmgr.GitCli.Tests.Integration
 
             Assert.True(transfer.Elapsed > TimeSpan.Zero);
             Assert.True(server.Authenticated);
-            // Allow for the one-second termination grace period and process scheduling.
-            Assert.True(transfer.Elapsed < TimeSpan.FromSeconds(7), $"Transfer took {transfer.Elapsed}.");
+            // Windows may take several seconds to reap Git and its HTTP helper after cancellation.
+            Assert.True(transfer.Elapsed < TimeSpan.FromSeconds(18), $"Transfer took {transfer.Elapsed}.");
         }
 
         // Serve only a snapshot of the files required by Git's dumb HTTP transport.

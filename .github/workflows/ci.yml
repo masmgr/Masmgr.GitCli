@@ -28,7 +28,7 @@ jobs:
           - os: windows-latest
             variant: standard
             targets: .NET 10 and .NET Framework 4.8
-            test_args: ""
+            test_args: -p:TestTfmsInParallel=false
           - os: ubuntu-latest
             variant: standard
             targets: .NET 10
@@ -91,7 +91,8 @@ jobs:
         if: matrix.variant == 'minimum'
         working-directory: git-source
         run: |
-          make -j2 prefix="$RUNNER_TEMP/git" NO_GETTEXT=YesPlease NO_TCLTK=YesPlease NO_CURL=YesPlease NO_OPENSSL=YesPlease install
+          # Git 2.23 uses thread_local as a struct tag, which conflicts with C23.
+          make -j2 CFLAGS="-O2 -std=gnu17" prefix="$RUNNER_TEMP/git" NO_GETTEXT=YesPlease NO_TCLTK=YesPlease NO_CURL=YesPlease NO_OPENSSL=YesPlease install
           echo "$RUNNER_TEMP/git/bin" >> "$GITHUB_PATH"
 
       - name: Verify minimum Git on PATH

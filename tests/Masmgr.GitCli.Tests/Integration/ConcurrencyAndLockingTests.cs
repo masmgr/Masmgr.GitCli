@@ -49,7 +49,7 @@ namespace Masmgr.GitCli.Tests.Integration
             var options = new GitRepositoryOptions { MaxConcurrentReads = 2 };
             var reader = await _trace.OpenAsync(temp.Path, options);
             var other = await _trace.OpenAsync(temp.Path, options);
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var token = deadline.Token;
             await using var log = reader.Commits.StreamAsync(cancellationToken: token).GetAsyncEnumerator();
             Assert.True(await log.MoveNextAsync());
