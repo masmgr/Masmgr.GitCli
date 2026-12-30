@@ -118,7 +118,7 @@ namespace Masmgr.GitCli.Tests.Execution
                 r => Assert.Equal(new[] { "show-ref", "--verify", "--hash", "HEAD" }, r.Arguments),
                 r => Assert.Equal(new[] { "symbolic-ref", "-q", "HEAD" }, r.Arguments),
                 r => Assert.Equal(new[] { "show-ref", "--verify", "--quiet", "refs/heads/main" }, r.Arguments),
-                r => Assert.Equal(new[] { "--literal-pathspecs", "rm", "--cached", "-r", "--", "file" }, r.Arguments));
+                r => Assert.Equal(new[] { "--literal-pathspecs", "rm", "--cached", "-f", "-r", "--", "file" }, r.Arguments));
         }
 
         [Theory]

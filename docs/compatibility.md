@@ -190,7 +190,9 @@ When a tag, branch or symbolic alias is named `HEAD`, `GetInfo`, `GetHead`,
 `GetHeadCommit` and `GetSnapshot` follow the repository's actual HEAD.
 Before the first commit on the current branch, `GetHeadCommit` returns
 null and the snapshot has no tip ID. Both `Unstage` and `UnstageByPathSpec`
-remove the selected entries from the index and keep the working files.
+remove the selected entries from the index and keep the working files,
+including edits made after staging. Any version held only in the index
+is discarded when you unstage the file.
 
 When the start point is omitted, `Branches.Add`, `Tags.Add` and
 `Tags.AddAnnotated` throw `InvalidOperationException` on an unborn branch,

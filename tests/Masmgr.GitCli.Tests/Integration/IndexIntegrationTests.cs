@@ -68,6 +68,34 @@ namespace Masmgr.GitCli.Tests.Integration
             Assert.Equal("new content", File.ReadAllText(file));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Unstage_BeforeFirstCommitPreservesEditsMadeAfterStaging(bool usePathSpec)
+        {
+            using var temp = new TempDirectory();
+            var repo = await TempDirectory.CreateInitializedRepoAsync(temp.Path);
+            var file = Path.Combine(temp.Path, "beta.txt");
+            File.WriteAllText(file, "staged");
+            File.WriteAllText(Path.Combine(temp.Path, "keep.cs"), "keep staged");
+            await repo.StageAllAsync();
+            File.WriteAllText(file, "edited after staging");
+
+            if (usePathSpec)
+            {
+                await repo.UnstageByPathSpecAsync("*.txt");
+            }
+            else
+            {
+                repo.Unstage("beta.txt");
+            }
+
+            var status = await repo.RetrieveStatusAsync();
+            Assert.Equal("beta.txt", Assert.Single(status.Untracked).FilePath);
+            Assert.Equal("keep.cs", Assert.Single(status.AllStaged).FilePath);
+            Assert.Equal("edited after staging", File.ReadAllText(file));
+        }
+
         [Fact]
         public async Task Unstage_PreservesTrackedFileChangesAfterFirstCommit()
         {

@@ -156,8 +156,11 @@ namespace Masmgr.GitCli.Operations
             }
             else
             {
+                // With no HEAD, the staged version may differ from the working file.
+                // Force removal from the index only, preserving later edits on disk.
                 args.Add("rm");
                 args.Add("--cached");
+                args.Add("-f");
                 args.Add("-r");
             }
             args.Add("--");
