@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using Masmgr.GitCli.Exceptions;
 using Masmgr.GitCli.Execution;
 using Xunit;
@@ -22,6 +23,34 @@ namespace Masmgr.GitCli.Tests.Execution
         {
             var missing = Path.Combine(Path.GetTempPath(), "non-existent-git-" + Guid.NewGuid().ToString("N") + ".exe");
             Assert.Throws<GitNotFoundException>(() => GitExecutableResolver.Resolve(missing));
+        }
+
+        [Fact]
+        public void ResolveFromPath_SkipsInvalidEntries()
+        {
+            using var temp = new Integration.TempDirectory();
+            var path = Path.Combine(temp.Path, Path.DirectorySeparatorChar == '\\' ? "git.exe" : "git");
+            File.WriteAllText(path, "");
+            var search = "bad<dir>|" + Path.PathSeparator + "bad\0dir" + Path.PathSeparator + temp.Path;
+            Assert.Equal(path, GitExecutableResolver.ResolveFromPath(search));
+        }
+
+        [Fact]
+        public async Task MissingExecutable_ProducesSameErrorWhenStreaming()
+        {
+            using var temp = new Integration.TempDirectory();
+            var path = Path.Combine(temp.Path, "git.exe");
+            File.WriteAllText(path, "");
+            var executor = new CliWrapGitCommandExecutor(path);
+            File.Delete(path);
+            var request = new GitCommandRequest(new[] { "--version" });
+            var buffered = await Assert.ThrowsAsync<GitNotFoundException>(() => executor.ExecuteAsync(request));
+            var streamed = await Assert.ThrowsAsync<GitNotFoundException>(async () =>
+            {
+                await foreach (var _ in executor.StreamLinesAsync(request)) { }
+            });
+            Assert.Equal(buffered.Message, streamed.Message);
+            Assert.IsType<System.ComponentModel.Win32Exception>(streamed.InnerException);
         }
 
         [Fact]

@@ -41,8 +41,11 @@ namespace Masmgr.GitCli.Internal
             using var hash = SHA256.Create();
             var name = BitConverter.ToString(hash.ComputeHash(key)).Replace("-", "");
 #endif
-            _root = Path.Combine(Path.GetTempPath(), "Masmgr.GitCliLocks", name);
+            _root = Path.Combine(UserLockDirectory(Environment.UserName), name);
         }
+
+        internal static string UserLockDirectory(string user) =>
+            Path.Combine(Path.GetTempPath(), "Masmgr.GitCliLocks-" + Uri.EscapeDataString(user));
 
         internal async Task<FileStream> EnterAsync(RepositoryAccess access, CancellationToken token)
         {

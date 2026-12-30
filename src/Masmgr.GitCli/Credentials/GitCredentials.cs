@@ -8,12 +8,12 @@ namespace Masmgr.GitCli.Credentials
     /// </summary>
     public abstract class GitCredentials
     {
-        internal abstract IDisposable? ApplyToEnvironment(IDictionary<string, string?> environment);
+        internal abstract void ApplyToEnvironment(IDictionary<string, string?> environment);
     }
 
     /// <summary>
     /// Credentials for HTTPS authentication (username/password or personal access token).
-    /// Uses a temporary GIT_ASKPASS helper script so secrets are never passed on the command line.
+    /// Uses a command-scoped HTTP credential helper restricted to the target origin.
     /// </summary>
     public sealed class UsernamePasswordCredentials : GitCredentials
     {
@@ -34,9 +34,15 @@ namespace Masmgr.GitCli.Credentials
             Password = password ?? throw new ArgumentNullException(nameof(password));
         }
 
-        internal override IDisposable? ApplyToEnvironment(IDictionary<string, string?> environment)
+        internal override void ApplyToEnvironment(IDictionary<string, string?> environment)
         {
-            return GitAskPassScope.Create(Username, Password, environment);
+            environment["GIT_ASKPASS"] = "";
+            environment["SSH_ASKPASS"] = "";
+            if (environment.ContainsKey("MASMGR_HTTP_ORIGIN"))
+            {
+                environment["MASMGR_HTTP_USER"] = Username;
+                environment["MASMGR_HTTP_PASSWORD"] = Password;
+            }
         }
     }
 
@@ -78,7 +84,7 @@ namespace Masmgr.GitCli.Credentials
             KnownHostsFilePath = knownHostsFilePath;
         }
 
-        internal override IDisposable? ApplyToEnvironment(IDictionary<string, string?> environment)
+        internal override void ApplyToEnvironment(IDictionary<string, string?> environment)
         {
             var escapedKey = EscapeSshArg(PrivateKeyPath);
             var cmd = $"ssh -i {escapedKey} -o IdentitiesOnly=yes -o BatchMode=yes";
@@ -90,18 +96,22 @@ namespace Masmgr.GitCli.Credentials
 
             if (!string.IsNullOrWhiteSpace(KnownHostsFilePath))
             {
-                cmd += $" -o UserKnownHostsFile={EscapeSshArg(KnownHostsFilePath!)}";
+                cmd += $" -o UserKnownHostsFile={EscapeSshArg(KnownHostsFilePath!, quoteValue: true)}";
             }
 
             environment["GIT_SSH_COMMAND"] = cmd;
-            return null;
         }
 
-        private static string EscapeSshArg(string path)
+        private static string EscapeSshArg(string path, bool quoteValue = false)
         {
             // Normalize backslashes on Windows because OpenSSH in Git for Windows parses forward slashes cleanly.
             // Wrap in single quotes (escaping any embedded single quotes) to prevent shell expansion of $, `, etc.
             var normalized = path.Replace('\\', '/').Replace("'", "'\\''");
+            if (quoteValue)
+            {
+                // OpenSSH parses the option again after the shell removes its quotes.
+                normalized = "\"" + normalized.Replace("\"", "\\\"") + "\"";
+            }
             return $"'{normalized}'";
         }
     }

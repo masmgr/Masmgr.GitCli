@@ -16,7 +16,7 @@ See [Architecture](docs/architecture.md) for command flow, access modes, and exe
 
 ```text
 src/Masmgr.GitCli/
-  Credentials/   # UsernamePasswordCredentials (GIT_ASKPASS), SshKeyCredentials (GIT_SSH_COMMAND)
+  Credentials/   # UsernamePasswordCredentials (origin-scoped Git credential helper), SshKeyCredentials (GIT_SSH_COMMAND)
   Exceptions/    # GitException hierarchy and GitExceptionClassifier
   Execution/     # IGitCommandExecutor, CliWrapGitCommandExecutor, SyncRunner, GitCommandSanitizer
   Internal/      # Guard argument validation helpers

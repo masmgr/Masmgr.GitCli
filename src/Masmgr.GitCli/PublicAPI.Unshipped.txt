@@ -1,1 +1,7 @@
 #nullable enable
+Masmgr.GitCli.Execution.GitCommandRequest.CredentialTarget.get -> string?
+Masmgr.GitCli.Execution.GitCommandRequest.WithCredentialTarget(string! remoteOrUrl) -> Masmgr.GitCli.Execution.GitCommandRequest!
+Masmgr.GitCli.Options.BlameOptions.ContentEncoding.get -> System.Text.Encoding?
+Masmgr.GitCli.Options.BlameOptions.ContentEncoding.set -> void
+Masmgr.GitCli.Options.DiffOptions.PatchEncoding.get -> System.Text.Encoding?
+Masmgr.GitCli.Options.DiffOptions.PatchEncoding.set -> void

@@ -14,6 +14,11 @@ namespace Masmgr.GitCli.Parsers
         private const int InputBufferSize = 32 * 1024;
         private const int ScratchBufferSize = 8 * 1024;
         private const int MaxHeaderBytes = 96;
+#if NET10_0_OR_GREATER
+        private static readonly int MaxByteArrayLength = Array.MaxLength;
+#else
+        private const int MaxByteArrayLength = 0x7FFFFFC7;
+#endif
 
         internal static async Task<bool> ReadAsync(Stream output, List<ObjectId> ids,
             Func<ObjectId, Stream?, CancellationToken, Task> process, CancellationToken token)
@@ -60,7 +65,7 @@ namespace Masmgr.GitCli.Parsers
                 return null;
             }
             budget.Reserve(stream.Length);
-            if (stream.Length > int.MaxValue)
+            if (stream.Length > MaxByteArrayLength)
             {
                 throw new InvalidDataException("Blob exceeds array size. Use ProcessBlobsAsync to stream its content.");
             }

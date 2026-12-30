@@ -26,11 +26,25 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            variant: standard
             targets: .NET 10 and .NET Framework 4.8
             test_args: ""
           - os: ubuntu-latest
+            variant: standard
             targets: .NET 10
             test_args: --framework net10.0
+          - os: macos-latest
+            variant: filesystem
+            targets: .NET 10 filesystem and credential smoke tests
+            test_args: --framework net10.0 --filter "FullyQualifiedName~ConfigurationTests|FullyQualifiedName~CredentialTests|FullyQualifiedName~RecursiveCloneTests|FullyQualifiedName~GitExecutableTests"
+          - os: ubuntu-latest
+            variant: config
+            targets: .NET 10 with nondefault Git settings
+            test_args: --framework net10.0
+          - os: ubuntu-latest
+            variant: minimum
+            targets: .NET 10 with Git 2.23 smoke tests
+            test_args: --framework net10.0 --filter "FullyQualifiedName~SignatureOutput_DoesNotHideCommits|FullyQualifiedName~PatchAndBlame_PreserveFileEncodingAndGitMetadata|FullyQualifiedName~CredentialHelper_RestrictsCredentialsAndDisablesStorage"
     name: ${{ matrix.os }} / ${{ matrix.targets }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -55,6 +69,35 @@ jobs:
       - name: Build
         run: dotnet build Masmgr.GitCli.sln -c Release --no-restore -p:ContinuousIntegrationBuild=true
 
+      - name: Configure nondefault Git settings
+        if: matrix.variant == 'config'
+        run: |
+          git config --global log.showSignature true
+          git config --global diff.noprefix true
+          git config --global diff.external false
+          git config --global core.editor false
+          git config --global credential.helper store
+
+      - name: Check out minimum Git sources
+        if: matrix.variant == 'minimum'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: git/git
+          ref: v2.23.0
+          path: git-source
+          persist-credentials: false
+
+      - name: Build minimum Git
+        if: matrix.variant == 'minimum'
+        working-directory: git-source
+        run: |
+          make -j2 prefix="$RUNNER_TEMP/git" NO_GETTEXT=YesPlease NO_TCLTK=YesPlease NO_CURL=YesPlease NO_OPENSSL=YesPlease install
+          echo "$RUNNER_TEMP/git/bin" >> "$GITHUB_PATH"
+
+      - name: Verify minimum Git on PATH
+        if: matrix.variant == 'minimum'
+        run: git --version | grep -Fx 'git version 2.23.0'
+
       - name: Test
         run: >-
           dotnet test Masmgr.GitCli.sln -c Release --no-build ${{ matrix.test_args }}
@@ -64,7 +107,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-${{ runner.os }}
+          name: test-results-${{ runner.os }}-${{ matrix.variant }}
           path: TestResults/*.trx
           retention-days: 7
           if-no-files-found: ignore

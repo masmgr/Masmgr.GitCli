@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using Masmgr.GitCli.Parsers;
 
 namespace Masmgr.GitCli.Internal
@@ -8,13 +10,39 @@ namespace Masmgr.GitCli.Internal
     internal static class RepositoryPaths
     {
         private static readonly bool IsWindows = Path.DirectorySeparatorChar == '\\';
-        private static readonly StringComparison FileSystemComparison = IsWindows
-            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        private static readonly bool IsMac = RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
+        private static readonly char[] Wildcards = { '*', '?' };
 
-        private static bool IsGitMarker(string name) => string.Equals(name, ".git", FileSystemComparison);
+        // Darwin's _PC_CASE_SENSITIVE (sys/unistd.h) is a volume property.
+        private const int MacCaseSensitive = 11;
+
+        [DllImport("libc", EntryPoint = "pathconf")]
+        private static extern IntPtr PathConf(byte[] path, int name);
+
+        private static bool IgnoresCase(string directory)
+        {
+            if (!IsMac)
+            {
+                return IsWindows;
+            }
+
+            // New clone and init destinations can be missing when the lock is acquired.
+            var current = new DirectoryInfo(directory);
+            while (current != null && !current.Exists)
+            {
+                current = current.Parent;
+            }
+            return current != null && PathConf(Encoding.UTF8.GetBytes(current.FullName + "\0"), MacCaseSensitive) == IntPtr.Zero;
+        }
+
+        private static StringComparison Comparison(string directory) =>
+            IgnoresCase(directory) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        private static bool IsGitMarker(string path) =>
+            string.Equals(Path.GetFileName(path), ".git", Comparison(path));
 
         private static string WorktreeOrSelf(DirectoryInfo directory) =>
-            IsGitMarker(directory.Name) && directory.Parent != null ? directory.Parent.FullName : directory.FullName;
+            IsGitMarker(directory.FullName) && directory.Parent != null ? directory.Parent.FullName : directory.FullName;
 
         // Paths inside Git trees always use forward slashes, independent of the host OS.
         internal static string NormalizeTreePath(string? path, string paramName) =>
@@ -55,7 +83,7 @@ namespace Masmgr.GitCli.Internal
         {
             var prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
             var fullPath = Path.GetFullPath(Path.Combine(prefix, path));
-            if (fullPath.Length <= prefix.Length || !fullPath.StartsWith(prefix, FileSystemComparison))
+            if (fullPath.Length <= prefix.Length || !fullPath.StartsWith(prefix, Comparison(root)))
             {
                 throw new ArgumentException("Expected a file inside the worktree.", nameof(path));
             }
@@ -69,17 +97,27 @@ namespace Masmgr.GitCli.Internal
         // echo that parent in an untracked path. Check names on disk one component at a time.
         internal static bool HasExactSpelling(string root, string relativePath)
         {
-            var parent = root;
-            foreach (var name in relativePath.Split(ParserPrimitives.SlashSeparator))
+            try
             {
-                if (!Directory.EnumerateFileSystemEntries(parent, name)
-                    .Any(entry => string.Equals(Path.GetFileName(entry), name, StringComparison.Ordinal)))
+                var parent = root;
+                foreach (var name in relativePath.Split(ParserPrimitives.SlashSeparator))
                 {
-                    return false;
+                    var entries = name.IndexOfAny(Wildcards) < 0
+                        ? Directory.EnumerateFileSystemEntries(parent, name)
+                        : Directory.EnumerateFileSystemEntries(parent);
+                    if (!entries.Any(entry => string.Equals(Path.GetFileName(entry), name, StringComparison.Ordinal)))
+                    {
+                        return false;
+                    }
+                    parent = Path.Combine(parent, name);
                 }
-                parent = Path.Combine(parent, name);
+                return true;
             }
-            return true;
+            catch (DirectoryNotFoundException)
+            {
+                // The parent may disappear between the existence check and enumeration.
+                return false;
+            }
         }
 
         internal static string? ReadGitFile(string root)
@@ -113,12 +151,12 @@ namespace Masmgr.GitCli.Internal
             }
             var key = WorktreeOrSelf(new DirectoryInfo(full));
             key = key.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            return IsWindows ? key.ToUpperInvariant() : key;
+            return IgnoresCase(full) ? key.ToUpperInvariant() : key;
         }
 
         internal static bool SameDirectory(string left, string right) =>
             string.Equals(left.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), FileSystemComparison);
+                right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), Comparison(left));
 
         internal static string WorkingRoot(string path, string? discoveredGitDir = null)
         {
@@ -159,7 +197,7 @@ namespace Masmgr.GitCli.Internal
             if (File.Exists(link))
             {
                 var marker = ResolveRelativePath(gitDir, File.ReadAllText(link).TrimEnd(ParserPrimitives.LineSeparators));
-                if (IsGitMarker(Path.GetFileName(marker)))
+                if (IsGitMarker(marker))
                 {
                     var root = Path.GetDirectoryName(marker)!;
                     var target = ReadGitFile(root);

@@ -77,7 +77,7 @@ namespace Masmgr.GitCli.Tests.Execution
             await repo.Diff.CompareFileNamesAsync("HEAD", options: options);
 
             Assert.Collection(recorder.Requests,
-                r => Assert.Equal(new[] { "diff", "--patch", "--cached", "-U2", "-w", "HEAD", "--" }, r.Arguments),
+                r => Assert.Equal(new[] { "diff", "--patch", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--cached", "-U2", "-w", "HEAD", "--" }, r.Arguments),
                 r => Assert.Equal(new[] { "diff", "--name-only", "-z", "--cached", "-w", "HEAD", "--" }, r.Arguments));
         }
 

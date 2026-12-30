@@ -163,7 +163,7 @@ namespace Masmgr.GitCli.Operations
 
         private static async Task<Commit> ReadCommitAsync(GitRepositoryContext context, ObjectId id, CancellationToken cancellationToken)
         {
-            var args = new[] { "log", "-1", "--format=" + LogParser.WireFormat, "-z", id.Sha + "^{commit}", "--" };
+            var args = new[] { "log", "-1", "--no-show-signature", "--format=" + LogParser.WireFormat, "-z", id.Sha + "^{commit}", "--" };
             var result = await context.QueryAsync(
                 args,
                 throwOnNonZeroExitCode: false,

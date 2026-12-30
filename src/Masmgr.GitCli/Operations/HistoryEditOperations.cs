@@ -153,6 +153,8 @@ namespace Masmgr.GitCli.Operations
             context.RunExclusiveAsync(RebaseAbortArgs, cancellationToken: cancellationToken);
 
         internal static Task ContinueRebaseAsync(GitRepositoryContext context, CancellationToken cancellationToken = default) =>
-            context.RunExclusiveAsync(RebaseContinueArgs, cancellationToken: cancellationToken);
+            context.RunExclusiveAsync(RebaseContinueArgs,
+                environmentVariables: new Dictionary<string, string?> { ["GIT_EDITOR"] = ":" },
+                cancellationToken: cancellationToken);
     }
 }

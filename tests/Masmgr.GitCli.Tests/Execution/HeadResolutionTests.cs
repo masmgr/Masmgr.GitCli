@@ -63,7 +63,7 @@ namespace Masmgr.GitCli.Tests.Execution
             Assert.Equal(id, commit!.Sha);
             Assert.Collection(recorder.Requests,
                 r => Assert.Equal(new[] { "show-ref", "--verify", "--hash", "--dereference", "HEAD" }, r.Arguments),
-                r => Assert.Equal(new[] { "log", "-1", "--format=" + Masmgr.GitCli.Parsers.LogParser.WireFormat, "-z", id + "^{commit}", "--" }, r.Arguments));
+                r => Assert.Equal(new[] { "log", "-1", "--no-show-signature", "--format=" + Masmgr.GitCli.Parsers.LogParser.WireFormat, "-z", id + "^{commit}", "--" }, r.Arguments));
         }
 
         [Theory]

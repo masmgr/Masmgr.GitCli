@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using Masmgr.GitCli.Models;
 
 namespace Masmgr.GitCli.Parsers
@@ -62,6 +63,21 @@ namespace Masmgr.GitCli.Parsers
             }
 
             return results;
+        }
+
+        // Only tab-prefixed source lines use the file encoding. Git metadata stays UTF-8.
+        internal static string Decode(byte[] bytes, Encoding contentEncoding)
+        {
+            var text = new StringBuilder(bytes.Length);
+            for (int start = 0; start < bytes.Length;)
+            {
+                var lf = Array.IndexOf(bytes, (byte)'\n', start);
+                int end = lf < 0 ? bytes.Length : lf + 1;
+                var encoding = bytes[start] == '\t' ? contentEncoding : Encoding.UTF8;
+                text.Append(encoding.GetString(bytes, start, end - start));
+                start = end;
+            }
+            return text.ToString();
         }
 
         private static void TryStartHeader(string line, ref BlameEntryState state)

@@ -24,6 +24,23 @@ namespace Masmgr.GitCli.Tests.Execution
             Assert.IsType(expectedExceptionType, ex);
         }
 
+        [Theory]
+        [InlineData("http.extraHeader", "\r\n")]
+        [InlineData("HTTP.https://example.invalid/.extraHeader", "\n")]
+        public void ExtraHeader_MasksCompleteArgumentsAndNullDelimitedValues(string key, string newline)
+        {
+            var value = "X-Meta: value" + newline + "Authorization: Bearer secret";
+            var args = new[] { "-c", key + "=" + value, "status" };
+            Assert.Equal($"git -c {key}=*** status", GitCommandSanitizer.FormatCommandForDisplay(args));
+            Assert.Equal($"git config {key} ***", GitCommandSanitizer.FormatCommandForDisplay(new[] { "config", key, value }));
+
+            var output = $"user.name\nAlice\0{key}{newline}{value}\0core.bare\nfalse\0";
+            var error = GitExceptionClassifier.ClassifyCommand(1, output, key + "=" + value, args);
+            Assert.Equal($"user.name\nAlice\0{key}{newline}***\0core.bare\nfalse\0", error.StandardOutput);
+            Assert.Equal(key + "=***", error.StandardError);
+            Assert.DoesNotContain("secret", error.Message);
+        }
+
         [Fact]
         public void GitCommandSanitizer_MasksEmbeddedUrlCredentials()
         {

@@ -140,18 +140,20 @@ namespace Masmgr.GitCli.Operations
             IReadOnlyDictionary<string, string?>? environmentVariables = null,
             GitCredentials? credentials = null,
             bool throwOnNonZeroExitCode = true,
-            IProgress<GitProgress>? progress = null) =>
+            IProgress<GitProgress>? progress = null,
+            CredentialTarget? target = null) =>
             RepositoryCommand.Create(arguments, WorkingDirectory, standardInput, environmentVariables,
-                credentials, throwOnNonZeroExitCode, progress, location: _state.Location);
+                credentials, throwOnNonZeroExitCode, progress, location: _state.Location, target: target);
 
         internal Task<GitCommandResult> QueryAsync(
             IReadOnlyList<string> arguments,
             GitCredentials? credentials = null,
             bool throwOnNonZeroExitCode = true,
             IReadOnlyDictionary<string, string?>? environmentVariables = null,
+            CredentialTarget? target = null,
             CancellationToken cancellationToken = default) =>
             ExecuteAsync(CreateRequest(arguments, environmentVariables: environmentVariables, credentials: credentials,
-                throwOnNonZeroExitCode: throwOnNonZeroExitCode), RepositoryAccess.Read, cancellationToken);
+                throwOnNonZeroExitCode: throwOnNonZeroExitCode, target: target), RepositoryAccess.Read, cancellationToken);
 
         internal Task<GitCommandResult> RunExclusiveAsync(
             IReadOnlyList<string> arguments,
@@ -160,8 +162,9 @@ namespace Masmgr.GitCli.Operations
             GitCredentials? credentials = null,
             bool throwOnNonZeroExitCode = true,
             IProgress<GitProgress>? progress = null,
+            CredentialTarget? target = null,
             CancellationToken cancellationToken = default) =>
-            ExecuteAsync(CreateRequest(arguments, standardInput, environmentVariables, credentials, throwOnNonZeroExitCode, progress),
+            ExecuteAsync(CreateRequest(arguments, standardInput, environmentVariables, credentials, throwOnNonZeroExitCode, progress, target),
                 RepositoryAccess.Exclusive, cancellationToken);
 
         // Discovery runs in the starting directory. Init and clone run outside the new repository.
@@ -177,6 +180,18 @@ namespace Masmgr.GitCli.Operations
         {
             using var handle = await EnterAsync(access, cancellationToken).ConfigureAwait(false);
             return await Executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal async Task<string> DecodeOutputAsync(IReadOnlyList<string> arguments,
+            Func<byte[], string> decode, CancellationToken token)
+        {
+            using var lease = await AcquireReadAsync(token).ConfigureAwait(false);
+            var result = await lease.ReadBinaryAsync(arguments, token).ConfigureAwait(false);
+            if (!result.IsSuccess)
+            {
+                throw CreateClassifiedException(result, arguments);
+            }
+            return decode(result.StandardOutput);
         }
 
         internal async Task ReadOutputAsync(IReadOnlyList<string> arguments, string standardInput,

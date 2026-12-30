@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Masmgr.GitCli.Credentials;
+using Masmgr.GitCli.Execution;
 using Masmgr.GitCli.Models;
 using Masmgr.GitCli.Options;
 
@@ -45,7 +46,8 @@ namespace Masmgr.GitCli.Operations
             CancellationToken cancellationToken,
             Signature? author = null,
             Signature? committer = null,
-            GitCredentials? credentials = null)
+            GitCredentials? credentials = null,
+            CredentialTarget? credentialTarget = null)
         {
             // Keep both HEAD snapshots and conflict inspection under the same write lease.
             using var lease = await context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
@@ -55,6 +57,7 @@ namespace Masmgr.GitCli.Operations
                 arguments,
                 environmentVariables: SignatureEnvironment.Create(author, committer),
                 credentials: credentials,
+                target: credentialTarget,
                 throwOnNonZeroExitCode: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 

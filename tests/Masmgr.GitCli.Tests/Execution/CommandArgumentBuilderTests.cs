@@ -81,7 +81,12 @@ namespace Masmgr.GitCli.Tests.Execution
             await repo.Network.PushAsync("origin", "--force");
             await repo.Network.ListReferencesAsync("origin");
             await repo.Submodules.UpdateAsync();
-            Assert.All(recorder.Requests, request => Assert.Same(creds, request.Credentials));
+            Assert.All(recorder.Requests, request =>
+            {
+                Assert.Same(creds, request.Credentials);
+                Assert.True(request.Target.HasValue);
+                Assert.Equal(request.CommandName() == "submodule" ? null : "origin", request.Target.Value.Remote);
+            });
             Assert.Equal(new[] { "push", "--", "origin", "--force" }, recorder.SingleRequest("push").Arguments);
             await Assert.ThrowsAsync<ArgumentException>(() => repo.CheckoutAsync("--force"));
             await Assert.ThrowsAsync<ArgumentException>(() => repo.Commits.LookupAsync("--all"));

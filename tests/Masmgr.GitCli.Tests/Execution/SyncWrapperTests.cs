@@ -66,7 +66,7 @@ namespace Masmgr.GitCli.Tests.Execution
             AssertCommand(() => _repo.Reset(ResetMode.Hard, "HEAD~"), "reset", "--hard", "HEAD~", "--");
             AssertCommand(() => _repo.Reset(ResetMode.Mixed, null), "reset", "--mixed");
             AssertCommand(() => _repo.ExecuteRaw(new[] { "status" }), "status");
-            AssertCommand(() => _repo.Blame("a.txt"), "blame", "--line-porcelain", "--", "a.txt");
+            AssertCommand(() => _repo.Blame("a.txt"), "blame", "--line-porcelain", "--no-textconv", "--", "a.txt");
         }
 
         [Fact]
@@ -78,7 +78,7 @@ namespace Masmgr.GitCli.Tests.Execution
             AssertSequence(() => _repo.Merge("feature"), ResolveHead,
                 new[] { "rev-parse", "--verify", "--quiet", "feature^{commit}" },
                 checkIndex, new[] { "merge", "feature" }, checkConflicts, ResolveHead, ancestry);
-            AssertSequence(() => _repo.Network.Pull(), ResolveHead, checkIndex, new[] { "pull" }, checkConflicts, ResolveHead,
+            AssertSequence(() => _repo.Network.Pull(), ResolveHead, checkIndex, new[] { "pull", "--no-rebase" }, checkConflicts, ResolveHead,
                 new[] { "rev-parse", "--verify", "--quiet", "FETCH_HEAD^{commit}" }, ancestry);
         }
 
@@ -112,7 +112,7 @@ namespace Masmgr.GitCli.Tests.Execution
         public void Commits_UseTheWireFormatAndRejectInvalidIds()
         {
             AssertSequence(() => _repo.Commits.QueryBy(), ResolveHead,
-                new[] { "log", "--format=" + LogParser.WireFormat, "-z", Id + "^{commit}", "--" });
+                new[] { "log", "--no-show-signature", "--format=" + LogParser.WireFormat, "-z", Id + "^{commit}", "--" });
             _recorder.CommandResults["rev-parse"] = new GitCommandResult(0, "invalid", "", TimeSpan.Zero);
             var revision = new[] { "rev-parse", "--verify", "--quiet", "HEAD^{commit}" };
             AssertCommand(() => Assert.Throws<InvalidDataException>(() => _repo.Commits.Lookup("HEAD")), revision);
@@ -132,7 +132,7 @@ namespace Masmgr.GitCli.Tests.Execution
         {
             AssertSequence(() => _repo.Diff.Compare(),
                 new[] { "diff", "--name-status", "-z", "--" }, new[] { "diff", "--numstat", "-z", "--" });
-            AssertCommand(() => _repo.Diff.ComparePatch(), "diff", "--patch", "--");
+            AssertCommand(() => _repo.Diff.ComparePatch(), "diff", "--patch", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--");
             AssertCommand(() => _repo.Diff.CompareFileChanges("v1", "v2"), "diff", "--name-status", "-z", "v1", "v2", "--");
             AssertCommand(() => _repo.Diff.CompareFileNames("v1", "v2"), "diff", "--name-only", "-z", "v1", "v2", "--");
         }

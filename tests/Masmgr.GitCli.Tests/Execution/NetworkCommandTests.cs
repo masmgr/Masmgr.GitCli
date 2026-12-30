@@ -53,8 +53,9 @@ namespace Masmgr.GitCli.Tests.Execution
             await recorder.CreateRepository(temp.Path).Network.PullCurrentBranchAsync(options: options);
 
             var pull = recorder.SingleRequest("pull");
-            Assert.Equal(new[] { "pull", "--prune", "--ff-only", "--", "team", "refs/heads/shared" }, pull.Arguments);
+            Assert.Equal(new[] { "pull", "--no-rebase", "--prune", "--ff-only", "--", "team", "refs/heads/shared" }, pull.Arguments);
             Assert.Same(credentials, pull.Credentials);
+            Assert.Equal("team", pull.Target?.Remote);
             Assert.Single(recorder.Requests, request => request.Credentials != null);
         }
 
@@ -113,7 +114,7 @@ namespace Masmgr.GitCli.Tests.Execution
 
             var result = await recorder.CreateRepository(temp.Path).Network.PullAsync("--rebase", "main");
             Assert.Equal(MergeStatus.NonFastForward, result.Status);
-            Assert.Equal(new[] { "pull", "--", "--rebase", "main" }, recorder.SingleRequest("pull").Arguments);
+            Assert.Equal(new[] { "pull", "--no-rebase", "--", "--rebase", "main" }, recorder.SingleRequest("pull").Arguments);
             var ancestry = recorder.SingleRequest("merge-base");
             Assert.Equal(new[] { "merge-base", "--is-ancestor", previous, merged }, ancestry.Arguments);
         }
@@ -166,7 +167,7 @@ namespace Masmgr.GitCli.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Network.PullAsync(options: new PullOptions { FastForwardStrategy = FastForwardStrategy.FastForwardOnly });
-            Assert.Equal(new[] { "pull", "--ff-only" }, recorder.SingleRequest("pull").Arguments);
+            Assert.Equal(new[] { "pull", "--no-rebase", "--ff-only" }, recorder.SingleRequest("pull").Arguments);
         }
 
         [Fact]

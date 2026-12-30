@@ -19,6 +19,21 @@ namespace Masmgr.GitCli.Tests.Execution
             return recorder;
         }
 
+        [Fact]
+        public async Task InvalidCommitId_FailsEveryHistoryReader()
+        {
+            using var temp = new Integration.TempDirectory();
+            var recorder = WithHead(stdout: "invalid" + new string('\0', 10));
+            var repo = recorder.CreateRepository(temp.Path);
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Commits.QueryByAsync());
+            await Assert.ThrowsAsync<InvalidDataException>(async () =>
+            {
+                await foreach (var _ in repo.Commits.StreamAsync()) { }
+            });
+            recorder.CommandResults["log"] = new GitCommandResult(0, "bad\0\0\0\0", "", TimeSpan.Zero);
+            await Assert.ThrowsAsync<InvalidDataException>(() => repo.Commits.QuerySummariesAsync());
+        }
+
         private static GitCommandRequest TakeImplicitLog(RecordingGitCommandExecutor recorder)
         {
             var requests = recorder.TakeRequests();
@@ -132,7 +147,7 @@ namespace Masmgr.GitCli.Tests.Execution
             var repo = recorder.CreateRepository(temp.Path);
 
             await repo.Commits.QuerySummariesAsync(new LogOptions { MaxCount = 2 });
-            Assert.Equal(new[] { "log", "--format=%H%x00%s%x00%an%x00%aI", "-z", "--max-count=2", Tip + "^{commit}", "--" }, TakeImplicitLog(recorder).Arguments);
+            Assert.Equal(new[] { "log", "--no-show-signature", "--format=%H%x00%s%x00%an%x00%aI", "-z", "--max-count=2", Tip + "^{commit}", "--" }, TakeImplicitLog(recorder).Arguments);
         }
 
         [Fact]
@@ -147,7 +162,7 @@ namespace Masmgr.GitCli.Tests.Execution
 
             await repo.Commits.GetFileHistoryAsync("a[1]");
             var history = TakeImplicitLog(recorder);
-            Assert.Equal(new[] { "--literal-pathspecs", "log", "--format=" + Masmgr.GitCli.Parsers.LogParser.WireFormat, "-z", Tip + "^{commit}", "--", "a[1]" },
+            Assert.Equal(new[] { "--literal-pathspecs", "log", "--no-show-signature", "--format=" + Masmgr.GitCli.Parsers.LogParser.WireFormat, "-z", Tip + "^{commit}", "--", "a[1]" },
                 history.Arguments);
 
             repo.Commits.GetRange("v1", "v2");

@@ -63,10 +63,11 @@ namespace Masmgr.GitCli.Tests.Integration
         }
 
         [Theory]
-        [InlineData("pull.rebase", "true", MergeStatus.Rebased)]
-        [InlineData("branch.main.rebase", "true", MergeStatus.Rebased)]
-        [InlineData("pull.rebase", "false", MergeStatus.NonFastForward)]
-        public async Task Pull_ReportsConfiguredIntegration(string key, string value, MergeStatus expected)
+        [InlineData(null, false, MergeStatus.NonFastForward)]
+        [InlineData("pull.rebase", false, MergeStatus.NonFastForward)]
+        [InlineData("branch.main.rebase", false, MergeStatus.NonFastForward)]
+        [InlineData("pull.rebase", true, MergeStatus.Rebased)]
+        public async Task Pull_UsesExplicitStrategyOnDivergence(string? key, bool rebase, MergeStatus expected)
         {
             using var source = new TempDirectory();
             using var target = new TempDirectory();
@@ -76,14 +77,17 @@ namespace Masmgr.GitCli.Tests.Integration
             await repo.Config.SetAsync("user.name", "Test User");
             await repo.Config.SetAsync("user.email", "test@example.com");
             await repo.Config.SetAsync("commit.gpgsign", "false");
-            await repo.Config.SetAsync(key, value);
+            if (key != null)
+            {
+                await repo.Config.SetAsync(key, rebase ? "false" : "true");
+            }
             File.WriteAllText(Path.Combine(source.Path, "upstream"), "one");
             await origin.StageAllAsync();
             await origin.CommitAsync("upstream");
             File.WriteAllText(Path.Combine(target.Path, "local"), "two");
             await repo.StageAllAsync();
             await repo.CommitAsync("local");
-            Assert.Equal(expected, (await repo.Network.PullAsync()).Status);
+            Assert.Equal(expected, (await repo.Network.PullAsync(options: new PullOptions { Rebase = rebase })).Status);
         }
 
         [Fact]

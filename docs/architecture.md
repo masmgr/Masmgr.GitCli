@@ -154,9 +154,13 @@ for commands are tracked separately.
 Discovery and `GetInfo` share the parser for the Git directory and bare flag.
 Single-path queries accept exactly one nonblank line without NUL and preserve
 whitespace in the path. The worktree root from `--show-toplevel` must be fully
-qualified. On Windows, repository directory comparison and recognition of
-the `.git` marker ignore case. The lock key uses the uppercased common
-directory identity. These rules apply only to repository locations.
+qualified. Repository directory comparisons and recognition of the `.git`
+marker ignore case on Windows and on case-insensitive macOS volumes. On
+macOS, the wrapper queries the volume with `pathconf(_PC_CASE_SENSITIVE)`
+using the nearest existing directory for a new destination. If the query
+fails, comparisons remain case-sensitive. Where comparisons ignore case,
+the lock key uses the uppercased common directory identity. These rules
+apply only to repository locations.
 
 For a worktree, the metadata query requests `--show-toplevel` with the Git
 directory, bare flag and HEAD reference. A bare repository omits the worktree

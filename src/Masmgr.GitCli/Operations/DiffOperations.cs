@@ -121,6 +121,10 @@ namespace Masmgr.GitCli.Operations
             CancellationToken cancellationToken = default)
         {
             var args = new DiffArguments(fromCommittish, toCommittish, options).Patch();
+            if (options?.PatchEncoding is { } encoding)
+            {
+                return await _context.DecodeOutputAsync(args, encoding.GetString, cancellationToken).ConfigureAwait(false);
+            }
             var result = await _context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return result.StandardOutput;
         }

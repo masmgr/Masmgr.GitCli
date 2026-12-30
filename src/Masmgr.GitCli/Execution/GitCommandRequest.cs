@@ -6,6 +6,12 @@ using Masmgr.GitCli.Internal;
 
 namespace Masmgr.GitCli.Execution
 {
+    // A present target with no name explicitly selects the default fetch remote.
+    internal readonly struct CredentialTarget(string? remote)
+    {
+        internal string? Remote { get; } = remote;
+    }
+
     /// <summary>
     /// Describes a single Git CLI command invocation.
     /// </summary>
@@ -31,7 +37,7 @@ namespace Masmgr.GitCli.Execution
         /// </summary>
         public bool ThrowOnNonZeroExitCode { get; }
 
-        /// <summary>Gets the optional per-command timeout overriding the executor default.</summary>
+        /// <summary>Gets the optional timeout for the entire request, including remote URL resolution.</summary>
         public TimeSpan? Timeout { get; }
 
         /// <summary>Gets an optional progress sink receiving parsed Git <c>--progress</c> stderr updates.</summary>
@@ -72,6 +78,29 @@ namespace Masmgr.GitCli.Execution
             ThrowOnNonZeroExitCode = throwOnNonZeroExitCode;
             Timeout = timeout;
             Progress = progress;
+        }
+
+        /// <summary>Gets the explicit credential target, or null when no remote name or URL was supplied.</summary>
+        public string? CredentialTarget => Target?.Remote;
+
+        /// <summary>Returns a copy that restricts HTTP credentials to the specified remote or URL without changing the Git arguments.</summary>
+        /// <param name="remoteOrUrl">The trusted remote name or HTTP(S) URL to use for credential resolution.</param>
+        /// <exception cref="ArgumentException">The target is blank or contains NUL.</exception>
+        public GitCommandRequest WithCredentialTarget(string remoteOrUrl)
+        {
+            Guard.NotNullOrWhiteSpace(remoteOrUrl, nameof(remoteOrUrl));
+            return new GitCommandRequest(new CredentialTarget(remoteOrUrl), Arguments, WorkingDirectory, StandardInput,
+                EnvironmentVariables, Credentials, ThrowOnNonZeroExitCode, Progress, Timeout);
+        }
+
+        internal CredentialTarget? Target { get; }
+
+        internal GitCommandRequest(CredentialTarget? target, IReadOnlyList<string> arguments, string? workingDirectory,
+            string? standardInput, IReadOnlyDictionary<string, string?>? environmentVariables, GitCredentials? credentials,
+            bool throwOnNonZeroExitCode, IProgress<GitProgress>? progress, TimeSpan? timeout = null)
+            : this(arguments, workingDirectory, standardInput, environmentVariables, credentials, throwOnNonZeroExitCode, timeout, progress)
+        {
+            Target = target;
         }
 
         private static ReadOnlyDictionary<string, string?> CopyEnvironment(IReadOnlyDictionary<string, string?> variables)

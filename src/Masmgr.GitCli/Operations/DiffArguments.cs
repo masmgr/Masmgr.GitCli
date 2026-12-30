@@ -43,7 +43,7 @@ namespace Masmgr.GitCli.Operations
         internal IReadOnlyList<string> NumStat() => Build(new List<string> { "diff", "--numstat", "-z" });
         internal IReadOnlyList<string> Raw() => Build(new List<string> { "diff", "--raw", "--no-abbrev", "-z" });
         internal IReadOnlyList<string> NameOnly() => Build(new List<string> { "diff", "--name-only", "-z" });
-        internal IReadOnlyList<string> Patch() => Build(new List<string> { "diff", "--patch" }, _contextLines);
+        internal IReadOnlyList<string> Patch() => Build(new List<string> { "diff", "--patch", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/" }, _contextLines);
 
         private List<string> Build(List<string> args, int? contextLines = null)
         {

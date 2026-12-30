@@ -48,7 +48,7 @@ namespace Masmgr.GitCli.Execution
         {
             Guard.NotNull(request, nameof(request));
 
-            return await ExecutePipeAsync(request, null, cancellationToken).ConfigureAwait(false);
+            return await ExecutePipeAsync(request, null, null, cancellationToken).ConfigureAwait(false);
         }
 
         /// <inheritdoc />
@@ -59,7 +59,7 @@ namespace Masmgr.GitCli.Execution
             Guard.NotNull(request, nameof(request));
 
             using var stdout = new MemoryStream();
-            var result = await ExecutePipeAsync(request, PipeTarget.ToStream(stdout), cancellationToken).ConfigureAwait(false);
+            var result = await ExecutePipeAsync(request, PipeTarget.ToStream(stdout), null, cancellationToken).ConfigureAwait(false);
             return new GitBinaryCommandResult(result.ExitCode, stdout.ToArray(), result.StandardError, result.Duration);
         }
 
@@ -71,26 +71,37 @@ namespace Masmgr.GitCli.Execution
         {
             Guard.NotNull(request, nameof(request));
             Guard.NotNull(standardOutputDestination, nameof(standardOutputDestination));
-            return ExecutePipeAsync(request, PipeTarget.ToStream(standardOutputDestination), cancellationToken);
+            return ExecutePipeAsync(request, PipeTarget.ToStream(standardOutputDestination), null, cancellationToken);
         }
 
         Task IGitOutputReader.ReadOutputAsync(GitCommandRequest request, Func<Stream, CancellationToken, Task> read,
             CancellationToken cancellationToken) =>
-            ExecutePipeAsync(request, PipeTarget.Create(read), cancellationToken);
+            ExecutePipeAsync(request, null, read, cancellationToken);
 
         private async Task<GitCommandResult> ExecutePipeAsync(
-            GitCommandRequest request, PipeTarget? target, CancellationToken cancellationToken)
+            GitCommandRequest request, PipeTarget? target, Func<Stream, CancellationToken, Task>? read,
+            CancellationToken cancellationToken)
         {
-            using var invocation = new GitCommandInvocation(this, request, cancellationToken);
+            using var invocation = await GitCommandInvocation.CreateAsync(this, request, cancellationToken).ConfigureAwait(false);
             try
             {
-                var result = await CliWrapOutput.CaptureAsync(invocation.Command, target, request.Progress, invocation.Token).ConfigureAwait(false);
+                // CliWrap's pipe token follows forceful termination. Notify readers immediately
+                // so a graceful stop cannot look like a truncated binary response.
+                if (read != null)
+                {
+                    target = PipeTarget.Create(async (stream, pipeToken) =>
+                    {
+                        using var linked = CancellationTokenSource.CreateLinkedTokenSource(invocation.Token, pipeToken);
+                        await read(stream, linked.Token).ConfigureAwait(false);
+                    });
+                }
+                var result = await CliWrapOutput.CaptureAsync(invocation.Command, target, request.Progress, invocation.ForceToken, invocation.Token).ConfigureAwait(false);
                 Complete(request, result);
                 return result;
             }
             catch (Win32Exception ex)
             {
-                throw new GitNotFoundException($"Failed to start git executable '{GitExecutablePath}'.", ex);
+                throw StartFailure(ex);
             }
             catch (OperationCanceledException) when (invocation.TimedOut)
             {
@@ -103,6 +114,9 @@ namespace Masmgr.GitCli.Execution
             GitCommandRequest request,
             CancellationToken cancellationToken = default) =>
             CliWrapOutput.StreamLinesAsync(this, Guard.NotNull(request, nameof(request)), cancellationToken);
+
+        internal GitNotFoundException StartFailure(Win32Exception error) =>
+            new GitNotFoundException($"Failed to start git executable '{GitExecutablePath}'.", error);
 
         private void EmitTrace(GitCommandRequest request, int exitCode, TimeSpan duration)
         {

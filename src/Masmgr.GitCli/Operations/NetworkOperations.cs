@@ -42,6 +42,7 @@ namespace Masmgr.GitCli.Operations
             return _context.RunExclusiveAsync(
                 args,
                 credentials: options.Credentials ?? _context.DefaultCredentials,
+                target: new CredentialTarget(remoteName),
                 progress: options.Progress,
                 cancellationToken: cancellationToken);
         }
@@ -61,7 +62,8 @@ namespace Masmgr.GitCli.Operations
             options ??= new PullOptions();
             var command = NetworkArguments.Pull(remoteName, branchName, options);
             return await command.RunAsync(_context, cancellationToken, author: merger, committer: merger,
-                credentials: options.Credentials ?? _context.DefaultCredentials).ConfigureAwait(false);
+                credentials: options.Credentials ?? _context.DefaultCredentials,
+                credentialTarget: new CredentialTarget(remoteName)).ConfigureAwait(false);
         }
 
         /// <summary>Synchronous wrapper for <see cref="PullAsync"/>.</summary>
@@ -84,6 +86,7 @@ namespace Masmgr.GitCli.Operations
             return _context.RunExclusiveAsync(
                 args,
                 credentials: options.Credentials ?? _context.DefaultCredentials,
+                target: new CredentialTarget(remoteName),
                 progress: options.Progress,
                 cancellationToken: cancellationToken);
         }
@@ -137,6 +140,7 @@ namespace Masmgr.GitCli.Operations
             using var lease = await _context.AcquireExclusiveAsync(cancellationToken).ConfigureAwait(false);
             var target = await TrackingTargetResolver.ResolveAsync(lease, local, remoteName, cancellationToken).ConfigureAwait(false);
             await lease.Context.RunExclusiveAsync(buildPush(target), credentials: credentials, progress: progress,
+                target: new CredentialTarget(target.Remote),
                 cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
@@ -151,7 +155,7 @@ namespace Masmgr.GitCli.Operations
             var target = await TrackingTargetResolver.ResolveAsync(lease, null, null, cancellationToken).ConfigureAwait(false);
             var command = buildPull(target);
             return await command.RunAsync(lease.Context, cancellationToken, author: merger, committer: merger,
-                credentials: credentials).ConfigureAwait(false);
+                credentials: credentials, credentialTarget: new CredentialTarget(target.Remote)).ConfigureAwait(false);
         }
 
         /// <summary>Pulls the configured upstream of the current local branch.</summary>
@@ -169,6 +173,7 @@ namespace Masmgr.GitCli.Operations
             var result = await _context.QueryAsync(
                 new[] { "ls-remote", "--", remoteOrUrl },
                 credentials: credentials ?? _context.DefaultCredentials,
+                target: new CredentialTarget(remoteOrUrl),
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return RemoteParser.ParseReferences(result.StandardOutput);

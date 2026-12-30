@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -18,12 +19,12 @@ namespace Masmgr.GitCli.Execution
             Command command,
             PipeTarget? target,
             IProgress<GitProgress>? progress,
-            CancellationToken cancellationToken)
+            CancellationToken forceToken, CancellationToken cancellationToken)
         {
             if (target == null && progress == null)
             {
                 var encoding = GitCommandInvocation.Utf8NoBom;
-                var buffered = await command.ExecuteBufferedAsync(encoding, encoding, cancellationToken).ConfigureAwait(false);
+                var buffered = await command.ExecuteBufferedAsync(encoding, encoding, forceToken, cancellationToken).ConfigureAwait(false);
                 return new GitCommandResult(buffered.ExitCode, buffered.StandardOutput, buffered.StandardError, buffered.RunTime);
             }
 
@@ -35,7 +36,7 @@ namespace Masmgr.GitCli.Execution
                 .WithStandardOutputPipe(target ?? PipeTarget.ToStringBuilder(stdoutBuilder!, GitCommandInvocation.Utf8NoBom))
                 .WithStandardErrorPipe(BuildStderrPipe(stderrBuilder, progress));
 
-            var execResult = await configured.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            var execResult = await configured.ExecuteAsync(forceToken, cancellationToken).ConfigureAwait(false);
             return new GitCommandResult(
                 execResult.ExitCode,
                 stdoutBuilder?.ToString() ?? string.Empty,
@@ -48,12 +49,12 @@ namespace Masmgr.GitCli.Execution
             GitCommandRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            using var invocation = new GitCommandInvocation(executor, request, cancellationToken);
+            using var invocation = await GitCommandInvocation.CreateAsync(executor, request, cancellationToken).ConfigureAwait(false);
             var stderr = request.ThrowOnNonZeroExitCode ? new StringBuilder() : null;
             var sw = Stopwatch.StartNew();
             var exitCode = 0;
             var encoding = GitCommandInvocation.Utf8NoBom;
-            var events = invocation.Command.ListenAsync(encoding, encoding, invocation.Token).GetAsyncEnumerator(invocation.Token);
+            var events = invocation.Command.ListenAsync(encoding, encoding, invocation.ForceToken, invocation.Token).GetAsyncEnumerator(CancellationToken.None);
             await using var scope = events.ConfigureAwait(false);
             while (true)
             {
@@ -63,6 +64,10 @@ namespace Masmgr.GitCli.Execution
                     {
                         break;
                     }
+                }
+                catch (Win32Exception ex)
+                {
+                    throw executor.StartFailure(ex);
                 }
                 catch (OperationCanceledException) when (invocation.TimedOut)
                 {

@@ -28,19 +28,24 @@ namespace Masmgr.GitCli.Execution
                 return explicitPath!;
             }
 
+            return ResolveFromPath(Environment.GetEnvironmentVariable("PATH"));
+        }
+
+        internal static string ResolveFromPath(string? pathEnv)
+        {
             var isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
             var candidateNames = isWindows
                 ? new[] { "git.exe", "git.cmd", "git" }
                 : new[] { "git" };
 
-            var pathEnv = Environment.GetEnvironmentVariable("PATH");
-            if (!string.IsNullOrEmpty(pathEnv))
+            var invalidChars = Path.GetInvalidPathChars();
+            if (pathEnv != null && pathEnv.Length > 0)
             {
                 var dirs = pathEnv.Split(new[] { Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries);
                 foreach (var dir in dirs)
                 {
                     var trimmed = dir.Trim().Trim('"');
-                    if (string.IsNullOrEmpty(trimmed))
+                    if (string.IsNullOrEmpty(trimmed) || trimmed.IndexOfAny(invalidChars) >= 0)
                     {
                         continue;
                     }

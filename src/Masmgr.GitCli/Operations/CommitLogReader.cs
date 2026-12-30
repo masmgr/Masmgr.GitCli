@@ -70,7 +70,7 @@ namespace Masmgr.GitCli.Operations
         {
             Guard.NonNegative(options.MaxCount, nameof(options.MaxCount));
             Guard.NonNegative(options.Skip, nameof(options.Skip));
-            var args = new List<string> { "log", "--format=" + formatString, "-z" };
+            var args = new List<string> { "log", "--no-show-signature", "--format=" + formatString, "-z" };
 
             if (options.MaxCount.HasValue)
             {

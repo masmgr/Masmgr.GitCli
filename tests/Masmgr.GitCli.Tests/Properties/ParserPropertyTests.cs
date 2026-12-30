@@ -22,7 +22,7 @@ namespace Masmgr.GitCli.Tests.Properties
                 return;
             }
 
-            Assert.NotNull(parse(input));
+            AssertValidOrMalformed(() => parse(input));
         }
 
         private static void AssertValidOrMalformed(Action parse)

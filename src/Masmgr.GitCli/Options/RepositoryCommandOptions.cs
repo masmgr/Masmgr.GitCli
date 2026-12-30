@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using Masmgr.GitCli.Credentials;
 using Masmgr.GitCli.Execution;
 
@@ -207,6 +208,9 @@ namespace Masmgr.GitCli.Options
     /// <summary>Options for <c>git diff</c>.</summary>
     public sealed class DiffOptions
     {
+        /// <summary>Gets or sets the ASCII-compatible encoding for the entire patch, including path headers. Defaults to UTF-8.</summary>
+        public Encoding? PatchEncoding { get; set; }
+
         /// <summary>Gets or sets a value indicating whether to diff staged changes against <c>HEAD</c> (<c>--cached</c>).</summary>
         public bool Staged { get; set; }
 

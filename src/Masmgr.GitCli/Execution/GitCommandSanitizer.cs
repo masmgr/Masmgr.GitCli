@@ -11,8 +11,14 @@ namespace Masmgr.GitCli.Execution
     internal static class GitCommandSanitizer
     {
         private static readonly Regex EmbeddedCredentialsRegex = new Regex(
-            @"(?<scheme>[a-zA-Z][a-zA-Z0-9+\-.]*://)(?<creds>[^/\s@]+)@",
+            @"(?<scheme>[a-zA-Z][a-zA-Z0-9+\-.]*://)(?<creds>[^/\s]+)@",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        // An argument can contain multiple header lines. In "config --null" output
+        // LF separates the key from its value and only NUL ends the record.
+        private static readonly Regex ExtraHeader = new Regex(
+            @"(http\.(?:extraheader|[^\s\0]+?\.extraheader)(?:[ \t]*=|[ \t]+|\r?\n))[^\0]*",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         public static string FormatCommandForDisplay(IReadOnlyList<string> arguments)
         {
@@ -24,7 +30,9 @@ namespace Masmgr.GitCli.Execution
             var sanitized = new string[arguments.Count];
             for (var i = 0; i < arguments.Count; i++)
             {
-                sanitized[i] = SanitizeText(arguments[i]);
+                sanitized[i] = i > 0 && arguments[i - 1].StartsWith("http.", StringComparison.OrdinalIgnoreCase)
+                    && arguments[i - 1].EndsWith(".extraheader", StringComparison.OrdinalIgnoreCase)
+                    ? "***" : SanitizeText(arguments[i]);
             }
 
             return "git " + string.Join(" ", sanitized);
@@ -37,7 +45,7 @@ namespace Masmgr.GitCli.Execution
                 return string.Empty;
             }
 
-            return EmbeddedCredentialsRegex.Replace(text, "${scheme}***@");
+            return EmbeddedCredentialsRegex.Replace(ExtraHeader.Replace(text, "$1***"), "${scheme}***@");
         }
     }
 }

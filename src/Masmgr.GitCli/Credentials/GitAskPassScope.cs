@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
-using System.IO;
+#if !NET10_0_OR_GREATER
+using System.ComponentModel;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+#endif
+using System.IO;
 using System.Text;
 
 namespace Masmgr.GitCli.Credentials
@@ -14,13 +16,10 @@ namespace Masmgr.GitCli.Credentials
     /// </summary>
     public sealed class GitAskPassScope : IDisposable
     {
-        private const int ChmodTimeoutMilliseconds = 5000;
-        private const string OwnerOnlyPermissions = "700";
-
         private const string UsernameEnvVar = "MASMGR_GITCLI_ASKPASS_USERNAME";
         private const string PasswordEnvVar = "MASMGR_GITCLI_ASKPASS_PASSWORD";
 
-        /// <summary>Gets the file path of the temporary askpass helper script.</summary>
+        /// <summary>Gets the shell script path for Git to invoke, including on Git for Windows.</summary>
         public string ScriptPath { get; }
 
         private bool _disposed;
@@ -47,68 +46,65 @@ namespace Masmgr.GitCli.Credentials
                 throw new ArgumentNullException(nameof(environment));
             }
 
-            var isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
-            var fileName = $"masmgr-gitcli-askpass-{Guid.NewGuid():N}" + (isWindows ? ".cmd" : ".sh");
-            var scriptPath = Path.Combine(Path.GetTempPath(), fileName);
-
-            if (isWindows)
-            {
-                // Git invokes GIT_ASKPASS with a prompt argument like "Username for 'https://...':" or "Password for 'https://...':"
-                // Using `echo(!VAR!` under delayed expansion safely prints values containing &, |, <, >, !, %, quotes, or empty strings.
-                var content =
-                    "@echo off\r\n" +
-                    "setlocal enabledelayedexpansion\r\n" +
-                    "set \"PROMPT_ARG=%~1\"\r\n" +
-                    "echo(\"!PROMPT_ARG!\" | findstr /I \"username\" >nul\r\n" +
-                    "if %ERRORLEVEL%==0 (\r\n" +
-                    $"  echo(!{UsernameEnvVar}!\r\n" +
-                    ") else (\r\n" +
-                    $"  echo(!{PasswordEnvVar}!\r\n" +
-                    ")\r\n";
-
-                File.WriteAllText(scriptPath, content, new UTF8Encoding(false));
-            }
-            else
-            {
-                var content =
-                    "#!/bin/sh\n" +
-                    "case \"$1\" in\n" +
-                    $"  *[Uu]sername*) printf '%s\\n' \"${UsernameEnvVar}\" ;;\n" +
-                    $"  *) printf '%s\\n' \"${PasswordEnvVar}\" ;;\n" +
-                    "esac\n";
-
-                File.WriteAllText(scriptPath, content, new UTF8Encoding(false));
-                TrySetUnixExecutablePermission(scriptPath);
-            }
-
-            environment["GIT_ASKPASS"] = scriptPath;
-            environment["SSH_ASKPASS"] = scriptPath;
-            environment["GIT_TERMINAL_PROMPT"] = "0";
-            environment[UsernameEnvVar] = username;
-            environment[PasswordEnvVar] = password;
-
-            return new GitAskPassScope(scriptPath);
-        }
-
-        [ExcludeFromCodeCoverage]
-        private static void TrySetUnixExecutablePermission(string scriptPath)
-        {
+            var scriptPath = Path.Combine(Path.GetTempPath(), $"masmgr-gitcli-askpass-{Guid.NewGuid():N}.sh");
+            var scope = new GitAskPassScope(scriptPath);
+            var file = CreateScript(scriptPath);
             try
             {
-                using var process = Process.Start(new ProcessStartInfo
+                using (file)
                 {
-                    FileName = "chmod",
-                    Arguments = $"{OwnerOnlyPermissions} \"{scriptPath}\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                });
-                process?.WaitForExit(ChmodTimeoutMilliseconds);
+#if !NET10_0_OR_GREATER
+                    if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && SetOwnerPermissions(file.SafeFileHandle, 0x1C0) != 0)
+                    {
+                        throw new IOException("Could not set askpass permissions to 0700.", new Win32Exception(Marshal.GetLastWin32Error()));
+                    }
+#endif
+                    // Git for Windows honors the shebang. The prompt is data, never cmd.exe source.
+                    using var writer = new StreamWriter(file, new UTF8Encoding(false));
+                    writer.Write(
+                        "#!/bin/sh\n" +
+                        "case \"$1\" in\n" +
+                        $"  [Uu]sername\\ for\\ *) printf '%s\\n' \"${UsernameEnvVar}\" ;;\n" +
+                        $"  [Pp]assword\\ for\\ *) printf '%s\\n' \"${PasswordEnvVar}\" ;;\n" +
+                        "  *) exit 1 ;;\nesac\n");
+                }
+
+                environment["GIT_ASKPASS"] = scriptPath;
+                environment["SSH_ASKPASS"] = scriptPath;
+                environment["GIT_TERMINAL_PROMPT"] = "0";
+                environment[UsernameEnvVar] = username;
+                environment[PasswordEnvVar] = password;
+                return scope;
             }
             catch
             {
-                // Best-effort permission setting on Unix platforms.
+                scope.Dispose();
+                throw;
             }
         }
+
+        private static FileStream CreateScript(string path)
+        {
+#if NET10_0_OR_GREATER
+            if (!OperatingSystem.IsWindows())
+            {
+                return new FileStream(path, new FileStreamOptions
+                {
+                    Mode = FileMode.CreateNew,
+                    Access = FileAccess.Write,
+                    Share = FileShare.None,
+                    UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                });
+            }
+#endif
+            return new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        }
+
+#if !NET10_0_OR_GREATER
+        // Set the mode on the open file before writing, without a second path lookup.
+        [DllImport("libc", EntryPoint = "fchmod", SetLastError = true)]
+        private static extern int SetOwnerPermissions(SafeFileHandle handle, uint mode);
+#endif
 
         /// <summary>Deletes the temporary askpass script from disk.</summary>
         public void Dispose()

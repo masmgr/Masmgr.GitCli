@@ -51,9 +51,11 @@ var changes = await repo.Diff.CompareRawAsync(oldSha, newSha, cancellationToken:
 
 - Use the same positive read limit, canonical path and local temporary directory across
   workers. Instances and processes coordinate through file handles in
-  `Path.GetTempPath()/Masmgr.GitCliLocks`. Empty lock files can persist after release.
+  `Path.GetTempPath()/Masmgr.GitCliLocks-<user>`. Empty lock files can persist after release.
   Leave them in place while workers run. Main and linked worktrees share a lock.
-- Separate machines, different temporary directories, path aliases such as symlinks,
+  For short-lived CI repositories, use a job-specific temporary directory shared
+  by all workers in that job. Clean it up only after every worker has exited.
+- Separate OS users, machines, different temporary directories, path aliases such as symlinks,
   other Git clients and direct executor calls do not share these guarantees.
   Git's own lock errors can still occur. Never remove Git lock files automatically.
 - Compound reads such as `GetSnapshotAsync`, `GetHeadAsync`, `GetHeadCommitAsync`,
@@ -72,7 +74,19 @@ var changes = await repo.Diff.CompareRawAsync(oldSha, newSha, cancellationToken:
   back into the same repository from a blob callback, progress sink or tracer.
   Waiting for another operation while holding a slot can deadlock.
 - Pass a cancellation token with a deadline to bound both queueing and execution.
-  The executor's command timeout starts after admission.
+  The executor's command timeout starts after admission. A named remote's
+  URL lookup and the transfer share one deadline. On cancellation or timeout,
+  CliWrap requests graceful termination first and forces termination after one second.
+  Cleanup depends on platform support and Git's signal handling.
+
+## Non-UTF-8 files
+
+Set `BlameOptions.ContentEncoding` for source lines or `DiffOptions.PatchEncoding`
+for a complete patch. Both default to UTF-8. Use ASCII-compatible encodings such
+as Shift_JIS. Blame metadata stays UTF-8. Patch headers and content share a
+single decoder, so mixed encodings may still lose characters. Blame and patch
+queries disable Git text conversion drivers (`--no-textconv`) to preserve
+the original lines.
 
 ## Fast Tag/Commit Diff & Batch File Content Retrieval
 

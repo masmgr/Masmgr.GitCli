@@ -37,7 +37,8 @@ namespace Masmgr.GitCli.Operations
             GitCredentials? credentials = null,
             bool throwOnNonZeroExitCode = true,
             IProgress<GitProgress>? progress = null,
-            RepositoryLocation? location = null)
+            RepositoryLocation? location = null,
+            CredentialTarget? target = null)
         {
             var environment = EnvironmentDefaults;
             if (location != null || environmentVariables != null)
@@ -57,7 +58,7 @@ namespace Masmgr.GitCli.Operations
                 }
             }
 
-            return new GitCommandRequest(arguments, workingDirectory, standardInput, environment,
+            return new GitCommandRequest(target, arguments, workingDirectory, standardInput, environment,
                 credentials, throwOnNonZeroExitCode, progress: progress);
         }
     }

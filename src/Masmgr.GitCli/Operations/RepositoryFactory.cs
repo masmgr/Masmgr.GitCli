@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Masmgr.GitCli.Execution;
 using Masmgr.GitCli.Internal;
 using Masmgr.GitCli.Options;
 
@@ -111,7 +112,8 @@ namespace Masmgr.GitCli.Operations
             var credentials = cloneOptions.Credentials ?? context.DefaultCredentials;
 
             await context.ExecuteSetupAsync(
-                RepositoryCommand.Create(args, credentials: credentials, progress: cloneOptions.Progress),
+                RepositoryCommand.Create(args, credentials: credentials, progress: cloneOptions.Progress,
+                    target: new CredentialTarget(sourceUrl)),
                 RepositoryAccess.Exclusive,
                 cancellationToken).ConfigureAwait(false);
 

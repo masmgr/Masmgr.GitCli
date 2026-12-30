@@ -138,6 +138,7 @@ namespace Masmgr.GitCli.Tests.Execution
                 },
                 req.Arguments);
             Assert.Same(creds, req.Credentials);
+            Assert.Equal(req.Arguments[req.Arguments.Count - 2], req.Target?.Remote);
         }
     }
 }

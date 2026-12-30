@@ -101,10 +101,7 @@ namespace Masmgr.GitCli.Operations
             var args = new List<string> { "pull" };
 
             var operation = options.Rebase ? MergeOperation.PullWithRebase : MergeOperation.Pull;
-            if (operation == MergeOperation.PullWithRebase)
-            {
-                args.Add("--rebase");
-            }
+            args.Add(options.Rebase ? "--rebase" : "--no-rebase");
 
             if (options.Prune)
             {

@@ -21,7 +21,7 @@ namespace Masmgr.GitCli.Operations
             Guard.FilePath(filePath, nameof(filePath));
 
             options ??= new BlameOptions();
-            var args = new List<string> { "blame", "--line-porcelain" };
+            var args = new List<string> { "blame", "--line-porcelain", "--no-textconv" };
 
             if (options.IgnoreWhitespace)
             {
@@ -51,6 +51,13 @@ namespace Masmgr.GitCli.Operations
 
             args.Add("--");
             args.Add(filePath.Replace('\\', '/'));
+
+            if (options.ContentEncoding is { } encoding)
+            {
+                var output = await context.DecodeOutputAsync(args, bytes => BlameParser.Decode(bytes, encoding),
+                    cancellationToken).ConfigureAwait(false);
+                return BlameParser.Parse(output);
+            }
 
             var result = await context.QueryAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
             return BlameParser.Parse(result.StandardOutput);

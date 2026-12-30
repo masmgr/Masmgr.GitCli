@@ -27,10 +27,12 @@ namespace Masmgr.GitCli.Parsers
                 var subject = ReadField(output, ref offset);
                 var author = ReadField(output, ref offset);
                 var date = ReadField(output, ref offset);
-                if (ObjectId.TryParse(sha, out var id))
+                if (!ObjectId.TryParse(sha, out var id))
                 {
-                    summaries.Add(new CommitSummary(id!, subject, author, ParserPrimitives.ParseIsoDateOrDefault(date)));
+                    throw new InvalidDataException("Invalid commit summary ID.");
                 }
+
+                summaries.Add(new CommitSummary(id!, subject, author, ParserPrimitives.ParseIsoDateOrDefault(date)));
             }
             return summaries;
         }
@@ -45,11 +47,7 @@ namespace Masmgr.GitCli.Parsers
             while (offset < output.Length)
             {
                 ReadWireFields(output, ref offset, fields);
-                var commit = ParseFields(fields);
-                if (commit != null)
-                {
-                    commits.Add(commit);
-                }
+                commits.Add(ParseWireCommit(fields));
             }
 
             return commits;
@@ -60,7 +58,7 @@ namespace Masmgr.GitCli.Parsers
             var fields = new string[CommitFieldCount];
             int offset = 0;
             ReadWireFields(output, ref offset, fields);
-            // Check framing before parsing. The history parser skips records with invalid IDs.
+            // Check framing before parsing.
             if (offset != output.Length)
             {
                 throw new InvalidDataException("Expected exactly one git log record.");
@@ -128,7 +126,10 @@ namespace Masmgr.GitCli.Parsers
             return ParseFields(trimmedRecord.Split(ParserPrimitives.FieldSeparator, CommitFieldCount));
         }
 
-        internal static Commit? ParseFields(string[] fields)
+        internal static Commit ParseWireCommit(string[] fields) =>
+            ParseFields(fields) ?? throw new InvalidDataException("Invalid git log record.");
+
+        private static Commit? ParseFields(string[] fields)
         {
             if (fields.Length < CommitFieldCount)
             {

@@ -55,11 +55,7 @@ namespace Masmgr.GitCli.Parsers
                 if (_index == _fields.Length)
                 {
                     _index = 0;
-                    var commit = LogParser.ParseFields(_fields);
-                    if (commit != null)
-                    {
-                        await publish(commit, cancellationToken).ConfigureAwait(false);
-                    }
+                    await publish(LogParser.ParseWireCommit(_fields), cancellationToken).ConfigureAwait(false);
                 }
             }
         }

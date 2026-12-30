@@ -149,11 +149,12 @@ namespace Masmgr.GitCli.Tests.Parsers
         }
 
         [Theory]
-        [InlineData(1024L, "MaxBlobSizeBytes")]
-        [InlineData(null, "array size")]
-        public async Task PathBatch_ChecksLargeSizesBeforeReadingPayload(long? limit, string expected)
+        [InlineData("2147483648", 1024L, "MaxBlobSizeBytes")]
+        [InlineData("2147483648", null, "array size")]
+        [InlineData("2147483592", null, "array size")]
+        public async Task PathBatch_ChecksLargeSizesBeforeReadingPayload(string size, long? limit, string expected)
         {
-            var header = new string('c', 64) + " blob 2147483648\n";
+            var header = new string('c', 64) + " blob " + size + "\n";
             using var input = new MemoryStream(Encoding.ASCII.GetBytes(header));
             var error = await Assert.ThrowsAsync<InvalidDataException>(() => BlobBatchReader.ReadPathsAsync(input,
                 Paths("a"), new[] { "HEAD:a" }, new Dictionary<string, byte[]?>(),

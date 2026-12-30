@@ -80,7 +80,12 @@ namespace Masmgr.GitCli.Parsers
                     order.Add(name);
                 }
 
-                if (rest.EndsWith(" (fetch)", StringComparison.Ordinal))
+                var filter = rest.LastIndexOf(" (fetch) [", StringComparison.Ordinal);
+                if (filter >= 0 && rest.EndsWith("]", StringComparison.Ordinal))
+                {
+                    fetchUrls[name] = rest.Substring(0, filter);
+                }
+                else if (rest.EndsWith(" (fetch)", StringComparison.Ordinal))
                 {
                     fetchUrls[name] = rest.Substring(0, rest.Length - " (fetch)".Length);
                 }

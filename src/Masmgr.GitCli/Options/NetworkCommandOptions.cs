@@ -33,7 +33,7 @@ namespace Masmgr.GitCli.Options
     /// <summary>Options for <c>git pull</c>.</summary>
     public sealed class PullOptions
     {
-        /// <summary>Requests --rebase when true. Otherwise Git uses its configured pull strategy.</summary>
+        /// <summary>Requests --rebase when true. Otherwise explicitly requests --no-rebase.</summary>
         public bool Rebase { get; set; }
 
         /// <summary>Gets or sets the fast-forward strategy.</summary>

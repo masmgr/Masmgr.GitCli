@@ -82,7 +82,7 @@ namespace Masmgr.GitCli.Operations
                 return status;
             }
 
-            // A configured pull rebase can rewrite local history without an explicit flag.
+            // Also detect rewritten history reported by custom executors.
             if (operation == MergeOperation.PullWithRebase || (before != null && after != null &&
                 !await IsAncestorAsync(context, before, after, token).ConfigureAwait(false)))
             {

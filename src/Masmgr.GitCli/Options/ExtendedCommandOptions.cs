@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using Masmgr.GitCli.Credentials;
 
 namespace Masmgr.GitCli.Options
@@ -29,6 +30,9 @@ namespace Masmgr.GitCli.Options
     /// <summary>Options for <c>git blame</c>.</summary>
     public sealed class BlameOptions
     {
+        /// <summary>Gets or sets the ASCII-compatible encoding for source lines, leaving metadata in UTF-8. Defaults to UTF-8.</summary>
+        public Encoding? ContentEncoding { get; set; }
+
         /// <summary>Gets or sets an optional revision spec to blame at (defaults to <c>HEAD</c> / working tree).</summary>
         public string? RevisionSpec { get; set; }
 

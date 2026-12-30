@@ -65,6 +65,7 @@ namespace Masmgr.GitCli.Operations
             return _context.RunExclusiveAsync(
                 args,
                 credentials: options.Credentials ?? _context.DefaultCredentials,
+                target: new CredentialTarget(null),
                 cancellationToken: cancellationToken);
         }
 

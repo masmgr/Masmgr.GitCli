@@ -93,7 +93,7 @@ namespace Masmgr.GitCli.Operations
             var target = Guard.OptionalOperand(options?.Target, nameof(TagOptions.Target));
             var args = message == null
                 ? new List<string> { "tag" }
-                : new List<string> { "tag", "-a", "-F", "-" };
+                : new List<string> { "tag", "-a", "--cleanup=whitespace", "-F", "-" };
             if (options?.Force == true)
             {
                 args.Add("-f");
